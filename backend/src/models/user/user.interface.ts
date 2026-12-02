@@ -1,6 +1,7 @@
 /**
- * Who bills a customer: "ID" is Indonesia (rupiah, Midtrans), "INTL" is
- * everyone else (US dollars, Paddle).
+ * Which prices a customer sees: "ID" is Indonesia (rupiah), "INTL" is
+ * everyone else (US dollars, charged as their rupiah worth). Midtrans
+ * charges both.
  */
 export const BILLING_REGIONS = ["ID", "INTL"] as const;
 export type BillingRegion = (typeof BILLING_REGIONS)[number];

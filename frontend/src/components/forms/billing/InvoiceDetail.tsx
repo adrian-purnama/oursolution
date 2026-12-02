@@ -10,7 +10,6 @@ import {
   RefreshCw,
 } from 'lucide-react'
 import { PaymentStatusBadge } from '#/components/forms/billing/PaymentParts'
-import PaddlePay from '#/components/forms/billing/PaddlePay'
 import SnapEmbed from '#/components/forms/billing/SnapEmbed'
 import { Button } from '#/components/ui/button'
 import {
@@ -341,12 +340,14 @@ export default function InvoiceDetail({
                 {m.invoice_waiting()}
               </p>
             </div>
-            {payment.paddleTransactionId ? (
-              <PaddlePay
-                transactionId={payment.paddleTransactionId}
-                onChange={() => void load(true)}
-              />
-            ) : payment.snapToken || payment.redirectUrl ? (
+            {payment.usdQuote ? (
+              <p className="border-b border-[var(--line)] px-4 py-2 text-xs text-[var(--muted)]">
+                {m.invoice_usd_quote({
+                  amount: formatMoney(payment.usdQuote.amountCents, 'USD'),
+                })}
+              </p>
+            ) : null}
+            {payment.snapToken || payment.redirectUrl ? (
               <SnapEmbed
                 token={payment.snapToken}
                 redirectUrl={payment.redirectUrl}

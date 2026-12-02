@@ -111,7 +111,7 @@ function toDraft(product: Product): Draft {
 
 /** What the USD price does, under every USD field. */
 const USD_HINT =
-  'USD prices are billed by Paddle, with tax added where required. Subscriptions renew automatically every period. Empty: sold only in Indonesia.'
+  'Shown to customers outside Indonesia; Midtrans charges it as rupiah at the daily rate. Empty: sold only in Indonesia.'
 
 /** Everything that is missing or odd, for every tab. */
 function problemsOf(draft: Draft): Problem[] {
@@ -821,12 +821,7 @@ export default function ProductEditorForm({
                         setVariant(base.key, { priceUsd: event.target.value })
                       }
                     />
-                    <p className={`text-xs ${hintClassName}`}>
-                      {base.paddlePriceId
-                        ? `On Paddle as ${base.paddlePriceId}. `
-                        : ''}
-                      {USD_HINT}
-                    </p>
+                    <p className={`text-xs ${hintClassName}`}>{USD_HINT}</p>
                   </div>
                   {isSubscription ? (
                     <div className="space-y-1.5">

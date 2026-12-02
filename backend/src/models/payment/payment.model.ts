@@ -40,6 +40,16 @@ const paymentSchema = new Schema<PaymentInterface>(
     items: { type: [paymentItemSchema], required: true },
     amount: { type: Number, required: true, min: 0 },
     currency: { type: String, enum: PAYMENT_CURRENCIES, default: "IDR" },
+    usdQuote: {
+      type: new Schema(
+        {
+          amountCents: { type: Number, required: true, min: 0 },
+          rate: { type: Number, required: true, min: 0 },
+        },
+        { _id: false },
+      ),
+      default: null,
+    },
     status: {
       type: String,
       required: true,
@@ -78,16 +88,5 @@ paymentSchema.index({ "items.productId": 1 });
 paymentSchema.index({ status: 1, checkedAt: 1 });
 // Webhooks find a payment by the provider's transaction id.
 paymentSchema.index({ provider: 1, reference: 1 });
-// One invoice per Paddle transaction, even when a webhook arrives twice.
-paymentSchema.index(
-  { reference: 1 },
-  {
-    unique: true,
-    partialFilterExpression: {
-      provider: "paddle",
-      reference: { $type: "string" },
-    },
-  },
-);
 
 export const PaymentModel = model<PaymentInterface>("Payment", paymentSchema);

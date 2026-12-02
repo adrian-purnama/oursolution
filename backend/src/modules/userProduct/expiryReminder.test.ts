@@ -30,10 +30,9 @@ afterEach(async () => {
   await ProductModel.deleteMany({});
 });
 
-function recorder(renews: (productId: string) => boolean = () => false) {
+function recorder() {
   const sent: { userId: string; productId: string; title: string }[] = [];
   const deps: ReminderDeps = {
-    renewsAutomatically: async (_userId, productId) => renews(productId),
     notify: async (userId, productId, { title }) => {
       sent.push({ userId, productId, title });
     },
@@ -122,16 +121,16 @@ describe("expiry reminder sweep", () => {
     assert.equal(sent.length, 1);
   });
 
-  it("tells what Paddle renews, and skips products that are gone", async () => {
-    const renewing = await product("Vaultwarden");
+  it("skips products that are gone", async () => {
+    const kept = await product("Vaultwarden");
     const gone = await product("Old thing", new Date());
     const end = new Date(NOW.getTime() + 2 * DAY);
-    await period(new Types.ObjectId(), renewing, NOW, end);
+    await period(new Types.ObjectId(), kept, NOW, end);
     await period(new Types.ObjectId(), gone, NOW, end);
-    const { sent, deps } = recorder((id) => id === renewing.toString());
+    const { sent, deps } = recorder();
     assert.equal(await remindExpiring(NOW, deps), 1);
     assert.equal(sent.length, 1);
-    assert.equal(sent[0].productId, renewing.toString());
+    assert.equal(sent[0].productId, kept.toString());
   });
 
   it("tries again next sweep when sending fails", async () => {
@@ -140,7 +139,6 @@ describe("expiry reminder sweep", () => {
     let fail = true;
     const sent: string[] = [];
     const deps: ReminderDeps = {
-      renewsAutomatically: async () => false,
       notify: async (_u, _p, { title }) => {
         if (fail) throw new Error("smtp down");
         sent.push(title);

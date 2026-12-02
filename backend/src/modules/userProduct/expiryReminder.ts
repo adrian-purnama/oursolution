@@ -4,7 +4,6 @@ import { ProductModel } from "../../models/product/product.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { mailer } from "../mail/mail.service";
 import { absoluteLink, notificationService } from "../notification/notification.service";
-import { mongoBillingProfiles } from "../payment/payment.service";
 
 const SOURCE = "modules/userProduct/expiryReminder.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,39 +36,17 @@ export function reminderText(
   };
 }
 
-/** The notice for a product Paddle renews by itself. Pure; exported for tests. */
-export function autoRenewText(
-  productName: string,
-  endsAt: Date,
-): { title: string; body: string } {
-  const date = endsAt.toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    timeZone: "Asia/Jakarta",
-  });
-  return {
-    title: `${productName} renews automatically`,
-    body: `Your ${productName} subscription renews on ${date}, charged to the card you paid with. To change your card or stop renewing, do it from Billing before then.`,
-  };
-}
-
 export interface ReminderDeps {
-  /** Whether Paddle renews this product for the user by itself. */
-  renewsAutomatically(userId: string, productId: string): Promise<boolean>;
   notify(
     userId: string,
     productId: string,
     text: { title: string; body: string },
-    automatic?: boolean,
   ): Promise<void>;
 }
 
 const defaultDeps: ReminderDeps = {
-  renewsAutomatically: (userId, productId) =>
-    mongoBillingProfiles.renewsAutomatically(userId, productId),
-  async notify(userId, productId, { title, body }, automatic = false) {
-    const link = automatic ? "/billing" : `/products/${productId}`;
+  async notify(userId, productId, { title, body }) {
+    const link = `/products/${productId}`;
     await notificationService.send(
       { userId, title, body, link, channels: "both" },
       {
@@ -78,7 +55,7 @@ const defaultDeps: ReminderDeps = {
             title,
             body,
             url: absoluteLink(env.appBaseUrl, link),
-            buttonLabel: automatic ? "Manage billing" : "Renew now",
+            buttonLabel: "Renew now",
           }),
       },
     );
@@ -88,8 +65,8 @@ const defaultDeps: ReminderDeps = {
 /**
  * Tell owners of subscriptions ending within EXPIRY_REMINDER_DAYS, once per
  * period, by email and in the app. Skipped (but marked) when another period
- * follows right after or the product is gone. A product Paddle renews gets
- * a "renews automatically" notice instead of a renew-now one. Returns how many reminders were sent.
+ * follows right after or the product is gone. Returns how many reminders
+ * were sent.
  */
 export async function remindExpiring(
   now: Date = new Date(),
@@ -129,7 +106,6 @@ export async function remindExpiring(
         },
       });
       if (continued) continue;
-      const automatic = await deps.renewsAutomatically(userId, productId);
       const product = await ProductModel.findById(productId)
         .select("name deletedAt")
         .lean()
@@ -139,10 +115,7 @@ export async function remindExpiring(
       await deps.notify(
         userId,
         productId,
-        automatic
-          ? autoRenewText(product.name, endsAt)
-          : reminderText(product.name, endsAt, now),
-        automatic,
+        reminderText(product.name, endsAt, now),
       );
       sent += 1;
     } catch (error) {

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
 import {
   AlertCircle,
+  ChevronDown,
   LoaderCircle,
   Minus,
   Plus,
@@ -217,7 +219,7 @@ export default function CheckoutForm({
         toast.success(m.checkout_paid())
         await refreshAuth()
       }
-      // The invoice page shows the payment form (Midtrans or Paddle) and
+      // The invoice page shows the payment form (Midtrans) and
       // waits for it.
       void navigate({
         to: '/billing/$paymentId',
@@ -272,6 +274,9 @@ export default function CheckoutForm({
 
   const blocked = quote.lines.some((line) => line.problem)
   const money = (value: number) => formatMoney(value, quote.currency)
+  // Dollar prices are an estimate: Midtrans charges their rupiah worth.
+  const charge = quote.charge
+  const approx = charge ? '≈ ' : ''
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
@@ -323,9 +328,18 @@ export default function CheckoutForm({
         <div className="mt-4 flex items-baseline justify-between border-t border-[var(--line)] pt-4">
           <span className="text-sm font-medium">{m.common_total()}</span>
           <span className="font-display text-2xl tabular-nums">
+            {approx}
             {money(quote.total)}
           </span>
         </div>
+        {charge ? (
+          <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
+            <span>{m.checkout_you_pay()}</span>
+            <span className="tabular-nums">
+              {formatMoney(charge.total, 'IDR')}
+            </span>
+          </div>
+        ) : null}
         <Button
           type="button"
           size="lg"
@@ -339,7 +353,11 @@ export default function CheckoutForm({
               {m.checkout_starting()}
             </>
           ) : (
-            m.invoice_pay_amount({ amount: money(quote.total) })
+            m.invoice_pay_amount({
+              amount: charge
+                ? formatMoney(charge.total, 'IDR')
+                : money(quote.total),
+            })
           )}
         </Button>
         <p className="mt-3 text-xs text-[var(--muted)]">
@@ -349,6 +367,15 @@ export default function CheckoutForm({
               ? m.checkout_methods_intl()
               : m.checkout_methods()}
         </p>
+        {charge && !blocked ? (
+          <Disclosure label={m.checkout_how_converted()} className="mt-1">
+            <p className="text-xs leading-relaxed text-[var(--muted)]">
+              {m.checkout_you_pay_help({
+                rate: formatMoney(Math.round(charge.usdToIdr), 'IDR'),
+              })}
+            </p>
+          </Disclosure>
+        ) : null}
         {openCheckout ? (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
             {m.checkout_replace({
@@ -382,8 +409,6 @@ function CheckoutLineRow({
   const period = periodLabel(line.quantity, line.durationDays)
   const onQuantity = (quantity: number) => onChange({ quantity })
   const hasVariants = line.variants.length > 1
-  // Paddle renews it every period: one period at a time.
-  const renews = currency === 'USD' && isSubscription
 
   return (
     <li className="flex gap-3 py-5 sm:gap-4">
@@ -414,12 +439,14 @@ function CheckoutLineRow({
             >
               {line.product.name}
             </Link>
-            <p className="mt-0.5 text-sm text-[var(--muted)]">
-              {formatMoney(line.unitPrice, currency)}
-              {line.durationDays !== null
-                ? m.checkout_per_days({ days: line.durationDays })
-                : ''}
-            </p>
+            {line.quantity > 1 ? (
+              <p className="mt-0.5 text-sm text-[var(--muted)]">
+                {formatMoney(line.unitPrice, currency)}
+                {line.durationDays !== null
+                  ? m.checkout_per_days({ days: line.durationDays })
+                  : ''}
+              </p>
+            ) : null}
           </div>
           <p className="shrink-0 font-medium tabular-nums">
             {formatMoney(line.amount, currency)}
@@ -427,11 +454,7 @@ function CheckoutLineRow({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          {renews && line.durationDays !== null ? (
-            <span className="text-xs text-[var(--muted)]">
-              {m.checkout_renews_every({ days: line.durationDays })}
-            </span>
-          ) : isSubscription ? (
+          {isSubscription ? (
             <div className="flex items-center gap-3">
               <div
                 className="inline-flex items-center rounded-md border border-[var(--line)]"
@@ -489,7 +512,7 @@ function CheckoutLineRow({
           <VariantChoices
             line={line}
             currency={currency}
-            subscribed={renews ? false : subscribed}
+            subscribed={subscribed}
             busy={busy}
             onChange={onChange}
           />
@@ -506,8 +529,55 @@ function CheckoutLineRow({
   )
 }
 
-/** Radio options in a row, labelled as a group. */
-function ChoiceGroup<T extends string>({
+/** A quiet "More ▾" link that shows extra detail below it when opened. */
+function Disclosure({
+  label,
+  summary,
+  className,
+  children,
+}: {
+  label: string
+  /** Shown beside the link while closed: what is chosen now. */
+  summary?: string
+  className?: string
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  return (
+    <div className={className}>
+      <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
+        {summary && !open ? (
+          <span className="text-[var(--muted)]">{summary}</span>
+        ) : null}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen((value) => !value)}
+          className="inline-flex items-center gap-0.5 rounded-sm font-medium text-[var(--ink)] underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ink)]/30 focus-visible:outline-none"
+        >
+          {label}
+          <ChevronDown
+            className={cn(
+              'size-3.5 transition-transform',
+              open && 'rotate-180',
+            )}
+            aria-hidden
+          />
+        </button>
+      </div>
+      {open ? (
+        <div id={id} className="mt-3">
+          {children}
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
+/** Two options side by side as one segmented control; the chosen one explained below. */
+function Segmented<T extends string>({
   name,
   legend,
   value,
@@ -518,33 +588,48 @@ function ChoiceGroup<T extends string>({
   name: string
   legend: string
   value: T
-  options: { value: T; label: string }[]
+  options: { value: T; label: string; hint: string }[]
   disabled: boolean
   onChange: (value: T) => void
 }) {
+  const chosen = options.find((option) => option.value === value)
   return (
-    <fieldset disabled={disabled}>
-      <legend className="mb-1 text-xs text-[var(--muted)]">{legend}</legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-1">
+    <fieldset disabled={disabled} className="min-w-0">
+      <legend className="mb-1.5 text-xs text-[var(--muted)]">{legend}</legend>
+      <div className="inline-flex max-w-full rounded-lg border border-[var(--line)] p-0.5">
         {options.map((option) => (
-          <label key={option.value} className="flex items-center gap-2 text-sm">
+          <label
+            key={option.value}
+            className={cn(
+              'cursor-pointer rounded-md px-3 py-1.5 text-center text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--ink)]/30',
+              value === option.value
+                ? 'bg-[var(--ink)] text-white'
+                : 'text-[var(--muted)] hover:text-[var(--ink)]',
+              disabled && 'cursor-not-allowed opacity-60',
+            )}
+          >
             <input
               type="radio"
               name={name}
               checked={value === option.value}
               onChange={() => onChange(option.value)}
+              className="sr-only"
             />
             {option.label}
           </label>
         ))}
       </div>
+      {chosen ? (
+        <p className="mt-1.5 text-xs text-[var(--muted)]">{chosen.hint}</p>
+      ) : null}
     </fieldset>
   )
 }
 
 /**
  * A subscription line's variant and, for a subscriber, when it starts and
- * whether their service restarts on it by itself.
+ * whether their service restarts on it by itself: shown as one line until
+ * opened.
  */
 function VariantChoices({
   line,
@@ -564,11 +649,11 @@ function VariantChoices({
   const applyVariant = line.applyVariant ?? 'auto'
 
   return (
-    <div className="space-y-3 rounded-lg bg-[var(--surface)] px-3 py-3">
-      <div className="space-y-1">
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <label
           htmlFor={`variant-${id}`}
-          className="block text-xs text-[var(--muted)]"
+          className="text-xs text-[var(--muted)]"
         >
           {m.checkout_variant()}
         </label>
@@ -577,7 +662,10 @@ function VariantChoices({
           disabled={busy}
           onValueChange={(variantId) => onChange({ variantId })}
         >
-          <SelectTrigger id={`variant-${id}`} className="w-full bg-white">
+          <SelectTrigger
+            id={`variant-${id}`}
+            className="h-8 w-full sm:w-auto sm:min-w-56"
+          >
             <SelectValue placeholder={m.checkout_choose_variant()} />
           </SelectTrigger>
           <SelectContent>
@@ -592,39 +680,66 @@ function VariantChoices({
       </div>
 
       {subscribed ? (
-        <>
-          <ChoiceGroup
-            name={`placement-${id}`}
-            legend={m.checkout_when_starts()}
-            value={placement}
-            disabled={busy}
-            options={[
-              { value: 'after', label: m.checkout_after_current() },
-              { value: 'now', label: m.checkout_switch_now() },
-            ]}
-            onChange={(next) => onChange({ placement: next })}
-          />
-          {placement === 'now' && line.switch ? (
-            <p className="text-xs text-[var(--muted)]">
-              {m.checkout_switch_info({
-                credit: formatMoney(line.switch.creditIdr, currency),
-                bonus: line.switch.bonusDays,
-                date: formatDateTime(line.switch.endsAt),
-              })}
-            </p>
-          ) : null}
-          <ChoiceGroup
-            name={`apply-${id}`}
-            legend={m.checkout_when_changes()}
-            value={applyVariant}
-            disabled={busy}
-            options={[
-              { value: 'auto', label: m.checkout_auto_restart() },
-              { value: 'manual', label: m.checkout_manual_restart() },
-            ]}
-            onChange={(next) => onChange({ applyVariant: next })}
-          />
-        </>
+        <Disclosure
+          label={m.checkout_opts_change()}
+          summary={`${
+            placement === 'now'
+              ? m.checkout_opts_now()
+              : m.checkout_opts_after()
+          } · ${
+            applyVariant === 'auto'
+              ? m.checkout_opts_auto()
+              : m.checkout_opts_manual()
+          }`}
+        >
+          <div className="space-y-4 border-l-2 border-[var(--line)] pl-3">
+            <Segmented
+              name={`placement-${id}`}
+              legend={m.checkout_when_starts()}
+              value={placement}
+              disabled={busy}
+              options={[
+                {
+                  value: 'after',
+                  label: m.checkout_after_current(),
+                  hint: m.checkout_after_current_hint(),
+                },
+                {
+                  value: 'now',
+                  label: m.checkout_switch_now(),
+                  hint:
+                    placement === 'now' && line.switch
+                      ? m.checkout_switch_info({
+                          credit: formatMoney(line.switch.creditIdr, 'IDR'),
+                          bonus: line.switch.bonusDays,
+                          date: formatDateTime(line.switch.endsAt),
+                        })
+                      : m.checkout_switch_now_hint(),
+                },
+              ]}
+              onChange={(next) => onChange({ placement: next })}
+            />
+            <Segmented
+              name={`apply-${id}`}
+              legend={m.checkout_when_changes()}
+              value={applyVariant}
+              disabled={busy}
+              options={[
+                {
+                  value: 'auto',
+                  label: m.checkout_auto_restart(),
+                  hint: m.checkout_auto_restart_hint(),
+                },
+                {
+                  value: 'manual',
+                  label: m.checkout_manual_restart(),
+                  hint: m.checkout_manual_restart_hint(),
+                },
+              ]}
+              onChange={(next) => onChange({ applyVariant: next })}
+            />
+          </div>
+        </Disclosure>
       ) : null}
     </div>
   )

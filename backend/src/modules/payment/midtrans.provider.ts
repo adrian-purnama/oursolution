@@ -3,6 +3,7 @@ import { logger } from "../../logger/logger";
 import type {
   ChargeRequest,
   ChargeResult,
+  PaymentMethod,
   PaymentProvider,
   ProviderStatus,
 } from "./payment.provider";
@@ -84,6 +85,12 @@ export function midtransStatus(n: MidtransNotification): ProviderStatus {
   };
 }
 
+/** Snap's `enabled_payments` codes for our payment methods. */
+const SNAP_METHODS: Record<PaymentMethod, string> = {
+  card: "credit_card",
+  googlePay: "google_pay",
+};
+
 /** Snap's item name is at most 50 characters. */
 function itemName(name: string): string {
   return name.length <= 50 ? name : `${name.slice(0, 47)}...`;
@@ -161,6 +168,13 @@ export class MidtransProvider implements PaymentProvider {
       expiry: { unit: "minutes", duration: minutes },
       page_expiry: { unit: "minutes", duration: minutes },
       callbacks: { finish: request.finishUrl },
+      ...(request.methods
+        ? {
+            enabled_payments: request.methods.map((m) => SNAP_METHODS[m]),
+            // 3-D Secure: Google Pay needs it, and foreign cards expect it.
+            credit_card: { secure: true },
+          }
+        : {}),
     };
 
     let res: { ok: boolean; status: number; body: unknown };

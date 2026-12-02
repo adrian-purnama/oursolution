@@ -11,6 +11,7 @@ import {
   mergeDuplicateItems,
   totalAmount,
 } from "./checkout.rules";
+import { usdCentsToIdr } from "./exchangeRate";
 import { MidtransProvider, midtransStatus } from "./midtrans.provider";
 import {
   allowAllProvider,
@@ -93,9 +94,9 @@ function setup(
     subscribed?: boolean;
     /** The variant of the user's last period of the product. */
     latestVariant?: string;
-    /** Bills outside Indonesia. */
-    paddle?: PaymentProvider | null;
     billing?: BillingProfiles;
+    /** Rupiah per dollar; null when it cannot be had. Default 16,000. */
+    rate?: number | null;
   } = {},
 ) {
   const payments = new Map<string, PaymentRecord>();
@@ -183,8 +184,8 @@ function setup(
 
   const service = new PaymentService({
     provider: opts.provider === undefined ? pendingProvider() : opts.provider,
-    paddle: opts.paddle ?? null,
     billing: opts.billing,
+    usdToIdr: async () => (opts.rate === undefined ? 16_000 : opts.rate),
     // Only the fields checkout reads; the real one is a Mongoose document.
     products: {
       get: (async (id: string) => {
@@ -366,6 +367,37 @@ describe("Midtrans", () => {
     );
     assert.equal(provider.verifySignature(n), false);
   });
+
+  it("offers only the payment methods asked for", async () => {
+    const sent: Record<string, unknown>[] = [];
+    const provider = new MidtransProvider({
+      serverKey: "secret",
+      sandbox: true,
+      notificationUrl: null,
+    });
+    provider.setFetch((async (_url: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({ token: "t", redirect_url: "https://pay.example/t" }),
+      );
+    }) as typeof fetch);
+    const request = {
+      paymentId: "p1",
+      invoiceNumber: "INV-2026-000001",
+      userId: USER,
+      customerEmail: "a@example.com",
+      currency: "IDR" as const,
+      amount: 144_000,
+      lines: [{ id: SUB, name: "n8n", unitPrice: 144_000, quantity: 1 }],
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+      finishUrl: "https://app.example/billing/p1",
+    };
+    await provider.charge({ ...request, methods: ["card", "googlePay"] });
+    await provider.charge({ ...request, methods: null });
+    assert.deepEqual(sent[0].enabled_payments, ["credit_card", "google_pay"]);
+    assert.deepEqual(sent[0].credit_card, { secure: true });
+    assert.equal("enabled_payments" in sent[1], false);
+  });
 });
 
 describe("PaymentService.checkout", () => {
@@ -392,6 +424,7 @@ describe("PaymentService.checkout", () => {
     );
     assert.equal(charges[0]?.amount, 447_000);
     assert.equal(charges[0]?.lines[0]?.quantity, 3);
+    assert.equal(charges[0]?.methods, null);
     assert.equal(periods.length, 0);
     assert.equal(purchases.length, 0);
   });
@@ -997,189 +1030,101 @@ describe("PaymentService with variants", () => {
 });
 
 /** Billed outside Indonesia; records whether the region got locked. */
-function intlBilling(
-  opts: { renews?: boolean; locked?: string[] } = {},
-): BillingProfiles {
+function intlBilling(opts: { locked?: string[] } = {}): BillingProfiles {
   return {
     regionOf: async () => ({ region: "INTL", locked: false }),
     lockRegion: async (userId, region) => {
       opts.locked?.push(`${userId}:${region}`);
     },
-    renewsAutomatically: async () => opts.renews ?? false,
-  };
-}
-
-/** A Paddle-like provider that leaves the transaction open. */
-function paddleLike(charges: ChargeRequest[] = []): PaymentProvider {
-  return {
-    name: "paddle",
-    async charge(request) {
-      charges.push(request);
-      return {
-        status: "pending",
-        reference: "txn_1",
-        redirectUrl: "https://pay.paddle.example/txn_1",
-        snapToken: null,
-      };
-    },
-    async fetchStatus() {
-      return null;
-    },
   };
 }
 
 const usdProducts = {
-  [SUB]: { ...subscription, priceUsdCents: 900, paddlePriceId: "pri_sub" },
-  [ONE]: { ...oneTime, priceUsdCents: 2500, paddlePriceId: "pri_one" },
+  [SUB]: { ...subscription, priceUsdCents: 900 },
+  [ONE]: { ...oneTime, priceUsdCents: 2500 },
 };
 
+describe("dollar prices to rupiah", () => {
+  it("rounds up to the next Rp 100", () => {
+    assert.equal(usdCentsToIdr(900, 16_000), 144_000);
+    assert.equal(usdCentsToIdr(999, 16_321), 163_100);
+    assert.equal(usdCentsToIdr(0, 16_321), 0);
+  });
+});
+
 describe("checkout outside Indonesia", () => {
-  it("prices in US cents, one period per subscription", async () => {
+  it("shows US cents and says the rupiah it charges", async () => {
     const { service } = setup({
       products: usdProducts,
-      paddle: paddleLike(),
       billing: intlBilling(),
     });
     const quote = await service.quote(USER, basket.items);
     assert.equal(quote.currency, "USD");
     assert.equal(quote.region, "INTL");
     assert.deepEqual(
-      quote.lines.map((l) => [l.unitPrice, l.quantity, l.maxQuantity]),
+      quote.lines.map((l) => [l.unitPrice, l.quantity]),
       [
-        [900, 1, 1],
-        [2500, 1, 1],
+        [900, 3],
+        [2500, 1],
       ],
     );
-    assert.equal(quote.total, 3400);
+    assert.equal(quote.total, 5200);
+    assert.deepEqual(quote.charge, {
+      currency: "IDR",
+      total: 3 * 144_000 + 400_000,
+      usdToIdr: 16_000,
+    });
     assert.equal(quote.canCheckout, true);
   });
 
-  it("is billed in Indonesia while Paddle is not set up", async () => {
-    const { service } = setup({
-      products: usdProducts,
-      billing: intlBilling(),
-    });
+  it("has no rupiah note in Indonesia", async () => {
+    const { service } = setup({ products: usdProducts });
     const quote = await service.quote(USER, basket.items);
     assert.equal(quote.currency, "IDR");
+    assert.equal(quote.charge, null);
     assert.equal(quote.lines[0].unitPrice, 99_000);
   });
 
   it("refuses a product without a USD price", async () => {
-    const { service } = setup({ paddle: paddleLike(), billing: intlBilling() });
+    const { service } = setup({ billing: intlBilling() });
     const quote = await service.quote(USER, basket.items);
     assert.equal(quote.canCheckout, false);
     assert.equal(quote.lines[0].problem, "Not available outside Indonesia yet");
   });
 
-  it("refuses switching now and a product Paddle already renews", async () => {
-    const now = setup({
+  it("refuses while there is no exchange rate", async () => {
+    const { service } = setup({
       products: usdProducts,
-      paddle: paddleLike(),
       billing: intlBilling(),
+      rate: null,
     });
-    const switching = await now.service.quote(USER, [
-      { productId: SUB, quantity: 1, placement: "now" },
-    ]);
-    assert.match(switching.lines[0].problem ?? "", /automatic renewal/);
-
-    const renewing = setup({
-      products: usdProducts,
-      paddle: paddleLike(),
-      billing: intlBilling({ renews: true }),
-    });
-    const again = await renewing.service.quote(USER, [
-      { productId: SUB, quantity: 1 },
-    ]);
-    assert.match(again.lines[0].problem ?? "", /renews automatically/);
+    const quote = await service.quote(USER, basket.items);
+    assert.equal(quote.canCheckout, false);
+    assert.match(quote.lines[0].problem ?? "", /unavailable right now/);
   });
 
-  it("charges Paddle's prices in USD and locks the region", async () => {
+  it("charges the rupiah through Midtrans, keeps the dollar quote and locks the region", async () => {
     const charges: ChargeRequest[] = [];
     const locked: string[] = [];
     const { service, payments } = setup({
       products: usdProducts,
-      paddle: paddleLike(charges),
+      provider: pendingProvider(charges),
       billing: intlBilling({ locked }),
     });
     const out = await service.checkout(USER, basket);
-    assert.equal(out.provider, "paddle");
-    assert.equal(out.paddleTransactionId, "txn_1");
-    assert.equal(out.snapToken, null);
-    assert.equal(charges[0].currency, "USD");
-    assert.equal(charges[0].amount, 3400);
+    assert.equal(out.provider, "midtrans");
+    assert.equal(out.snapToken, "snap-token-1");
+    assert.equal(charges[0].currency, "IDR");
+    assert.equal(charges[0].amount, 832_000);
     assert.deepEqual(
-      charges[0].lines.map((l) => l.providerPriceId),
-      ["pri_sub", "pri_one"],
+      charges[0].lines.map((l) => l.unitPrice),
+      [144_000, 400_000],
     );
+    assert.deepEqual(charges[0].methods, ["card", "googlePay"]);
     const payment = payments.get(out.paymentId)!;
-    assert.equal(payment.currency, "USD");
-    assert.equal(payment.reference, "txn_1");
+    assert.equal(payment.currency, "IDR");
+    assert.equal(payment.amount, 832_000);
+    assert.deepEqual(payment.usdQuote, { amountCents: 5200, rate: 16_000 });
     assert.deepEqual(locked, [`${USER}:INTL`]);
-  });
-
-  it("records a renewal once and grants one more period", async () => {
-    const { service, payments, periods, granted } = setup({
-      products: usdProducts,
-      paddle: paddleLike(),
-      billing: intlBilling(),
-    });
-    const renewal = {
-      userId: USER,
-      subscriptionRef: "sub_1",
-      reference: "txn_2",
-      currency: "USD" as const,
-      paymentType: "card",
-      items: [
-        {
-          productId: SUB,
-          variantId: null,
-          applyVariant: "auto" as const,
-          name: "n8n hosting",
-          durationDays: 30,
-          providerPriceId: "pri_sub",
-          unitPrice: 900,
-          quantity: 1,
-        },
-      ],
-    };
-    const first = await service.recordRenewal(renewal);
-    const second = await service.recordRenewal(renewal);
-    assert.equal(first, second);
-    assert.equal(payments.size, 1);
-    const payment = payments.get(first)!;
-    assert.equal(payment.source, "renewal");
-    assert.equal(payment.status, "paid");
-    assert.equal(payment.amount, 900);
-    assert.ok(payment.grantedAt);
-    assert.equal(periods.length, 1);
-    assert.deepEqual(granted, [first]);
-  });
-
-  it("records a plan-change charge once as a paid invoice that grants nothing", async () => {
-    const { service, payments, periods, granted } = setup({
-      products: usdProducts,
-      paddle: paddleLike(),
-      billing: intlBilling(),
-    });
-    const charge = {
-      userId: USER,
-      subscriptionRef: "sub_1",
-      reference: "txn_3",
-      currency: "USD" as const,
-      paymentType: "card",
-      name: "Plan change: n8n hosting (Pro)",
-      description: null,
-      amount: 1000,
-    };
-    const first = await service.recordCharge(charge);
-    const second = await service.recordCharge(charge);
-    assert.equal(first, second);
-    assert.equal(payments.size, 1);
-    const payment = payments.get(first)!;
-    assert.equal(payment.status, "paid");
-    assert.equal(payment.amount, 1000);
-    assert.equal(payment.items[0].kind, "custom");
-    assert.equal(periods.length, 0);
-    assert.deepEqual(granted, []);
   });
 });

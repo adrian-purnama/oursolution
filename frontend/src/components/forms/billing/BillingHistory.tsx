@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { LoaderCircle, ReceiptText } from 'lucide-react'
 import { PaymentTable } from '#/components/forms/billing/PaymentParts'
-import RenewingSubscriptions from '#/components/forms/billing/RenewingSubscriptions'
 import ListPagination from '#/components/forms/shared/ListPagination'
 import { Button } from '#/components/ui/button'
 import { apiFetch } from '#/lib/api'
@@ -87,7 +86,6 @@ export default function BillingHistory() {
 
   return (
     <div className="space-y-4">
-      <RenewingSubscriptions />
       <PaymentTable
         payments={state.list.items}
         onOpen={(payment) =>
