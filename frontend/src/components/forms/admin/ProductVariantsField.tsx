@@ -39,8 +39,6 @@ export type VariantDraft = {
   priceIdr: string
   /** US dollars as typed, e.g. "9" or "9.50"; empty: not sold outside Indonesia. */
   priceUsd: string
-  /** Read-only: the Paddle price it is synced to. */
-  paddlePriceId: string | null
   durationDays: string
   /** Off: deploys the base variant's settings. Always on for the base. */
   ownDeployment: boolean
@@ -77,7 +75,6 @@ export function emptyVariants(): VariantDraft[] {
       description: '',
       priceIdr: '0',
       priceUsd: '',
-      paddlePriceId: null,
       durationDays: '30',
       ownDeployment: true,
       settings: EMPTY_DEPLOYMENT,
@@ -116,7 +113,6 @@ export function toVariantDrafts(product: Product): VariantDraft[] {
       description: product.description,
       priceIdr: String(product.priceIdr),
       priceUsd: usdText(product.priceUsdCents),
-      paddlePriceId: product.paddlePriceId,
       durationDays: String(product.durationDays ?? 30),
       ownDeployment: true,
       settings: base,
@@ -132,7 +128,6 @@ export function toVariantDrafts(product: Product): VariantDraft[] {
         description: variant.description,
         priceIdr: String(variant.priceIdr),
         priceUsd: usdText(variant.priceUsdCents),
-        paddlePriceId: variant.paddlePriceId,
         durationDays: String(variant.durationDays),
         ownDeployment: own !== null,
         settings: own ?? base,
@@ -477,8 +472,6 @@ export default function ProductVariantsField({
         description: from && !isBase(from) ? from.description : '',
         priceIdr: source.priceIdr,
         priceUsd: source.priceUsd,
-        // A new variant gets its own Paddle price when saved.
-        paddlePriceId: null,
         durationDays: source.durationDays,
         // A copy keeps its own settings; a new one starts on the base's.
         ownDeployment: from ? from.ownDeployment : false,

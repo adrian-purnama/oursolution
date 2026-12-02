@@ -104,7 +104,6 @@ function Detail({ product }: { product: PricingProduct }) {
     : null
   // A picked variant may describe itself; else the product's shows.
   const description = chosen?.description || product.description
-  // What customers outside Indonesia pay, billed by Paddle.
   // Not sold where the visitor is (no price in their currency yet).
   const unavailable = product.price === null
 

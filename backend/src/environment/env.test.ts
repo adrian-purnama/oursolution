@@ -4,7 +4,7 @@ import {
   cloudflareTunnelId,
   isDevelopmentBuild,
   midtransNotificationUrl,
-  paddleSandbox,
+  positiveNumber,
 } from "./env";
 
 describe("midtransNotificationUrl", () => {
@@ -79,39 +79,16 @@ describe("cloudflareTunnelId", () => {
   });
 });
 
-describe("paddleSandbox", () => {
-  const SANDBOX = "https://sandbox-api.paddle.com";
-  const LIVE = "https://api.paddle.com";
-
-  it("reads the environment from PADDLE_URL", () => {
-    assert.equal(paddleSandbox(SANDBOX, "pdl_sdbx_apikey_1", "test_1"), true);
-    assert.equal(paddleSandbox(LIVE, "pdl_live_apikey_1", "live_1"), false);
+describe("positiveNumber", () => {
+  it("reads a positive number, decimals included", () => {
+    assert.equal(positiveNumber("16250"), 16250);
+    assert.equal(positiveNumber(" 16250.5 "), 16250.5);
   });
 
-  it("does not matter while Paddle is off", () => {
-    assert.equal(paddleSandbox(undefined, undefined, undefined), true);
-    assert.equal(paddleSandbox(LIVE, "", "live_1"), true);
-  });
-
-  it("refuses to guess when PADDLE_URL is missing", () => {
-    assert.throws(
-      () => paddleSandbox(undefined, "pdl_sdbx_apikey_1", "test_1"),
-      /PADDLE_URL is required/,
-    );
-  });
-
-  it("refuses keys from the other environment", () => {
-    assert.throws(
-      () => paddleSandbox(LIVE, "pdl_sdbx_apikey_1", undefined),
-      /sandbox key/,
-    );
-    assert.throws(
-      () => paddleSandbox(SANDBOX, "pdl_live_apikey_1", undefined),
-      /live key/,
-    );
-    assert.throws(
-      () => paddleSandbox(SANDBOX, "pdl_sdbx_apikey_1", "live_1"),
-      /live token/,
-    );
+  it("is null when unset or not positive", () => {
+    assert.equal(positiveNumber(undefined), null);
+    assert.equal(positiveNumber(""), null);
+    assert.equal(positiveNumber("0"), null);
+    assert.equal(positiveNumber("abc"), null);
   });
 });

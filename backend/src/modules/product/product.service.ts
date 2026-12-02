@@ -30,7 +30,6 @@ import { normalizeImage } from "../../utils/image";
 import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { RedeemCodeModel } from "../../models/redeemCode/redeemCode.model";
 import type { BillingRegion } from "../../models/user/user.interface";
-import { syncToPaddle } from "../payment/paddle.catalog";
 import {
   fitVariants,
   removedVariantIds,
@@ -86,7 +85,7 @@ export function reorderImageIds(current: string[], ids: string[]): string[] {
  * The public shape: no deployment or access link, and only the prices of
  * the visitor's region. Indonesia sees rupiah and the admin's pricing
  * texts; everyone else sees US dollars (their pricing texts are rupiah, so
- * they are left empty) and only what Paddle can charge.
+ * they are left empty) and only what has a dollar price.
  */
 export function toPricingProductOut(
   product: ProductDoc,
@@ -96,11 +95,7 @@ export function toPricingProductOut(
   const isSubscription = product.kind === "subscription";
   const variants = isSubscription
     ? variantsOf(product).flatMap((variant) => {
-        const price = intl
-          ? variant.paddlePriceId
-            ? variant.priceUsdCents
-            : null
-          : variant.priceIdr;
+        const price = intl ? variant.priceUsdCents : variant.priceIdr;
         if (price === null) return [];
         return [
           {
@@ -115,11 +110,7 @@ export function toPricingProductOut(
         ];
       })
     : [];
-  const ownPrice = intl
-    ? product.paddlePriceId
-      ? (product.priceUsdCents ?? null)
-      : null
-    : product.priceIdr;
+  const ownPrice = intl ? (product.priceUsdCents ?? null) : product.priceIdr;
   const prices = isSubscription
     ? variants.map((variant) => variant.price)
     : ownPrice === null
@@ -180,7 +171,6 @@ function variantListOf(product: ProductDoc): ProductVariant[] {
       description,
       priceIdr,
       priceUsdCents,
-      paddlePriceId,
       durationDays,
       deployment,
       composeFile,
@@ -192,7 +182,6 @@ function variantListOf(product: ProductDoc): ProductVariant[] {
       description: description ?? "",
       priceIdr,
       priceUsdCents: priceUsdCents ?? null,
-      paddlePriceId: paddlePriceId ?? null,
       durationDays,
       deployment: deployment
         ? {
@@ -218,8 +207,6 @@ export function toProductOut(product: ProductDoc): ProductOutDto {
     notices: noticesOf(product),
     priceIdr: product.priceIdr,
     priceUsdCents: product.priceUsdCents ?? null,
-    paddlePriceId: product.paddlePriceId ?? null,
-    paddleProductId: product.paddleProductId ?? null,
     durationDays: product.durationDays,
     deployment: product.deployment
       ? {
@@ -407,22 +394,13 @@ export class ProductService {
   }
 
   async create(input: CreateProductDto): Promise<ProductOutDto> {
-    const variants = fitVariants(
-      { ...input, paddlePriceId: null },
-      env.deployDomain ?? undefined,
-    );
+    const variants = fitVariants(input, env.deployDomain ?? undefined);
     let product: ProductDoc;
     try {
-      product = await ProductModel.create({
-        ...input,
-        variants,
-        paddlePriceId: null,
-        paddleProductId: null,
-      });
+      product = await ProductModel.create({ ...input, variants });
     } catch (error) {
       rethrowDuplicate(error);
     }
-    await syncToPaddle(product);
     return toProductOut(product);
   }
 
@@ -430,18 +408,12 @@ export class ProductService {
     const product = await this.get(id);
     const before = variantListOf(product);
     product.set(patch);
-    // The form sends variants without their Paddle price: keep the synced one.
-    const synced = new Map(before.map((v) => [v.id, v.paddlePriceId]));
-    const variants = variantListOf(product).map((variant) => ({
-      ...variant,
-      paddlePriceId: synced.get(variant.id) ?? null,
-    }));
+    const variants = variantListOf(product);
     const host: VariantHost = {
       kind: product.kind,
       name: product.name,
       priceIdr: product.priceIdr,
       priceUsdCents: product.priceUsdCents ?? null,
-      paddlePriceId: product.paddlePriceId ?? null,
       durationDays: product.durationDays,
       pricingText: product.pricingText,
       description: product.description,
@@ -462,7 +434,6 @@ export class ProductService {
     } catch (error) {
       rethrowDuplicate(error);
     }
-    await syncToPaddle(product);
     return toProductOut(product);
   }
 

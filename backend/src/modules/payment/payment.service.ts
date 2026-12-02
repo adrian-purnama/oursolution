@@ -21,8 +21,8 @@ import type {
   PaymentItem,
   PaymentSource,
   PaymentStatus,
+  UsdQuote,
 } from "../../models/payment/payment.interface";
-import { PaddleSubscriptionModel } from "../../models/paddleSubscription/paddleSubscription.model";
 import type { BillingRegion } from "../../models/user/user.interface";
 import { PaymentModel } from "../../models/payment/payment.model";
 import { PurchaseModel } from "../../models/purchase/purchase.model";
@@ -57,9 +57,8 @@ import {
   midtransStatus,
   type MidtransNotification,
 } from "./midtrans.provider";
+import { exchangeRates, usdCentsToIdr } from "./exchangeRate";
 import { formatMoney } from "./money";
-import { paddleClient } from "./paddle.client";
-import { PaddleProvider } from "./paddle.provider";
 import {
   allowAllProvider,
   type PaymentProvider,
@@ -101,48 +100,12 @@ type InvoiceLine = Omit<
   productId: string | null;
 };
 
-/** The currency a billing region pays in. */
+/**
+ * The currency a billing region sees prices in. Outside Indonesia prices
+ * are in US dollars, but Midtrans charges their rupiah worth.
+ */
 export function currencyOf(region: BillingRegion): PaymentCurrency {
   return region === "INTL" ? "USD" : "IDR";
-}
-
-/** Paddle statuses that still renew, or are retrying a renewal. */
-export const RENEWING_STATUSES = ["active", "trialing", "past_due"] as const;
-
-/** A charge on a subscription that buys no new period. */
-export interface ChargeInput {
-  userId: string;
-  subscriptionRef: string;
-  /** Paddle's transaction id. Recording the same one twice does nothing. */
-  reference: string;
-  currency: PaymentCurrency;
-  paymentType: string | null;
-  /** The invoice line: what it was for. */
-  name: string;
-  description: string | null;
-  /** Before tax: whole rupiah for IDR, cents for USD. */
-  amount: number;
-}
-
-/** One renewal Paddle charged, to be recorded and granted. */
-export interface RenewalInput {
-  userId: string;
-  /** Paddle's subscription id. */
-  subscriptionRef: string;
-  /** Paddle's transaction id. Recording the same one twice does nothing. */
-  reference: string;
-  currency: PaymentCurrency;
-  paymentType: string | null;
-  items: {
-    productId: string;
-    variantId: string | null;
-    applyVariant: VariantApplyMode;
-    name: string;
-    durationDays: number;
-    providerPriceId: string;
-    unitPrice: number;
-    quantity: number;
-  }[];
 }
 
 /**
@@ -192,24 +155,21 @@ export interface BillingProfiles {
   regionOf(userId: string): Promise<{ region: BillingRegion; locked: boolean }>;
   /** Fix the region once the user has checked out in it. */
   lockRegion(userId: string, region: BillingRegion): Promise<void>;
-  /** Whether Paddle renews this product for the user by itself. */
-  renewsAutomatically(userId: string, productId: string): Promise<boolean>;
 }
 
-/** Everyone is billed in Indonesia: for tests and setups without Paddle. */
+/** Everyone is billed in Indonesia: for tests. */
 export const indonesiaOnly: BillingProfiles = {
   regionOf: async () => ({ region: "ID", locked: false }),
   lockRegion: async () => {},
-  renewsAutomatically: async () => false,
 };
 
 type Deps = {
-  /** Bills Indonesia (IDR). Null when none is set up: checkout is refused. */
+  /** Charges every invoice, in rupiah. Null when none is set up: checkout is refused. */
   provider: PaymentProvider | null;
-  /** Bills everyone else (USD). Null or missing: only Indonesia can buy. */
-  paddle?: PaymentProvider | null;
   /** Missing: everyone is billed in Indonesia. */
   billing?: BillingProfiles;
+  /** Rupiah per US dollar, for prices shown in dollars; null when unknown. */
+  usdToIdr(): Promise<number | null>;
   products: Pick<typeof productService, "get">;
   userProducts: Pick<
     typeof userProductService,
@@ -364,8 +324,7 @@ export function toPaymentOut(
     paymentType: payment.paymentType,
     redirectUrl: payable ? payment.redirectUrl : null,
     snapToken: payable ? payment.snapToken : null,
-    paddleTransactionId:
-      payable && payment.provider === "paddle" ? payment.reference : null,
+    usdQuote: payment.usdQuote ?? null,
     expiresAt: payment.expiresAt.toISOString(),
     paidAt: payment.paidAt?.toISOString() ?? null,
     grantedAt: payment.grantedAt?.toISOString() ?? null,
@@ -379,7 +338,8 @@ export function toPaymentOut(
 
 type PricedLine = CheckoutLineOutDto & {
   productDoc: Product;
-  providerPriceId: string | null;
+  /** What one unit is charged, in rupiah: the dollar price converted outside Indonesia. */
+  unitPriceIdr: number;
 };
 
 /**
@@ -401,18 +361,20 @@ export class PaymentService {
 
   /** The provider a payment was made with, when it is still set up. */
   private providerNamed(name: string): PaymentProvider | null {
-    const { provider, paddle } = this.deps;
-    if (provider?.name === name) return provider;
-    if (paddle?.name === name) return paddle;
-    return null;
+    const { provider } = this.deps;
+    return provider?.name === name ? provider : null;
   }
 
-  /** Where this user is billed; without Paddle, always Indonesia. */
+  /** Where this user is billed. */
   async regionOf(
     userId: string,
   ): Promise<{ region: BillingRegion; locked: boolean }> {
-    const profile = await this.billing.regionOf(userId);
-    return this.deps.paddle ? profile : { ...profile, region: "ID" };
+    return this.billing.regionOf(userId);
+  }
+
+  /** Rupiah per dollar when the region sees dollar prices; else null. */
+  private async rateFor(region: BillingRegion): Promise<number | null> {
+    return region === "INTL" ? this.deps.usdToIdr() : null;
   }
 
   /** Price these items now, saying what stops each from being bought. */
@@ -422,9 +384,10 @@ export class PaymentService {
     now: Date = new Date(),
   ): Promise<CheckoutQuoteOutDto> {
     const { region, locked } = await this.regionOf(userId);
-    const lines = await this.priceLines(userId, items, now, region);
+    const rate = await this.rateFor(region);
+    const lines = await this.priceLines(userId, items, now, region, rate);
     return {
-      ...this.toQuote(lines),
+      ...this.toQuote(lines, rate),
       currency: currencyOf(region),
       region,
       regionLocked: locked,
@@ -433,16 +396,27 @@ export class PaymentService {
 
   private toQuote(
     lines: PricedLine[],
+    rate: number | null,
   ): Omit<CheckoutQuoteOutDto, "currency" | "region" | "regionLocked"> {
+    const ok = lines.filter((line) => !line.problem);
     const out = lines.map(
-      ({ productDoc: _product, providerPriceId: _price, ...line }) => line,
+      ({ productDoc: _product, unitPriceIdr: _idr, ...line }) => line,
     );
     return {
       lines: out,
-      total: out
-        .filter((line) => !line.problem)
-        .reduce((sum, line) => sum + line.amount, 0),
+      total: ok.reduce((sum, line) => sum + line.amount, 0),
       canCheckout: out.length > 0 && out.every((line) => !line.problem),
+      charge:
+        rate === null
+          ? null
+          : {
+              currency: "IDR",
+              total: ok.reduce(
+                (sum, line) => sum + lineAmount(line.unitPriceIdr, line.quantity),
+                0,
+              ),
+              usdToIdr: rate,
+            },
     };
   }
 
@@ -451,11 +425,10 @@ export class PaymentService {
     rawItems: CheckoutItemInDto[],
     now: Date,
     region: BillingRegion,
+    rate: number | null,
   ): Promise<PricedLine[]> {
     const { products, userProducts, purchases, store } = this.deps;
     const intl = region === "INTL";
-    /** The billing period every subscription in one Paddle checkout shares. */
-    let intlCycleDays: number | null = null;
     const items = mergeDuplicateItems(rawItems).slice(0, MAX_CHECKOUT_LINES);
 
     const found: {
@@ -506,22 +479,18 @@ export class PaymentService {
     } of found) {
       const productId = product.id as string;
       const isSubscription = product.kind === "subscription";
-      // Paddle renews a subscription every period by itself: one at a time.
-      const quantity =
-        intl && isSubscription ? 1 : clampQuantity(product.kind, wanted);
+      const quantity = clampQuantity(product.kind, wanted);
       const variant = isSubscription ? variantOf(product, variantId) : null;
       // What the line costs: the chosen variant, or the product as it was.
       const unitPriceUsd = isSubscription
         ? (variant?.priceUsdCents ?? null)
         : (product.priceUsdCents ?? null);
-      const providerPriceId = intl
-        ? isSubscription
-          ? (variant?.paddlePriceId ?? null)
-          : (product.paddlePriceId ?? null)
-        : null;
       const unitPrice = intl
         ? (unitPriceUsd ?? 0)
         : (variant?.priceIdr ?? product.priceIdr);
+      const unitPriceIdr = intl
+        ? usdCentsToIdr(unitPrice, rate ?? 0)
+        : unitPrice;
       const durationDays = isSubscription
         ? (variant?.durationDays ?? product.durationDays)
         : null;
@@ -532,25 +501,10 @@ export class PaymentService {
         problem = "No longer available";
       } else if (isSubscription && !variant) {
         problem = "This variant is no longer available: choose another";
-      } else if (intl && (unitPriceUsd === null || !providerPriceId)) {
+      } else if (intl && unitPriceUsd === null) {
         problem = "Not available outside Indonesia yet";
-      } else if (intl && isSubscription && placement === "now") {
-        problem =
-          "Switching variant now is not available with automatic renewal: buy it to start after your current time";
-      } else if (
-        intl &&
-        isSubscription &&
-        (await this.billing.renewsAutomatically(userId, productId))
-      ) {
-        problem = "Already renews automatically: manage it from Billing";
-      } else if (
-        intl &&
-        isSubscription &&
-        intlCycleDays !== null &&
-        durationDays !== intlCycleDays
-      ) {
-        problem =
-          "Renews on a different schedule from the other subscriptions here: check it out on its own";
+      } else if (intl && rate === null) {
+        problem = "Dollar prices are unavailable right now: try again later";
       } else if (
         !product.showOnPricingPage &&
         !(
@@ -584,7 +538,6 @@ export class PaymentService {
                 { kind: "days", days: durationDays },
                 now,
               );
-              if (intl) intlCycleDays = durationDays;
             }
           } catch (error) {
             if (!(error instanceof PlanScheduleError)) throw error;
@@ -602,11 +555,11 @@ export class PaymentService {
 
       lines.push({
         productDoc: product,
-        providerPriceId,
+        unitPriceIdr,
         product: toProductSummary(product),
         unitPrice,
         quantity,
-        maxQuantity: intl && isSubscription ? 1 : maxQuantity(product.kind),
+        maxQuantity: maxQuantity(product.kind),
         durationDays,
         amount: lineAmount(unitPrice, quantity),
         variant: variant ? { id: variant.id, name: variant.name } : null,
@@ -614,7 +567,7 @@ export class PaymentService {
           ? variantsOf(product).flatMap((option) => {
               const price = intl ? option.priceUsdCents : option.priceIdr;
               // Outside Indonesia, only variants with a USD price are sold.
-              if (price === null || (intl && !option.paddlePriceId)) return [];
+              if (price === null) return [];
               return [
                 {
                   id: option.id,
@@ -650,7 +603,14 @@ export class PaymentService {
     }
 
     const { region } = await this.regionOf(userId);
-    const lines = await this.priceLines(userId, input.items, now, region);
+    const rate = await this.rateFor(region);
+    const lines = await this.priceLines(
+      userId,
+      input.items,
+      now,
+      region,
+      rate,
+    );
     if (lines.length < mergeDuplicateItems(input.items).length) {
       throw new CheckoutError("A product in your checkout no longer exists");
     }
@@ -659,6 +619,15 @@ export class PaymentService {
       throw new CheckoutError(`${blocked.product.name}: ${blocked.problem}`);
     }
 
+    // Midtrans charges rupiah: dollar prices go on the invoice converted,
+    // and the dollar total is kept to show what the customer was quoted.
+    const usdQuote: UsdQuote | null =
+      rate === null
+        ? null
+        : {
+            amountCents: lines.reduce((sum, line) => sum + line.amount, 0),
+            rate,
+          };
     const created = await this.issue(
       userId,
       lines.map((line) => ({
@@ -666,19 +635,18 @@ export class PaymentService {
         name: lineName(line.productDoc, line.variant),
         description: null,
         kind: line.product.kind,
-        unitPrice: line.unitPrice,
+        unitPrice: line.unitPriceIdr,
         quantity: line.quantity,
         durationDays: line.durationDays,
         variantId: line.variant?.id ?? null,
         applyVariant: line.applyVariant,
         placement: line.placement,
-        amount: line.amount,
-        providerPriceId: line.providerPriceId,
+        amount: lineAmount(line.unitPriceIdr, line.quantity),
       })),
       new Date(now.getTime() + env.paymentTtlMinutes * 60_000),
       "checkout",
       now,
-      currencyOf(region),
+      usdQuote,
     );
     await this.billing.lockRegion(userId, region);
     await this.voidEarlierCheckouts(userId, created);
@@ -777,7 +745,6 @@ export class PaymentService {
           applyVariant: null,
           placement: null,
           amount: lineAmount(line.unitPriceIdr, line.quantity),
-          providerPriceId: null,
         });
         continue;
       }
@@ -850,7 +817,6 @@ export class PaymentService {
         applyVariant: isSubscription ? "auto" : null,
         placement: isSubscription ? "after" : null,
         amount: lineAmount(unitPrice, quantity),
-        providerPriceId: null,
       });
     }
 
@@ -871,11 +837,10 @@ export class PaymentService {
     expiresAt: Date,
     source: PaymentSource,
     now: Date,
-    currency: PaymentCurrency = "IDR",
+    usdQuote: UsdQuote | null = null,
   ): Promise<CheckoutOutDto> {
-    const { store } = this.deps;
-    const provider =
-      currency === "USD" ? (this.deps.paddle ?? null) : this.deps.provider;
+    const { store, provider } = this.deps;
+    const currency: PaymentCurrency = "IDR";
     const amount = totalAmount(lines);
     const free = amount === 0;
     if (!free && !provider) {
@@ -896,11 +861,11 @@ export class PaymentService {
       items,
       amount,
       currency,
+      usdQuote,
       status: "pending",
       source,
       provider: free ? "free" : provider!.name,
       reference: null,
-      subscriptionRef: null,
       redirectUrl: null,
       snapToken: null,
       paymentType: null,
@@ -924,7 +889,6 @@ export class PaymentService {
         provider: "free",
         redirectUrl: null,
         snapToken: null,
-        paddleTransactionId: null,
       };
     }
 
@@ -946,10 +910,12 @@ export class PaymentService {
               : line.name,
           unitPrice: line.unitPrice,
           quantity: line.quantity,
-          providerPriceId: line.providerPriceId ?? null,
         })),
       expiresAt,
       finishUrl: this.deps.finishUrl(paymentId),
+      // Outside Indonesia only cards work: Indonesian banks and e-wallets
+      // need a local account.
+      methods: usdQuote ? ["card", "googlePay"] : null,
     });
 
     if (result.status === "failed") {
@@ -974,11 +940,9 @@ export class PaymentService {
         provider: provider!.name,
         redirectUrl: null,
         snapToken: null,
-        paddleTransactionId: null,
       };
     }
 
-    const isPaddle = provider!.name === "paddle";
     await store.update(paymentId, {
       reference: result.reference,
       redirectUrl: result.redirectUrl,
@@ -991,7 +955,6 @@ export class PaymentService {
       provider: provider!.name,
       redirectUrl: result.redirectUrl,
       snapToken: result.snapToken,
-      paddleTransactionId: isPaddle ? result.reference : null,
     };
   }
 
@@ -1305,162 +1268,8 @@ export class PaymentService {
       const expired = await store.update(paymentId, { status: "expired" }, [
         "pending",
       ]);
-      // Paddle keeps a transaction open until it is cancelled.
       if (expired) await this.expireAtProvider(payment);
     }
-  }
-
-  /**
-   * Record a renewal Paddle charged by itself as a paid invoice, and grant
-   * one more period of each item after what the user has. Safe to call
-   * again for the same transaction. Returns the payment's id.
-   */
-  async recordRenewal(
-    input: RenewalInput,
-    now: Date = new Date(),
-  ): Promise<string> {
-    const { store } = this.deps;
-    const known = await store.findByReference("paddle", input.reference);
-    if (known) {
-      if (known.status === "paid" && !known.grantedAt) {
-        await this.grant(known.id, now);
-      }
-      return known.id;
-    }
-
-    const items: PaymentItem[] = input.items.map((item) => ({
-      productId: new Types.ObjectId(item.productId),
-      name: item.name,
-      description: null,
-      kind: "subscription",
-      unitPrice: item.unitPrice,
-      quantity: item.quantity,
-      durationDays: item.durationDays,
-      variantId: item.variantId,
-      applyVariant: item.applyVariant,
-      placement: "after",
-      amount: lineAmount(item.unitPrice, item.quantity),
-      providerPriceId: item.providerPriceId,
-      periodIds: [],
-      purchaseId: null,
-    }));
-    let paymentId: string;
-    try {
-      paymentId = await store.create({
-        userId: new Types.ObjectId(input.userId),
-        invoiceNumber: await this.deps.nextInvoiceNumber(now),
-        items,
-        amount: totalAmount(items),
-        currency: input.currency,
-        status: "pending",
-        source: "renewal",
-        provider: "paddle",
-        reference: input.reference,
-        subscriptionRef: input.subscriptionRef,
-        redirectUrl: null,
-        snapToken: null,
-        paymentType: input.paymentType,
-        providerStatus: "completed",
-        failureReason: null,
-        expiresAt: now,
-        paidAt: null,
-        grantedAt: null,
-        grantClaimedAt: null,
-        checkedAt: null,
-        needsReview: false,
-        reviewNote: null,
-      });
-    } catch (error) {
-      // Another delivery of the same webhook recorded it first.
-      const raced = await store.findByReference("paddle", input.reference);
-      if (raced) return raced.id;
-      throw error;
-    }
-    await this.markPaid(paymentId, { reference: input.reference }, now);
-    logger.info(
-      `Renewal ${input.reference} of ${input.subscriptionRef} recorded`,
-      logSource,
-      "recordRenewal",
-    );
-    return paymentId;
-  }
-
-  /**
-   * Record a charge Paddle made on a subscription that buys no new period
-   * (a plan change billed for the rest of the period) as a paid invoice with
-   * one custom line. Nothing is granted. Safe to call again for the same
-   * transaction. Returns the payment's id.
-   */
-  async recordCharge(
-    input: ChargeInput,
-    now: Date = new Date(),
-  ): Promise<string> {
-    const { store } = this.deps;
-    const known = await store.findByReference("paddle", input.reference);
-    if (known) return known.id;
-
-    const items: PaymentItem[] = [
-      {
-        productId: null,
-        name: input.name,
-        description: input.description,
-        kind: "custom",
-        unitPrice: input.amount,
-        quantity: 1,
-        durationDays: null,
-        variantId: null,
-        applyVariant: null,
-        placement: null,
-        amount: input.amount,
-        providerPriceId: null,
-        periodIds: [],
-        purchaseId: null,
-      },
-    ];
-    let paymentId: string;
-    try {
-      paymentId = await store.create({
-        userId: new Types.ObjectId(input.userId),
-        invoiceNumber: await this.deps.nextInvoiceNumber(now),
-        items,
-        amount: totalAmount(items),
-        currency: input.currency,
-        status: "pending",
-        source: "renewal",
-        provider: "paddle",
-        reference: input.reference,
-        subscriptionRef: input.subscriptionRef,
-        redirectUrl: null,
-        snapToken: null,
-        paymentType: input.paymentType,
-        providerStatus: "completed",
-        failureReason: null,
-        expiresAt: now,
-        paidAt: null,
-        grantedAt: null,
-        grantClaimedAt: null,
-        checkedAt: null,
-        needsReview: false,
-        reviewNote: null,
-      });
-    } catch (error) {
-      // Another delivery of the same webhook recorded it first.
-      const raced = await store.findByReference("paddle", input.reference);
-      if (raced) return raced.id;
-      throw error;
-    }
-    // Paid and settled in one step: there is nothing to grant.
-    await store.update(
-      paymentId,
-      { status: "paid", paidAt: now, grantedAt: now },
-      ["pending"],
-    );
-    logger.info(
-      `Charge ${input.reference} of ${input.subscriptionRef} recorded`,
-      logSource,
-      "recordCharge",
-    );
-    return paymentId;
   }
 
   /** The user gives up on an unpaid invoice. */
@@ -1502,11 +1311,6 @@ function chooseProvider(): PaymentProvider | null {
 
 export const paymentProvider = chooseProvider();
 
-/** Paddle, for customers outside Indonesia, when its API key is set. */
-export const paddleProvider: PaddleProvider | null = paddleClient
-  ? new PaddleProvider(paddleClient)
-  : null;
-
 export const mongoBillingProfiles: BillingProfiles = {
   async regionOf(userId) {
     const user = await UserModel.findById(userId)
@@ -1524,15 +1328,6 @@ export const mongoBillingProfiles: BillingProfiles = {
       { $set: { billingRegion: region, billingRegionLocked: true } },
     ).exec();
   },
-  async renewsAutomatically(userId, productId) {
-    const found = await PaddleSubscriptionModel.exists({
-      userId,
-      status: { $in: [...RENEWING_STATUSES] },
-      cancelsAt: null,
-      "items.productId": productId,
-    });
-    return Boolean(found);
-  },
 };
 
 /** Late-bound so payment.service does not import the mail module eagerly. */
@@ -1543,8 +1338,8 @@ export function setAfterGrant(fn: (paymentId: string) => Promise<void>): void {
 
 export const paymentService = new PaymentService({
   provider: paymentProvider,
-  paddle: paddleProvider,
   billing: mongoBillingProfiles,
+  usdToIdr: () => exchangeRates.usdToIdr(),
   products: productService,
   userProducts: userProductService,
   purchases: purchaseService,

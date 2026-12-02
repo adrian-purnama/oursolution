@@ -133,7 +133,7 @@ function parseNotices(value: unknown): ProductNotice[] {
 
 /** Most a price outside Indonesia may be: $100,000.00. */
 const MAX_PRICE_USD_CENTS = 10_000_000;
-/** Paddle refuses prices below its minimum; 50 cents is safe everywhere. */
+/** Smaller is not worth a card payment; 50 cents is a safe minimum. */
 const MIN_PRICE_USD_CENTS = 50;
 
 /** US cents, or null (missing, null or "") for "not sold outside Indonesia". */
@@ -440,8 +440,6 @@ function parseVariant(value: unknown, index: number): ProductVariant {
       raw.priceUsdCents,
       `${where}'s priceUsdCents`,
     ),
-    // Set by the Paddle sync, never by the client.
-    paddlePriceId: null,
     durationDays: parseDays(raw.durationDays, `${where}'s durationDays`),
     deployment,
     composeFile,

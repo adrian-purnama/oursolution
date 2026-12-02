@@ -7,9 +7,6 @@ import type {
   PaymentConfigOutDto,
   PaymentListOutDto,
   PaymentOutDto,
-  PaddleSubscriptionOutDto,
-  UpgradeChoiceOutDto,
-  UpgradePreviewOutDto,
 } from "../../dto/payment.dto";
 import {
   BILLING_REGIONS,
@@ -30,12 +27,6 @@ import {
   MidtransProvider,
   type MidtransNotification,
 } from "./midtrans.provider";
-import { verifyPaddleSignature } from "./paddle.provider";
-import {
-  PaddleEventError,
-  paddleService,
-  type PaddleEvent,
-} from "./paddle.service";
 import { notifyInvoiceIssued, invoicePdfFor } from "./payment.invoice";
 import {
   listAllPayments,
@@ -43,7 +34,6 @@ import {
   mongoPaymentStore,
   PAYMENT_GROUPS,
   type PaymentGroup,
-  paddleProvider,
   paymentProvider,
   paymentService,
   toPaymentOut,
@@ -67,7 +57,7 @@ function parseRegion(body: unknown): BillingRegion {
 
 async function regionOut(userId: string): Promise<BillingRegionOutDto> {
   const { region, locked } = await paymentService.regionOf(userId);
-  return { region, locked, international: paddleProvider !== null };
+  return { region, locked };
 }
 
 function sendPdf(res: Response, pdf: { buffer: Buffer; filename: string }) {
@@ -103,19 +93,9 @@ export class PaymentController {
             clientKey: env.midtransClientKey,
           }
         : null;
-    const paddle =
-      paddleProvider && env.paddleClientToken
-        ? {
-            clientToken: env.paddleClientToken,
-            environment: env.paddleSandbox
-              ? ("sandbox" as const)
-              : ("production" as const),
-          }
-        : null;
     return ok<PaymentConfigOutDto>(res, "Payment config", {
       provider: paymentProvider?.name ?? null,
       snap,
-      paddle,
     });
   };
 
@@ -161,147 +141,6 @@ export class PaymentController {
       );
     } catch (error) {
       return fail(res, error, "Could not save the billing region");
-    }
-  };
-
-  listOwnSubscriptions = async (req: Request, res: Response) => {
-    try {
-      return ok<PaddleSubscriptionOutDto[]>(
-        res,
-        "Subscriptions retrieved",
-        await paddleService.listFor(req.user!.id),
-      );
-    } catch (error) {
-      return fail(res, error, "Could not load subscriptions");
-    }
-  };
-
-  cancelRenewal = async (req: Request, res: Response) => {
-    try {
-      await paddleService.cancelRenewal(req.user!.id, String(req.params.id));
-      return ok(res, "Renewal cancelled", null);
-    } catch (error) {
-      return fail(res, error, "Could not cancel the renewal");
-    }
-  };
-
-  resumeRenewal = async (req: Request, res: Response) => {
-    try {
-      await paddleService.resumeRenewal(req.user!.id, String(req.params.id));
-      return ok(res, "Renewal resumed", null);
-    } catch (error) {
-      return fail(res, error, "Could not resume the renewal");
-    }
-  };
-
-  upgradeChoices = async (req: Request, res: Response) => {
-    try {
-      return ok<UpgradeChoiceOutDto[]>(
-        res,
-        "Upgrade choices",
-        await paddleService.upgradeChoices(req.user!.id, String(req.params.id)),
-      );
-    } catch (error) {
-      return fail(res, error, "Could not load the variants");
-    }
-  };
-
-  upgradePreview = async (req: Request, res: Response) => {
-    try {
-      return ok<UpgradePreviewOutDto>(
-        res,
-        "Upgrade preview",
-        await paddleService.previewUpgrade(
-          req.user!.id,
-          String(req.params.id),
-          String(req.body?.variantId ?? ""),
-        ),
-      );
-    } catch (error) {
-      return fail(res, error, "Could not preview the change");
-    }
-  };
-
-  upgrade = async (req: Request, res: Response) => {
-    try {
-      await paddleService.upgrade(
-        req.user!.id,
-        String(req.params.id),
-        String(req.body?.variantId ?? ""),
-      );
-      return ok(res, "Subscription changed", null);
-    } catch (error) {
-      return fail(res, error, "Could not change the subscription");
-    }
-  };
-
-  cancelScheduledChange = async (req: Request, res: Response) => {
-    try {
-      await paddleService.cancelScheduledChange(
-        req.user!.id,
-        String(req.params.id),
-      );
-      return ok(res, "Scheduled change cancelled", null);
-    } catch (error) {
-      return fail(res, error, "Could not cancel the change");
-    }
-  };
-
-  cardTransaction = async (req: Request, res: Response) => {
-    try {
-      const transactionId = await paddleService.cardTransactionId(
-        req.user!.id,
-        String(req.params.id),
-      );
-      return ok<{ transactionId: string }>(res, "Card update", {
-        transactionId,
-      });
-    } catch (error) {
-      return fail(res, error, "Could not start the card update");
-    }
-  };
-
-  /**
-   * Paddle's webhook. Public: trusted only when the Paddle-Signature header
-   * signs the raw body with our secret. Answers 500 when an event cannot be
-   * applied yet, so Paddle sends it again later.
-   */
-  paddleWebhook = async (req: Request, res: Response) => {
-    if (!paddleProvider || !env.paddleWebhookSecret) {
-      return refuse(res, 404, "Paddle is not set up");
-    }
-    const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    if (
-      !verifyPaddleSignature(
-        raw,
-        req.header("paddle-signature"),
-        env.paddleWebhookSecret,
-      )
-    ) {
-      logger.warn(
-        "Paddle webhook with a bad signature",
-        logSource,
-        "paddleWebhook",
-      );
-      return refuse(res, 403, "Invalid signature");
-    }
-    let event: PaddleEvent;
-    try {
-      event = JSON.parse(raw.toString("utf8")) as PaddleEvent;
-    } catch {
-      return refuse(res, 400, "Invalid JSON");
-    }
-    try {
-      await paddleService.handle(event);
-      return ok(res, "OK", null);
-    } catch (error) {
-      const level = error instanceof PaddleEventError ? "warn" : "error";
-      logger[level](
-        `Paddle ${event.event_type ?? "event"} ${event.event_id ?? ""}: ${error instanceof Error ? error.message : String(error)}`,
-        logSource,
-        "paddleWebhook",
-      );
-      return refuse(res, 500, "Could not process the webhook");
     }
   };
 

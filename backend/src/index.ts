@@ -46,11 +46,6 @@ function createApp(): Express {
       crossOriginResourcePolicy: { policy: "cross-origin" },
     }),
   );
-  // Paddle signs the exact bytes it sends: keep them unparsed there.
-  app.use(
-    "/payments/paddle/webhook",
-    express.raw({ type: "*/*", limit: "1mb" }),
-  );
   app.use(express.json({ limit: "100kb" }));
   app.use(
     cors({

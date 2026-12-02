@@ -59,8 +59,8 @@ export type CheckoutLine = {
 }
 
 /**
- * What a customer is billed in: "ID" is Indonesia (rupiah, Midtrans), "INTL"
- * everyone else (US dollars, Paddle, renewing by itself).
+ * Which prices a customer sees: "ID" is Indonesia (rupiah), "INTL" everyone
+ * else (US dollars, charged as their rupiah worth). Midtrans charges both.
  */
 export type BillingRegion = 'ID' | 'INTL'
 /** Amounts are whole rupiah for IDR and cents for USD. */
@@ -72,6 +72,11 @@ export type CheckoutQuote = {
   total: number
   canCheckout: boolean
   currency: Currency
+  /**
+   * USD prices only: the rupiah actually charged for `total`, and the rate
+   * used. The customer's bank turns it back into their own currency.
+   */
+  charge: { currency: 'IDR'; total: number; usdToIdr: number } | null
   region: BillingRegion
   /** Fixed after the first checkout: only an admin changes it. */
   regionLocked: boolean
@@ -79,25 +84,18 @@ export type CheckoutQuote = {
 
 /** A quote with nothing in it, keeping the region of `from`. */
 export function emptyQuote(from: CheckoutQuote): CheckoutQuote {
-  return { ...from, lines: [], total: 0, canCheckout: false }
+  return {
+    ...from,
+    lines: [],
+    total: 0,
+    canCheckout: false,
+    charge: from.charge ? { ...from.charge, total: 0 } : null,
+  }
 }
 
 export type BillingRegionInfo = {
   region: BillingRegion
   locked: boolean
-  /** False while Paddle is not set up: everyone is billed in Indonesia. */
-  international: boolean
-}
-
-/** A subscription Paddle renews for the user. */
-export type RenewingSubscription = {
-  id: string
-  status: 'active' | 'trialing' | 'past_due' | 'paused' | 'canceled'
-  products: { productId: string; name: string; imageUrl: string | null }[]
-  nextBilledAt: string | null
-  cancelsAt: string | null
-  /** A cheaper plan that starts at the next renewal, if one is scheduled. */
-  pendingChange: { name: string; effectiveAt: string | null } | null
 }
 
 export type PaymentStatus =
@@ -132,8 +130,6 @@ export type CheckoutResult = {
   redirectUrl: string | null
   /** Snap token, to pay inside the page. */
   snapToken: string | null
-  /** Paddle: the transaction Paddle.js opens. */
-  paddleTransactionId: string | null
 }
 
 /** A store product, or "custom": billed work an admin wrote. */
@@ -156,10 +152,12 @@ export type Payment = {
   id: string
   invoiceNumber: string
   status: PaymentStatus
-  /** At checkout by the user, by an admin for them, or a Paddle renewal. */
+  /** At checkout by the user, or by an admin for them. "renewal": older Paddle renewals. */
   source: 'checkout' | 'admin' | 'renewal'
-  /** Every amount on it: whole rupiah for IDR, cents for USD. */
+  /** Every amount on it: whole rupiah for IDR, cents for USD (older Paddle invoices). */
   currency: Currency
+  /** Checkouts outside Indonesia: the dollar price it was charged for. */
+  usdQuote: { amountCents: number; rate: number } | null
   amount: number
   items: PaymentItem[]
   provider: string
@@ -168,8 +166,6 @@ export type Payment = {
   redirectUrl: string | null
   /** Snap token for the inline payment form; same rule as redirectUrl. */
   snapToken: string | null
-  /** Paddle transaction for Paddle.js; same rule as redirectUrl. */
-  paddleTransactionId: string | null
   expiresAt: string
   paidAt: string | null
   grantedAt: string | null
@@ -368,10 +364,6 @@ declare global {
 type PaymentConfig = {
   provider: string | null
   snap: { scriptUrl: string; clientKey: string } | null
-  paddle: {
-    clientToken: string
-    environment: 'sandbox' | 'production'
-  } | null
 }
 
 let configLoading: Promise<PaymentConfig | null> | null = null
@@ -385,17 +377,6 @@ function paymentConfig(): Promise<PaymentConfig | null> {
       return null
     })
   return configLoading
-}
-
-function loadScript(src: string): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = src
-    script.async = true
-    script.onload = () => resolve()
-    script.onerror = () => reject(new Error(`${src} failed to load`))
-    document.head.appendChild(script)
-  })
 }
 
 let snapLoading: Promise<Snap | null> | null = null
@@ -427,201 +408,4 @@ export function loadSnap(): Promise<Snap | null> {
     }
   })()
   return snapLoading
-}
-
-/* ---- Paddle Checkout, for customers outside Indonesia ---- */
-
-/** What Paddle.js tells the page about an open checkout. */
-export type PaddleEvent = { name?: string }
-
-type PaddleJs = {
-  Environment: { set: (environment: string) => void }
-  Initialize: (options: {
-    token: string
-    eventCallback: (event: PaddleEvent) => void
-  }) => void
-  Checkout: {
-    open: (options: {
-      transactionId: string
-      settings?: {
-        displayMode?: 'overlay' | 'inline'
-        variant?: 'one-page' | 'multi-page'
-        theme?: 'light'
-        locale?: string
-        /** Inline: the class of the element Paddle fills. */
-        frameTarget?: string
-        frameInitialHeight?: number
-        frameStyle?: string
-      }
-    }) => void
-    close: () => void
-  }
-}
-
-declare global {
-  interface Window {
-    Paddle?: PaddleJs
-  }
-}
-
-/** Paddle.js reports to one callback: pages listen through this set. */
-const paddleListeners = new Set<(event: PaddleEvent) => void>()
-let paddleLoading: Promise<PaddleJs | null> | null = null
-
-/**
- * Load and set up Paddle.js once. Null when the server has no Paddle set
- * up or the script cannot load.
- */
-export function loadPaddle(): Promise<PaddleJs | null> {
-  if (typeof window === 'undefined') return Promise.resolve(null)
-  paddleLoading ??= (async () => {
-    try {
-      const config = (await paymentConfig())?.paddle
-      if (!config) return null
-      if (!window.Paddle) {
-        await loadScript('https://cdn.paddle.com/paddle/v2/paddle.js')
-      }
-      const paddle = window.Paddle
-      if (!paddle) return null
-      if (config.environment === 'sandbox') paddle.Environment.set('sandbox')
-      paddle.Initialize({
-        token: config.clientToken,
-        eventCallback: (event) => {
-          for (const listener of paddleListeners) listener(event)
-        },
-      })
-      return paddle
-    } catch {
-      paddleLoading = null
-      return null
-    }
-  })()
-  return paddleLoading
-}
-
-/**
- * Show Paddle's checkout for a transaction inside the page, in the element
- * with class `frameTarget`, on one page. `onEvent` hears what happens
- * ("checkout.loaded", "checkout.completed", ...) until `stop` is called,
- * which also removes the checkout. `opened` is false when Paddle.js is not
- * available, or `signal` was aborted while it loaded (nothing is shown).
- */
-export async function openPaddleCheckout(
-  transactionId: string,
-  frameTarget: string,
-  onEvent: (event: PaddleEvent) => void,
-  signal?: AbortSignal,
-): Promise<{ opened: boolean; stop: () => void }> {
-  const paddle = await loadPaddle()
-  if (!paddle || signal?.aborted) {
-    return { opened: false, stop: () => undefined }
-  }
-  paddleListeners.add(onEvent)
-  paddle.Checkout.open({
-    transactionId,
-    settings: {
-      displayMode: 'inline',
-      variant: 'one-page',
-      theme: 'light',
-      locale: getLocale(),
-      frameTarget,
-      frameInitialHeight: 450,
-      frameStyle:
-        'width: 100%; min-width: 312px; background-color: transparent; border: none;',
-    },
-  })
-  return {
-    opened: true,
-    stop: () => {
-      paddleListeners.delete(onEvent)
-      try {
-        paddle.Checkout.close()
-      } catch {
-        // Already gone with the page.
-      }
-    },
-  }
-}
-
-/** Stop a subscription renewing after the period already paid for. */
-export async function cancelRenewal(id: string): Promise<void> {
-  const res = await apiFetch(`/me/subscriptions/${id}/cancel`, {
-    method: 'POST',
-  })
-  if (!res.success) throw new Error(res.message)
-}
-
-/** Take back a cancellation that has not taken effect yet. */
-export async function resumeRenewal(id: string): Promise<void> {
-  const res = await apiFetch(`/me/subscriptions/${id}/resume`, {
-    method: 'POST',
-  })
-  if (!res.success) throw new Error(res.message)
-}
-
-/** The Paddle transaction to open in checkout to change the card. */
-export async function cardTransactionId(id: string): Promise<string> {
-  const res = await apiFetch<{ transactionId: string }>(
-    `/me/subscriptions/${id}/card`,
-    { method: 'POST' },
-  )
-  if (!res.success || !res.data) throw new Error(res.message)
-  return res.data.transactionId
-}
-
-/** A variant a renewing subscription can move to. */
-export type UpgradeChoice = {
-  variantId: string
-  name: string
-  priceCents: number
-}
-
-/** What moving to a variant costs now. */
-export type UpgradePreview = {
-  variantId: string
-  name: string
-  currency: string
-  amountCents: number
-  credit: boolean
-  /** A cheaper plan: nothing is charged now, it starts at the next renewal. */
-  scheduled: boolean
-  nextBilledAt: string | null
-  renewalCents: number
-}
-
-export async function upgradeChoices(id: string): Promise<UpgradeChoice[]> {
-  const res = await apiFetch<UpgradeChoice[]>(`/me/subscriptions/${id}/upgrade`)
-  if (!res.success || !res.data) throw new Error(res.message)
-  return res.data
-}
-
-export async function previewUpgrade(
-  id: string,
-  variantId: string,
-): Promise<UpgradePreview> {
-  const res = await apiFetch<UpgradePreview>(
-    `/me/subscriptions/${id}/upgrade/preview`,
-    { method: 'POST', body: JSON.stringify({ variantId }) },
-  )
-  if (!res.success || !res.data) throw new Error(res.message)
-  return res.data
-}
-
-export async function applyUpgrade(
-  id: string,
-  variantId: string,
-): Promise<void> {
-  const res = await apiFetch(`/me/subscriptions/${id}/upgrade`, {
-    method: 'POST',
-    body: JSON.stringify({ variantId }),
-  })
-  if (!res.success) throw new Error(res.message)
-}
-
-/** Take back a move to a cheaper plan that has not started yet. */
-export async function cancelScheduledChange(id: string): Promise<void> {
-  const res = await apiFetch(`/me/subscriptions/${id}/upgrade/undo`, {
-    method: 'POST',
-  })
-  if (!res.success) throw new Error(res.message)
 }

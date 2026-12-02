@@ -36,8 +36,8 @@ export const CHECKOUT_PLACEMENTS = ["after", "now"] as const;
 export type CheckoutPlacement = (typeof CHECKOUT_PLACEMENTS)[number];
 
 /**
- * Who made the invoice: the user at checkout, an admin for them, or the
- * provider renewing a subscription by itself (Paddle).
+ * Who made the invoice: the user at checkout or an admin for them.
+ * "renewal" is history: renewals Paddle charged by itself.
  */
 export const PAYMENT_SOURCES = ["checkout", "admin", "renewal"] as const;
 export type PaymentSource = (typeof PAYMENT_SOURCES)[number];
@@ -45,10 +45,20 @@ export type PaymentSource = (typeof PAYMENT_SOURCES)[number];
 /**
  * What an invoice is charged in. Every amount on it (`amount`,
  * `unitPrice`, ...) is in this currency's smallest unit used here: whole
- * rupiah for IDR, cents for USD.
+ * rupiah for IDR, cents for USD. New invoices are all IDR; USD ones are
+ * history from Paddle.
  */
 export const PAYMENT_CURRENCIES = ["IDR", "USD"] as const;
 export type PaymentCurrency = (typeof PAYMENT_CURRENCIES)[number];
+
+/**
+ * A checkout outside Indonesia: the dollar total the customer was shown,
+ * and the rupiah per dollar used to charge it.
+ */
+export interface UsdQuote {
+  amountCents: number;
+  rate: number;
+}
 
 /** One line on an invoice, priced as it was when the invoice was made. */
 export interface PaymentItem {
@@ -73,7 +83,7 @@ export interface PaymentItem {
   /** Subscription only: when its time starts; null (older lines) is after. */
   placement: CheckoutPlacement | null;
   amount: number;
-  /** The provider's own price for this line (a Paddle price id), or null. */
+  /** History: the Paddle price id of lines Paddle charged. */
   providerPriceId?: string | null;
   /** What was granted once paid. */
   periodIds: Types.ObjectId[];
@@ -93,13 +103,15 @@ export interface PaymentInterface {
   amount: number;
   /** Missing on invoices made before other currencies: IDR. */
   currency?: PaymentCurrency;
+  /** Checkouts outside Indonesia: the dollar price it was charged for. */
+  usdQuote?: UsdQuote | null;
   status: PaymentStatus;
   source: PaymentSource;
   /** Which provider handled it, e.g. "midtrans", "allow-all", "free". */
   provider: string;
   /** The provider's transaction id, once it has one. */
   reference: string | null;
-  /** The Paddle subscription this payment started or renewed, if any. */
+  /** History: the Paddle subscription this payment started or renewed. */
   subscriptionRef?: string | null;
   /** Where the user pays, while pending. */
   redirectUrl: string | null;

@@ -42,7 +42,6 @@ function product(over: Record<string, unknown>): ProductDoc {
     notices: [],
     priceIdr: 35_000,
     priceUsdCents: 500,
-    paddlePriceId: "pri_base",
     durationDays: 35,
     variantName: "Starter",
     variantSpecs: "",
@@ -56,7 +55,6 @@ function product(over: Record<string, unknown>): ProductDoc {
         description: "",
         priceIdr: 100_000,
         priceUsdCents: null,
-        paddlePriceId: null,
         durationDays: 35,
         deployment: null,
         composeFile: null,
@@ -81,7 +79,7 @@ describe("the shop's prices by region", () => {
     );
   });
 
-  it("shows everyone else only US prices Paddle can charge, no rupiah", () => {
+  it("shows everyone else only US prices, no rupiah", () => {
     const out = toPricingProductOut(product({}), "INTL");
     assert.equal(out.currency, "USD");
     assert.equal(out.price, 500);
@@ -93,13 +91,13 @@ describe("the shop's prices by region", () => {
     assert.doesNotMatch(JSON.stringify(out), /35000|100000|Rp /);
   });
 
-  it("has no price outside Indonesia until one is synced to Paddle", () => {
-    const out = toPricingProductOut(product({ paddlePriceId: null }), "INTL");
+  it("has no price outside Indonesia until a USD price is set", () => {
+    const out = toPricingProductOut(product({ priceUsdCents: null }), "INTL");
     assert.equal(out.price, null);
     assert.deepEqual(out.variants, []);
 
     const oneTime = toPricingProductOut(
-      product({ kind: "oneTime", variants: [], priceUsdCents: 2500, paddlePriceId: "pri_one" }),
+      product({ kind: "oneTime", variants: [], priceUsdCents: 2500 }),
       "INTL",
     );
     assert.equal(oneTime.price, 2500);

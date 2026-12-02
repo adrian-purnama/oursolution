@@ -14,7 +14,7 @@ import { hintClassName } from '#/lib/ui-classes'
 
 const REGION_LABELS: Record<BillingRegion, string> = {
   ID: 'Indonesia: rupiah, Midtrans',
-  INTL: 'Outside Indonesia: US dollars, Paddle',
+  INTL: 'Outside Indonesia: US dollars, charged as rupiah',
 }
 
 /**
@@ -85,59 +85,53 @@ export default function UserBillingRegionForm({ userId }: { userId: string }) {
       >
         Billing region
       </h2>
-      {info.international ? (
-        <>
-          <div className="flex flex-wrap items-center gap-3">
-            <Select
-              value={info.region}
-              disabled={saving}
-              onValueChange={(value) =>
-                void save({ region: value as BillingRegion, locked: true })
-              }
+      <>
+        <div className="flex flex-wrap items-center gap-3">
+          <Select
+            value={info.region}
+            disabled={saving}
+            onValueChange={(value) =>
+              void save({ region: value as BillingRegion, locked: true })
+            }
+          >
+            <SelectTrigger
+              id="billing-region"
+              aria-labelledby="billing-region-title"
+              className="w-full sm:w-80"
             >
-              <SelectTrigger
-                id="billing-region"
-                aria-labelledby="billing-region-title"
-                className="w-full sm:w-80"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ID">{REGION_LABELS.ID}</SelectItem>
-                <SelectItem value="INTL">{REGION_LABELS.INTL}</SelectItem>
-              </SelectContent>
-            </Select>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={info.locked}
-                disabled={saving}
-                onChange={(event) =>
-                  void save({
-                    region: info.region,
-                    locked: event.target.checked,
-                  })
-                }
-              />
-              Locked
-            </label>
-            {saving ? (
-              <LoaderCircle
-                className="size-4 animate-spin text-[var(--muted)]"
-                aria-hidden
-              />
-            ) : null}
-          </div>
-          <p className={`mt-1.5 text-xs ${hintClassName}`}>
-            Sets their prices. Unlocked, it follows their location until the
-            first checkout.
-          </p>
-        </>
-      ) : (
-        <p className={`text-sm ${hintClassName}`}>
-          Indonesia. Billing outside Indonesia turns on once Paddle is set up.
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ID">{REGION_LABELS.ID}</SelectItem>
+              <SelectItem value="INTL">{REGION_LABELS.INTL}</SelectItem>
+            </SelectContent>
+          </Select>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={info.locked}
+              disabled={saving}
+              onChange={(event) =>
+                void save({
+                  region: info.region,
+                  locked: event.target.checked,
+                })
+              }
+            />
+            Locked
+          </label>
+          {saving ? (
+            <LoaderCircle
+              className="size-4 animate-spin text-[var(--muted)]"
+              aria-hidden
+            />
+          ) : null}
+        </div>
+        <p className={`mt-1.5 text-xs ${hintClassName}`}>
+          Sets their prices. Unlocked, it follows their location until the first
+          checkout.
         </p>
-      )}
+      </>
     </section>
   )
 }

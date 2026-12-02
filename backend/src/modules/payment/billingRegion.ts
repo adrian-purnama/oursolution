@@ -4,7 +4,6 @@ import { readBearer } from "../../middleware/requireAuth";
 import { logger } from "../../logger/logger";
 import type { BillingRegion } from "../../models/user/user.interface";
 import { UserModel } from "../../models/user/user.model";
-import { paddleProvider } from "./payment.service";
 
 const logSource = "modules/payment/billingRegion.ts";
 
@@ -39,12 +38,11 @@ export function regionHintOf(req: Request): BillingRegion | null {
 }
 
 /**
- * The region a request is priced in. Without Paddle everyone is billed in
- * Indonesia. A signed-in user keeps the region on their account; anyone
- * else is placed by where the request comes from, Indonesia when unknown.
+ * The region a request is priced in. A signed-in user keeps the region on
+ * their account; anyone else is placed by where the request comes from,
+ * Indonesia when unknown.
  */
 export async function regionForRequest(req: Request): Promise<BillingRegion> {
-  if (!paddleProvider) return "ID";
   const token = readBearer(req);
   if (token) {
     try {
@@ -70,7 +68,6 @@ export async function rememberBillingRegion(
   const user = req.user;
   const hint = regionHintOf(req);
   if (
-    paddleProvider &&
     user &&
     hint &&
     !user.billingRegionLocked &&

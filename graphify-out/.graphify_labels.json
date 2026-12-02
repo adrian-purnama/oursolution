@@ -125,7 +125,6 @@
   "123": "@tanstack/react-devtools",
   "124": "index.tsx",
   "125": "pdfkit",
-  "126": "clsx",
   "127": "prettier.config.js",
   "128": "vite.config.ts",
   "130": "eslint.config.js",

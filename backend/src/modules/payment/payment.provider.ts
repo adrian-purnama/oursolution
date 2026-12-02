@@ -11,8 +11,6 @@ export type ChargeLine = {
   /** In the request's currency (whole rupiah, or US cents). */
   unitPrice: number;
   quantity: number;
-  /** The provider's own price for the line (Paddle), or null. */
-  providerPriceId: string | null;
 };
 
 export type ChargeRequest = {
@@ -27,7 +25,18 @@ export type ChargeRequest = {
   expiresAt: Date;
   /** Where the provider sends the user back after paying. */
   finishUrl: string;
+  /** Only these ways to pay; null offers every one the account has. */
+  methods: PaymentMethod[] | null;
 };
+
+/**
+ * Ways to pay that work from abroad, unlike Indonesian bank transfers and
+ * e-wallets:
+ * - "card": Visa, Mastercard, JCB, Amex;
+ * - "googlePay": a card saved in Google Pay. Shown only once the provider
+ *   has turned it on for the account.
+ */
+export type PaymentMethod = "card" | "googlePay";
 
 export type ChargeResult =
   /** Money is in: the products are granted right away. */

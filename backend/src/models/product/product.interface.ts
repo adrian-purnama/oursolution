@@ -168,8 +168,6 @@ export interface ProductVariant {
    * when the variant is not sold there.
    */
   priceUsdCents: number | null;
-  /** The Paddle price kept in step with `priceUsdCents`. Set by the sync. */
-  paddlePriceId: string | null;
   /** How long one checkout keeps it active. */
   durationDays: number;
   /** Its own deployment settings, or null to deploy the product's. */
@@ -202,10 +200,6 @@ export interface ProductInterface {
    * US cents; null when it is not sold there.
    */
   priceUsdCents: number | null;
-  /** The Paddle price kept in step with `priceUsdCents`. Set by the sync. */
-  paddlePriceId: string | null;
-  /** The Paddle product holding this product's prices. Set by the sync. */
-  paddleProductId: string | null;
   /** Subscription only: how long one checkout keeps it active. */
   durationDays: number | null;
   /** Subscription only: what to deploy for a subscriber. Admin-only. */

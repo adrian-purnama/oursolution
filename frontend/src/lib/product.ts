@@ -171,8 +171,6 @@ export type ProductVariant = {
   priceIdr: number
   /** Outside Indonesia, in US cents; null when not sold there. */
   priceUsdCents: number | null
-  /** Read-only: the Paddle price for it, once synced. */
-  paddlePriceId: string | null
   durationDays: number
   /** null deploys the product's settings. */
   deployment: VariantDeployment | null
@@ -215,9 +213,6 @@ export type Product = ProductSummary & {
   priceIdr: number
   /** Outside Indonesia, in US cents; null when not sold there. */
   priceUsdCents: number | null
-  /** Read-only: the Paddle price and product, once synced. */
-  paddlePriceId: string | null
-  paddleProductId: string | null
   /** Subscription only. */
   durationDays: number | null
   /** Subscription only. */

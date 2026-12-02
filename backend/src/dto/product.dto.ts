@@ -35,10 +35,6 @@ export interface ProductOutDto {
   priceIdr: number;
   /** Outside Indonesia, in US cents; null when not sold there. */
   priceUsdCents: number | null;
-  /** Read-only: the Paddle price kept in step with `priceUsdCents`. */
-  paddlePriceId: string | null;
-  /** Read-only: the Paddle product holding the prices. */
-  paddleProductId: string | null;
   /** Subscription only. */
   durationDays: number | null;
   /** Subscription only; admin-only. */
