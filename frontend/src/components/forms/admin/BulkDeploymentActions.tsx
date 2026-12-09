@@ -5,6 +5,8 @@ import {
   Eraser,
   LoaderCircle,
   Power,
+  RefreshCw,
+  RotateCcw,
   Rocket,
   X,
 } from 'lucide-react'
@@ -33,6 +35,8 @@ import { cn } from '#/lib/utils'
 
 const BULK_ICONS: Record<BulkAction, LucideIcon> = {
   turnOn: Rocket,
+  restart: RotateCcw,
+  redeploy: RefreshCw,
   turnOff: Power,
   erase: Eraser,
   update: CircleArrowUp,
@@ -42,6 +46,10 @@ const BULK_ICONS: Record<BulkAction, LucideIcon> = {
 const BULK_RULES: Record<BulkAction, string> = {
   turnOn:
     'Each one is deployed with its own checks. Ones already on, busy, or without an active subscription are left alone.',
+  restart:
+    'Each running one has its containers stopped and started again. Settings and data are kept. Ones off, busy or without an active subscription are left alone.',
+  redeploy:
+    'Each running one is redeployed with the current compose file and environment, even if nothing changed. Data is kept, but a new image may migrate it for good: try one first. Ones off, busy or without an active subscription are left alone.',
   turnOff:
     'Each one is stopped and its address taken offline. Data is kept. Ones already off or busy are left alone.',
   erase:
