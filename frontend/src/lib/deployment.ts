@@ -258,11 +258,23 @@ export type DeploymentSync = {
 }
 
 /** What an admin can do to many deployments at once. */
-export type BulkAction = 'turnOn' | 'turnOff' | 'erase' | 'update'
+export type BulkAction =
+  | 'turnOn'
+  | 'restart'
+  | 'redeploy'
+  | 'turnOff'
+  | 'erase'
+  | 'update'
 
 export const BULK_ACTION_LABELS: Record<BulkAction, string> = {
   get turnOn() {
     return m.dep_bulk_turn_on()
+  },
+  get restart() {
+    return m.dep_action_restart()
+  },
+  get redeploy() {
+    return m.dep_action_redeploy()
   },
   get turnOff() {
     return m.dep_bulk_turn_off()

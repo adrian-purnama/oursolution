@@ -115,6 +115,17 @@ describe("bulkPlan", () => {
     assert.ok("skip" in bulkPlan("turnOn", "stopped", false));
   });
 
+  it("restarts and redeploys only what runs and is subscribed", () => {
+    assert.deepEqual(bulkPlan("restart", "running", true), { run: "restart" });
+    assert.deepEqual(bulkPlan("redeploy", "running", true), {
+      run: "redeploy",
+    });
+    assert.ok("skip" in bulkPlan("restart", "stopped", true));
+    assert.ok("skip" in bulkPlan("redeploy", "failed", true));
+    assert.ok("skip" in bulkPlan("redeploy", "running", false));
+    assert.ok("skip" in bulkPlan("restart", "restarting", true));
+  });
+
   it("turns off what may run, even without a subscription", () => {
     assert.deepEqual(bulkPlan("turnOff", "running", false), {
       run: "turnOff",

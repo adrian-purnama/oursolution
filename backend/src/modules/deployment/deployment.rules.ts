@@ -111,6 +111,12 @@ export function bulkPlan(
       if (state === "running") return { skip: "Already on" };
       if (!entitled) return { skip: "The subscription is not active" };
       return { run: "deploy" };
+    case "restart":
+    case "redeploy":
+      // Only a running service: one that is off or failed is turned on.
+      if (state !== "running") return { skip: "Not running: turn it on" };
+      if (!entitled) return { skip: "The subscription is not active" };
+      return { run: action };
     case "turnOff":
       if (state === "stopped" || state === "notDeployed") {
         return { skip: "Already off" };
