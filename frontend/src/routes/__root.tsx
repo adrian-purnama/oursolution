@@ -9,6 +9,7 @@ import { TanStackDevtools } from '@tanstack/react-devtools'
 import { Toaster } from 'react-hot-toast'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
+import NotFound from '../components/NotFound'
 import { AuthProvider } from '../context/authContext'
 import { BrandingProvider } from '../context/brandingContext'
 
@@ -82,6 +83,7 @@ export const Route = createRootRoute({
     }
   },
   shellComponent: RootDocument,
+  notFoundComponent: NotFound,
 })
 
 function AppThemeShell({ children }: { children: React.ReactNode }) {

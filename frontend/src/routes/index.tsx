@@ -5,10 +5,10 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import FinalCta from '#/components/home/FinalCta'
+import HeavyLifting from '#/components/home/HeavyLifting'
 import HeroSection from '#/components/home/HeroSection'
 import RevealScope from '#/components/home/RevealScope'
 import ServicesOverview from '#/components/home/ServicesOverview'
-import WhyUs from '#/components/home/WhyUs'
 import { useAuth } from '#/context/authContext'
 import { wantsHome } from '#/lib/home'
 import { DEFAULT_KEYWORDS, seo } from '#/lib/seo'
@@ -19,7 +19,7 @@ export const Route = createFileRoute('/')({
 })
 
 /**
- * Who we are, the three services, why us, and how to start. A signed-in
+ * Who we are, the work we take off your hands, the three services, and how to start. A signed-in
  * user goes on to the dashboard, unless they picked the home page from a
  * menu (`showHome` in the history state).
  */
@@ -39,8 +39,8 @@ function HomePage() {
   return (
     <RevealScope className="overflow-x-clip bg-white text-[var(--ink)]">
       <HeroSection />
+      <HeavyLifting />
       <ServicesOverview />
-      <WhyUs />
       <FinalCta />
     </RevealScope>
   )
