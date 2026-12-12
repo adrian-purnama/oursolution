@@ -18,7 +18,9 @@ import { Label } from '#/components/ui/label'
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
@@ -27,7 +29,7 @@ import VariantSelect from '#/components/forms/admin/VariantSelect'
 import { apiFetch } from '#/lib/api'
 import { formatDateTime, BASE_VARIANT_ID } from '#/lib/product'
 import type {
-  Product,
+  AdminProduct,
   ProductPeriod,
   ProductSummary,
   UserPlan,
@@ -44,7 +46,7 @@ export default function UserProductsForm({ userId }: { userId: string }) {
   const { refreshAuth } = useAuth()
 
   const [plan, setPlan] = useState<UserPlan | null>(null)
-  const [products, setProducts] = useState<Product[]>([])
+  const [products, setProducts] = useState<AdminProduct[]>([])
   const [loading, setLoading] = useState(true)
 
   const [productId, setProductId] = useState('')
@@ -66,7 +68,7 @@ export default function UserProductsForm({ userId }: { userId: string }) {
       try {
         const [planRes, productsRes] = await Promise.all([
           apiFetch<UserPlan>(`/admin/users/${userId}/plan`),
-          apiFetch<Product[]>('/admin/products'),
+          apiFetch<AdminProduct[]>('/admin/products'),
         ])
         if (run.cancelled) return
         if (!planRes.success || !planRes.data) {
@@ -75,11 +77,15 @@ export default function UserProductsForm({ userId }: { userId: string }) {
         }
         setPlan(planRes.data)
         if (productsRes.success && productsRes.data) {
-          // Only subscriptions live on the plan timeline.
+          // Only subscriptions live on the plan timeline, and a custom app
+          // is only for the user it was set up for.
           setProducts(
             productsRes.data.filter(
               (product) =>
-                product.kind === 'subscription' && !product.deletedAt,
+                product.kind === 'subscription' &&
+                !product.deletedAt &&
+                (product.customAppUserId === null ||
+                  product.customAppUserId === userId),
             ),
           )
         }
@@ -214,6 +220,17 @@ export default function UserProductsForm({ userId }: { userId: string }) {
   const canQueue = lastLive === null || lastLive.endsAt !== null
   const queueStart = lastLive?.endsAt ?? null
 
+  const groups = [
+    {
+      label: 'Services',
+      items: products.filter((product) => product.customAppUserId === null),
+    },
+    {
+      label: 'Custom apps',
+      items: products.filter((product) => product.customAppUserId !== null),
+    },
+  ].filter((group) => group.items.length > 0)
+
   const confirmOpen = deleting !== null || stopping !== null
 
   return (
@@ -278,16 +295,21 @@ export default function UserProductsForm({ userId }: { userId: string }) {
         onSubmit={(event) => void handleAssign(event)}
       >
         <div className="space-y-1.5">
-          <Label htmlFor="assign-product">Set a subscription</Label>
+          <Label htmlFor="assign-product">Service or custom app</Label>
           <Select value={productId} onValueChange={pickProduct}>
             <SelectTrigger id="assign-product" className="w-full">
-              <SelectValue placeholder="Choose a product" />
+              <SelectValue placeholder="Choose a service or custom app" />
             </SelectTrigger>
             <SelectContent>
-              {products.map((product) => (
-                <SelectItem key={product.id} value={product.id}>
-                  {product.name}
-                </SelectItem>
+              {groups.map((group) => (
+                <SelectGroup key={group.label}>
+                  <SelectLabel>{group.label}</SelectLabel>
+                  {group.items.map((product) => (
+                    <SelectItem key={product.id} value={product.id}>
+                      {product.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>

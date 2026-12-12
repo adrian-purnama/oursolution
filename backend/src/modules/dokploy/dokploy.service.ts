@@ -1,4 +1,12 @@
-import type { DokployProjectOutDto } from "../../dto/dokploy.dto";
+import type {
+  DokployProjectOutDto,
+  DokployProjectResourcesOutDto,
+  DokployResourceOutDto,
+} from "../../dto/dokploy.dto";
+import {
+  DOKPLOY_RESOURCE_TYPES,
+  type DokployResourceType,
+} from "../../models/customApp/customApp.interface";
 import { env } from "../../environment/env";
 import { logger } from "../../logger/logger";
 
@@ -121,6 +129,45 @@ export function pickEnvironment(project: unknown): DokployEnvironment | null {
       return compose ? [compose] : [];
     }),
   };
+}
+
+/** Dokploy's own status word. "idle" is stopped or never deployed. */
+function resourceState(status: unknown): DokployResourceOutDto["state"] {
+  if (status === "done") return "on";
+  if (status === "running") return "busy";
+  if (status === "error") return "failed";
+  return "off";
+}
+
+/** Everything that runs in a project, over all its environments. */
+export function parseProjectResources(
+  project: unknown,
+): DokployProjectResourcesOutDto | null {
+  if (!isRecord(project)) return null;
+  const id = text(project.projectId);
+  if (!id) return null;
+  const resources = list(project.environments).flatMap((environment) =>
+    DOKPLOY_RESOURCE_TYPES.flatMap((type) =>
+      list(
+        environment[type === "application" ? "applications" : type],
+      ).flatMap((item) => {
+        const resourceId = text(item[`${type}Id`]);
+        if (!resourceId) return [];
+        return [
+          {
+            type,
+            id: resourceId,
+            name: text(item.name) ?? text(item.appName) ?? resourceId,
+            environment: text(environment.name) ?? "",
+            state: resourceState(
+              type === "compose" ? item.composeStatus : item.applicationStatus,
+            ),
+          },
+        ];
+      }),
+    ),
+  );
+  return { id, name: text(project.name) ?? id, resources };
 }
 
 export type DeploymentOutcome =
@@ -299,6 +346,31 @@ export class DokployService {
 
   async listProjects(): Promise<DokployProjectOutDto[]> {
     return parseDokployProjects(await this.request("GET", "project.all"));
+  }
+
+  /** A project's applications, composes and databases, and which are on. */
+  async projectResources(
+    projectId: string,
+  ): Promise<DokployProjectResourcesOutDto> {
+    const project = parseProjectResources(
+      await this.request("GET", "project.one", { projectId }),
+    );
+    if (!project) throw new Error("Dokploy project not found");
+    return project;
+  }
+
+  /** Starts or stops one resource; its data and settings stay. */
+  async setResource(
+    type: DokployResourceType,
+    id: string,
+    on: boolean,
+  ): Promise<void> {
+    await this.request(
+      "POST",
+      `${type}.${on ? "start" : "stop"}`,
+      { [`${type}Id`]: id },
+      LIFECYCLE_TIMEOUT_MS,
+    );
   }
 
   /** The environment of a project that deployments go into, with its composes. */

@@ -1,7 +1,9 @@
 import { env } from "../../environment/env";
 import { logger } from "../../logger/logger";
+import { AutoRenewalModel } from "../../models/autoRenewal/autoRenewal.model";
 import { ProductModel } from "../../models/product/product.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
+import { renewLink } from "../customApp/customApp.link";
 import { mailer } from "../mail/mail.service";
 import { absoluteLink, notificationService } from "../notification/notification.service";
 
@@ -36,17 +38,39 @@ export function reminderText(
   };
 }
 
+/** The notice for a subscription that renews on the saved card. Pure. */
+export function renewsText(
+  productName: string,
+  endsAt: Date,
+  now: Date,
+): { title: string; body: string } {
+  const days = daysLeft(endsAt, now);
+  return {
+    title: `${productName} renews in ${days} day${days === 1 ? "" : "s"}`,
+    body: `Your ${productName} subscription renews automatically: we charge your saved card a few days before ${formatDate(endsAt)}. Nothing to do, unless you want to turn auto-renewal off.`,
+  };
+}
+
+function formatDate(date: Date): string {
+  return date.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  });
+}
+
 export interface ReminderDeps {
   notify(
     userId: string,
     productId: string,
-    text: { title: string; body: string },
+    text: { title: string; body: string; renews: boolean },
   ): Promise<void>;
 }
 
 const defaultDeps: ReminderDeps = {
-  async notify(userId, productId, { title, body }) {
-    const link = `/products/${productId}`;
+  async notify(userId, productId, { title, body, renews }) {
+    const link = await renewLink(productId);
     await notificationService.send(
       { userId, title, body, link, channels: "both" },
       {
@@ -55,7 +79,7 @@ const defaultDeps: ReminderDeps = {
             title,
             body,
             url: absoluteLink(env.appBaseUrl, link),
-            buttonLabel: "Renew now",
+            buttonLabel: renews ? "Manage" : "Renew now",
           }),
       },
     );
@@ -112,11 +136,13 @@ export async function remindExpiring(
         .exec();
       if (!product || product.deletedAt) continue;
 
-      await deps.notify(
-        userId,
-        productId,
-        reminderText(product.name, endsAt, now),
+      const renews = Boolean(
+        await AutoRenewalModel.exists({ userId, productId, status: "active" }),
       );
+      await deps.notify(userId, productId, {
+        ...(renews ? renewsText : reminderText)(product.name, endsAt, now),
+        renews,
+      });
       sent += 1;
     } catch (error) {
       // Let the next sweep try again.

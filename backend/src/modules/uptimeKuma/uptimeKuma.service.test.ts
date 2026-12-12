@@ -58,6 +58,10 @@ describe("monitorPayload", () => {
 
   it("sends version 2's columns only to version 2", () => {
     assert.ok("conditions" in monitorPayload("a.example.com", 2));
+    assert.equal(
+      monitorPayload("Client - API", 2, "http://10.0.0.5/health").url,
+      "http://10.0.0.5/health",
+    );
     assert.ok(!("conditions" in monitorPayload("a.example.com", 1)));
     assert.ok(!("rabbitmqNodes" in monitorPayload("a.example.com", 1)));
   });

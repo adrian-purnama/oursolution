@@ -6,6 +6,7 @@ import type {
   PaymentMethod,
   PaymentProvider,
   ProviderStatus,
+  SavedCardInfo,
 } from "./payment.provider";
 
 const logSource = "modules/payment/midtrans.provider.ts";
@@ -21,6 +22,11 @@ export interface MidtransNotification {
   fraud_status?: unknown;
   payment_type?: unknown;
   transaction_id?: unknown;
+  /** Set when the user saved their card with this payment. */
+  saved_token_id?: unknown;
+  /** "yyyy-MM-dd HH:mm:ss", Jakarta time: the card's expiry. */
+  saved_token_id_expired_at?: unknown;
+  masked_card?: unknown;
 }
 
 export type MidtransConfig = {
@@ -34,6 +40,25 @@ type FetchLike = typeof fetch;
 
 function str(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** Midtrans' "yyyy-MM-dd HH:mm:ss" in Jakarta time (UTC+7), or null. */
+function jakartaTime(value: unknown): Date | null {
+  const text = str(value);
+  const match = text?.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/);
+  if (!match) return null;
+  const date = new Date(`${match[1]}T${match[2]}+07:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function savedCardOf(n: MidtransNotification): SavedCardInfo | null {
+  const token = str(n.saved_token_id);
+  if (!token) return null;
+  return {
+    token,
+    maskedCard: str(n.masked_card),
+    expiresAt: jakartaTime(n.saved_token_id_expired_at),
+  };
 }
 
 /** Midtrans' transaction status, in our terms. Pure; exported for tests. */
@@ -82,6 +107,7 @@ export function midtransStatus(n: MidtransNotification): ProviderStatus {
     amount: amount !== null && Number.isFinite(amount) ? amount : null,
     reference: str(n.transaction_id),
     paymentType: str(n.payment_type),
+    savedCard: state === "paid" ? savedCardOf(n) : null,
   };
 }
 
@@ -149,6 +175,9 @@ export class MidtransProvider implements PaymentProvider {
   }
 
   async charge(request: ChargeRequest): Promise<ChargeResult> {
+    if (request.savedCardToken) {
+      return this.chargeSavedCard(request, request.savedCardToken);
+    }
     const minutes = Math.max(
       5,
       Math.ceil((request.expiresAt.getTime() - Date.now()) / 60_000),
@@ -168,7 +197,15 @@ export class MidtransProvider implements PaymentProvider {
       expiry: { unit: "minutes", duration: minutes },
       page_expiry: { unit: "minutes", duration: minutes },
       callbacks: { finish: request.finishUrl },
-      ...(request.methods
+      ...(request.saveCard
+        ? {
+            // Only a card can be charged again; 3-D Secure on the first
+            // payment is what makes Midtrans keep it as a one-click token.
+            enabled_payments: [SNAP_METHODS.card],
+            credit_card: { secure: true, save_card: true },
+            user_id: request.saveCard.customerRef,
+          }
+        : request.methods
         ? {
             enabled_payments: request.methods.map((m) => SNAP_METHODS[m]),
             // 3-D Secure: Google Pay needs it, and foreign cards expect it.
@@ -222,6 +259,92 @@ export class MidtransProvider implements PaymentProvider {
       redirectUrl,
       snapToken: str(data.token),
     };
+  }
+
+  /**
+   * Charge a saved one-click card through the Core API, initiated by us
+   * (MIT): no 3-D Secure, the result is known at once. The payment id is
+   * the order id and the idempotency key, so a retried request never
+   * charges twice. Without a clear answer the payment stays pending: the
+   * card may have been charged, and the notification or the poll will say.
+   */
+  private async chargeSavedCard(
+    request: ChargeRequest,
+    token: string,
+  ): Promise<ChargeResult> {
+    const payload = {
+      payment_type: "credit_card",
+      transaction_details: {
+        order_id: request.paymentId,
+        gross_amount: request.amount,
+      },
+      customer_details: { email: request.customerEmail },
+      item_details: request.lines.map((line) => ({
+        id: line.id.slice(0, 50),
+        price: line.unitPrice,
+        quantity: line.quantity,
+        name: itemName(line.name),
+      })),
+      credit_card: { token_id: token, initiated_by: "merchant" },
+    };
+
+    const open = (reference: string | null): ChargeResult => ({
+      status: "pending",
+      reference,
+      redirectUrl: null,
+      snapToken: null,
+    });
+
+    let res: { ok: boolean; status: number; body: unknown };
+    try {
+      res = await this.request(`${this.coreBase}/v2/charge`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+        headers: {
+          "Idempotency-Key": request.paymentId,
+          ...(this.config.notificationUrl
+            ? { "X-Override-Notification": this.config.notificationUrl }
+            : {}),
+        },
+      });
+    } catch (error) {
+      const reason =
+        error instanceof Error && error.name === "AbortError"
+          ? "Midtrans did not answer in time"
+          : "Could not reach Midtrans";
+      logger.error(reason, logSource, "chargeSavedCard");
+      return open(null);
+    }
+
+    const body = (res.body ?? {}) as MidtransNotification & {
+      status_message?: unknown;
+    };
+    const status = midtransStatus(body);
+    if (status.state === "paid" && status.reference) {
+      return { status: "paid", reference: status.reference };
+    }
+    if (
+      str(body.transaction_status) &&
+      ["pending", "paid", "review"].includes(status.state)
+    ) {
+      // Not settled yet, or held by the fraud check for an admin to decide.
+      return open(status.reference);
+    }
+    if (res.status >= 500 || str(body.status_code)?.startsWith("5")) {
+      logger.error(
+        `Saved card charge for ${request.invoiceNumber}: no clear answer (HTTP ${res.status})`,
+        logSource,
+        "chargeSavedCard",
+      );
+      return open(null);
+    }
+    const reason = str(body.status_message) ?? `HTTP ${res.status}`;
+    logger.warn(
+      `Saved card charge for ${request.invoiceNumber} refused: ${reason}`,
+      logSource,
+      "chargeSavedCard",
+    );
+    return { status: "failed", reason: `The card was not charged: ${reason}` };
   }
 
   async fetchStatus(paymentId: string): Promise<ProviderStatus | null> {

@@ -51,6 +51,12 @@ export interface ProductOutDto {
   deletedAt: string | null;
 }
 
+/** A product in the admin list. */
+export interface AdminProductOutDto extends ProductOutDto {
+  /** Whose custom app is paid with this hidden product; null for the rest. */
+  customAppUserId: string | null;
+}
+
 /** What the public pricing page gets: no internal price, no access link. */
 export interface PricingProductOutDto {
   id: string;

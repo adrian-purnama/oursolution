@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import AutoRenewalsForm from '#/components/forms/billing/AutoRenewalsForm'
 import BillingHistory from '#/components/forms/billing/BillingHistory'
 import UnpaidNotice from '#/components/forms/billing/UnpaidNotice'
 import ProductsPlansForm from '#/components/forms/profile/ProductsPlansForm'
@@ -51,7 +52,8 @@ function ProfilePage() {
         <TabsContent value="products">
           <ProductsPlansForm />
         </TabsContent>
-        <TabsContent value="billing" className="space-y-4">
+        <TabsContent value="billing" className="space-y-8">
+          <AutoRenewalsForm />
           <BillingHistory />
         </TabsContent>
       </Tabs>

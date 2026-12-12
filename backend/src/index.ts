@@ -15,6 +15,8 @@ import { logger } from "./logger/logger";
 import adminRoutes from "./modules/admin/admin.route";
 import appConfigRoutes from "./modules/appConfig/appConfig.route";
 import authRoutes from "./modules/auth/auth.route";
+import customAppRoutes from "./modules/customApp/customApp.route";
+import { startCustomAppSweep } from "./modules/customApp/customApp.scheduler";
 import basketRoutes from "./modules/basket/basket.route";
 import deploymentRoutes from "./modules/deployment/deployment.route";
 import { startLapsedSubscriptionSweep } from "./modules/deployment/deployment.scheduler";
@@ -32,8 +34,10 @@ import productRoutes from "./modules/product/product.route";
 import redeemRoutes from "./modules/redeemCode/redeemCode.route";
 import { productService } from "./modules/product/product.service";
 import { startExpiryReminderSweep } from "./modules/userProduct/expiryReminder.scheduler";
+import { startAutoRenewalSweep } from "./modules/autoRenewal/autoRenewal.scheduler";
 import ticketRoutes from "./modules/ticket/ticket.route";
 import userProductRoutes from "./modules/userProduct/userProduct.route";
+import autoRenewalRoutes from "./modules/autoRenewal/autoRenewal.route";
 
 function createApp(): Express {
   const app = express();
@@ -69,8 +73,10 @@ function createApp(): Express {
   app.use("/payments", paymentRoutes);
   app.use("/me/basket", basketRoutes);
   app.use("/me/deployments", deploymentRoutes);
+  app.use("/me/custom-apps", customAppRoutes);
   app.use("/me/redeem", redeemRoutes);
   app.use("/tickets", ticketRoutes);
+  app.use("/me/auto-renewals", autoRenewalRoutes);
   app.use("/me", userProductRoutes);
   app.use("/notifications", notificationRoutes);
 
@@ -112,6 +118,8 @@ async function bootstrap() {
   await deploymentService.recoverInterruptedRuns();
   // Services whose subscription ended are turned off by themselves.
   startLapsedSubscriptionSweep();
+  // So are customers' own Dokploy projects that are not paid.
+  startCustomAppSweep();
   // Owners hear a few days before a subscription ends, unless it renews.
   startExpiryReminderSweep();
   // Older one-product payments get an invoice; pending ones are checked.
@@ -119,6 +127,8 @@ async function bootstrap() {
   // Amounts stored as amountIdr / unitPriceIdr become amount / unitPrice.
   await migrateAmountFieldNames();
   startPaymentSweep();
+  // Auto-renewals charge the saved card a few days before time runs out.
+  startAutoRenewalSweep();
 
   const httpServer = http.createServer(app);
 

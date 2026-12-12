@@ -2,7 +2,9 @@ import { Router } from "express";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import { requireUser } from "../../middleware/requireUser";
 import { uploadSingleImage } from "../../middleware/uploadImage";
+import { AutoRenewalController } from "../autoRenewal/autoRenewal.controller";
 import { BroadcastController } from "../broadcast/broadcast.controller";
+import { CustomAppController } from "../customApp/customApp.controller";
 import { DeploymentController } from "../deployment/deployment.controller";
 import { DokployController } from "../dokploy/dokploy.controller";
 import { PaymentController } from "../payment/payment.controller";
@@ -25,6 +27,8 @@ const paymentController = new PaymentController();
 const ticketController = new TicketController();
 const redeemCodeController = new RedeemCodeController();
 const broadcastController = new BroadcastController();
+const autoRenewalController = new AutoRenewalController();
+const customAppController = new CustomAppController();
 
 // Everything under /admin is admin-only.
 router.use(requireUser, requireAdmin);
@@ -59,6 +63,12 @@ router.post("/products/:id/restore", productController.restore);
 router.delete("/products/:id/permanent", productController.removePermanently);
 
 router.get("/dokploy/projects", dokployController.listProjects);
+router.get("/dokploy/projects/:projectId", dokployController.getProject);
+
+router.get("/custom-apps", customAppController.listAll);
+router.post("/custom-apps", customAppController.create);
+router.put("/custom-apps/:id", customAppController.update);
+router.delete("/custom-apps/:id", customAppController.remove);
 
 router.get("/users/:id/plan", userProductController.getPlan);
 router.post("/users/:id/plan/override", userProductController.overrideNow);
@@ -112,6 +122,10 @@ router.get("/users/:id/payments", paymentController.listForUser);
 router.post("/users/:id/payments", paymentController.createForUser);
 router.get("/users/:id/billing-region", paymentController.getUserRegion);
 router.put("/users/:id/billing-region", paymentController.setUserRegion);
+router.get("/users/:id/auto-renewals", autoRenewalController.listForUser);
+router.get("/auto-renewals", autoRenewalController.listAll);
+router.post("/auto-renewals/:renewalId/off", autoRenewalController.turnOff);
+router.post("/auto-renewals/:renewalId/retry", autoRenewalController.retry);
 router.get("/payments", paymentController.listAll);
 router.get("/payments/:paymentId", paymentController.getAny);
 router.get("/payments/:paymentId/invoice.pdf", paymentController.invoiceAny);

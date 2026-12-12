@@ -20,6 +20,8 @@ export interface CheckoutItemInDto {
   applyVariant?: VariantApplyMode;
   /** Subscription only: when its time starts; default after. */
   placement?: CheckoutPlacement;
+  /** Subscription only: renew it on the card paid with, once paid. */
+  autoRenew?: boolean;
 }
 
 /** A change to one basket line; only the fields given change. */
@@ -54,6 +56,8 @@ export interface CheckoutInDto {
   items: CheckoutItemInDto[];
   /** Remove the bought products from the basket once the invoice exists. */
   fromBasket: boolean;
+  /** Charge the user's saved card at once instead of opening Snap. */
+  payWithSavedCard?: boolean;
 }
 
 export interface CheckoutQuoteInDto {

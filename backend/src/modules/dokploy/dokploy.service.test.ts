@@ -6,6 +6,7 @@ import {
   containersState,
   deploymentOutcome,
   parseDokployProjects,
+  parseProjectResources,
   pickEnvironment,
 } from "./dokploy.service";
 
@@ -176,5 +177,36 @@ describe("containersOutcome", () => {
       containersOutcome([{ name: "wipe-1", state: "exited" }]).status,
       "error",
     );
+  });
+});
+
+describe("parseProjectResources", () => {
+  it("lists apps, composes and databases of every environment", () => {
+    const project = parseProjectResources({
+      projectId: "p",
+      name: "skc",
+      environments: [
+        {
+          name: "production",
+          applications: [
+            { applicationId: "a", name: "BE", applicationStatus: "done" },
+            { applicationId: "b", name: "landing", applicationStatus: "error" },
+          ],
+          compose: [{ composeId: "c", name: "n8n", composeStatus: "running" }],
+          mongo: [{ mongoId: "m", name: "DB", applicationStatus: "idle" }],
+        },
+        { name: "uat", applications: [], redis: [{ name: "no id" }] },
+      ],
+    });
+    assert.deepEqual(
+      project?.resources.map((item) => [item.type, item.id, item.state]),
+      [
+        ["application", "a", "on"],
+        ["application", "b", "failed"],
+        ["compose", "c", "busy"],
+        ["mongo", "m", "off"],
+      ],
+    );
+    assert.equal(parseProjectResources(null), null);
   });
 });

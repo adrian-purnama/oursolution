@@ -8,6 +8,8 @@ type CheckoutSearch = {
   quantity?: number
   /** A subscription variant; none extends the one the user is on. */
   variantId?: string
+  /** Start with "renew automatically" ticked, to save or change the card. */
+  renew?: boolean
 }
 
 export const Route = createFileRoute('/_authenticated/checkout/')({
@@ -29,6 +31,7 @@ export const Route = createFileRoute('/_authenticated/checkout/')({
           productId,
           ...(Number.isInteger(quantity) && quantity > 1 ? { quantity } : {}),
           ...(variantId ? { variantId } : {}),
+          ...(search.renew === true ? { renew: true } : {}),
         }
       : {}
   },
@@ -36,7 +39,7 @@ export const Route = createFileRoute('/_authenticated/checkout/')({
 })
 
 function CheckoutPage() {
-  const { productId, quantity, variantId } = Route.useSearch()
+  const { productId, quantity, variantId, renew } = Route.useSearch()
   return (
     <main className="mx-auto mt-0 mb-8 w-full sm:mb-12 max-w-5xl px-4 py-6 text-[var(--ink)] sm:mt-12 sm:px-6 sm:py-10">
       <h1 className="mb-8 text-2xl font-medium">
@@ -46,6 +49,7 @@ function CheckoutPage() {
         productId={productId}
         quantity={quantity}
         variantId={variantId}
+        renew={renew}
       />
     </main>
   )

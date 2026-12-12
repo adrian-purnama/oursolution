@@ -25,6 +25,8 @@ import { Route as AuthRegisterRouteImport } from './routes/_auth/register'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAppConfigRouteImport } from './routes/admin/app-config'
+import { Route as AdminAutoRenewalsRouteImport } from './routes/admin/auto-renewals'
+import { Route as AdminCustomAppsRouteImport } from './routes/admin/custom-apps'
 import { Route as AdminDeploymentsRouteImport } from './routes/admin/deployments'
 import { Route as AdminEmailsRouteImport } from './routes/admin/emails'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
@@ -48,6 +50,8 @@ import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
 import { Route as AuthenticatedDashboardDeploymentsProductIdRouteImport } from './routes/_authenticated/dashboard/deployments/$productId'
+import { Route as AuthenticatedDashboardAppsAppIdIndexRouteImport } from './routes/_authenticated/dashboard/apps/$appId/index'
+import { Route as AuthenticatedDashboardAppsAppIdResourceIdRouteImport } from './routes/_authenticated/dashboard/apps/$appId/$resourceId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -125,6 +129,16 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAppConfigRoute = AdminAppConfigRouteImport.update({
   id: '/app-config',
   path: '/app-config',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminAutoRenewalsRoute = AdminAutoRenewalsRouteImport.update({
+  id: '/auto-renewals',
+  path: '/auto-renewals',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminCustomAppsRoute = AdminCustomAppsRouteImport.update({
+  id: '/custom-apps',
+  path: '/custom-apps',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminDeploymentsRoute = AdminDeploymentsRouteImport.update({
@@ -250,6 +264,18 @@ const AuthenticatedDashboardDeploymentsProductIdRoute =
     path: '/dashboard/deployments/$productId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedDashboardAppsAppIdIndexRoute =
+  AuthenticatedDashboardAppsAppIdIndexRouteImport.update({
+    id: '/dashboard/apps/$appId/',
+    path: '/dashboard/apps/$appId/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDashboardAppsAppIdResourceIdRoute =
+  AuthenticatedDashboardAppsAppIdResourceIdRouteImport.update({
+    id: '/dashboard/apps/$appId/$resourceId',
+    path: '/dashboard/apps/$appId/$resourceId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -265,6 +291,8 @@ export interface FileRoutesByFullPath {
   '/register': typeof AuthRegisterRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/admin/app-config': typeof AdminAppConfigRoute
+  '/admin/auto-renewals': typeof AdminAutoRenewalsRoute
+  '/admin/custom-apps': typeof AdminCustomAppsRoute
   '/admin/deployments': typeof AdminDeploymentsRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -289,6 +317,8 @@ export interface FileRoutesByFullPath {
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
+  '/dashboard/apps/$appId/': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -303,6 +333,8 @@ export interface FileRoutesByTo {
   '/register': typeof AuthRegisterRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/admin/app-config': typeof AdminAppConfigRoute
+  '/admin/auto-renewals': typeof AdminAutoRenewalsRoute
+  '/admin/custom-apps': typeof AdminCustomAppsRoute
   '/admin/deployments': typeof AdminDeploymentsRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -327,6 +359,8 @@ export interface FileRoutesByTo {
   '/admin/tickets': typeof AdminTicketsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
+  '/dashboard/apps/$appId': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -345,6 +379,8 @@ export interface FileRoutesById {
   '/_auth/register': typeof AuthRegisterRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
   '/admin/app-config': typeof AdminAppConfigRoute
+  '/admin/auto-renewals': typeof AdminAutoRenewalsRoute
+  '/admin/custom-apps': typeof AdminCustomAppsRoute
   '/admin/deployments': typeof AdminDeploymentsRoute
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
@@ -369,6 +405,8 @@ export interface FileRoutesById {
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/_authenticated/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/_authenticated/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
+  '/_authenticated/dashboard/apps/$appId/': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -386,6 +424,8 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/admin/app-config'
+    | '/admin/auto-renewals'
+    | '/admin/custom-apps'
     | '/admin/deployments'
     | '/admin/emails'
     | '/admin/payments'
@@ -410,6 +450,8 @@ export interface FileRouteTypes {
     | '/admin/tickets/'
     | '/admin/users/'
     | '/dashboard/deployments/$productId'
+    | '/dashboard/apps/$appId/$resourceId'
+    | '/dashboard/apps/$appId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -424,6 +466,8 @@ export interface FileRouteTypes {
     | '/register'
     | '/reset-password'
     | '/admin/app-config'
+    | '/admin/auto-renewals'
+    | '/admin/custom-apps'
     | '/admin/deployments'
     | '/admin/emails'
     | '/admin/payments'
@@ -448,6 +492,8 @@ export interface FileRouteTypes {
     | '/admin/tickets'
     | '/admin/users'
     | '/dashboard/deployments/$productId'
+    | '/dashboard/apps/$appId/$resourceId'
+    | '/dashboard/apps/$appId'
   id:
     | '__root__'
     | '/'
@@ -465,6 +511,8 @@ export interface FileRouteTypes {
     | '/_auth/register'
     | '/_auth/reset-password'
     | '/admin/app-config'
+    | '/admin/auto-renewals'
+    | '/admin/custom-apps'
     | '/admin/deployments'
     | '/admin/emails'
     | '/admin/payments'
@@ -489,6 +537,8 @@ export interface FileRouteTypes {
     | '/admin/tickets/'
     | '/admin/users/'
     | '/_authenticated/dashboard/deployments/$productId'
+    | '/_authenticated/dashboard/apps/$appId/$resourceId'
+    | '/_authenticated/dashboard/apps/$appId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -620,6 +670,20 @@ declare module '@tanstack/react-router' {
       path: '/app-config'
       fullPath: '/admin/app-config'
       preLoaderRoute: typeof AdminAppConfigRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/auto-renewals': {
+      id: '/admin/auto-renewals'
+      path: '/auto-renewals'
+      fullPath: '/admin/auto-renewals'
+      preLoaderRoute: typeof AdminAutoRenewalsRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/custom-apps': {
+      id: '/admin/custom-apps'
+      path: '/custom-apps'
+      fullPath: '/admin/custom-apps'
+      preLoaderRoute: typeof AdminCustomAppsRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/deployments': {
@@ -783,6 +847,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardDeploymentsProductIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dashboard/apps/$appId/': {
+      id: '/_authenticated/dashboard/apps/$appId/'
+      path: '/dashboard/apps/$appId'
+      fullPath: '/dashboard/apps/$appId/'
+      preLoaderRoute: typeof AuthenticatedDashboardAppsAppIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard/apps/$appId/$resourceId': {
+      id: '/_authenticated/dashboard/apps/$appId/$resourceId'
+      path: '/dashboard/apps/$appId/$resourceId'
+      fullPath: '/dashboard/apps/$appId/$resourceId'
+      preLoaderRoute: typeof AuthenticatedDashboardAppsAppIdResourceIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
   }
 }
 
@@ -813,6 +891,8 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
   AuthenticatedSupportIndexRoute: typeof AuthenticatedSupportIndexRoute
   AuthenticatedDashboardDeploymentsProductIdRoute: typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  AuthenticatedDashboardAppsAppIdResourceIdRoute: typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
+  AuthenticatedDashboardAppsAppIdIndexRoute: typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -825,6 +905,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSupportIndexRoute: AuthenticatedSupportIndexRoute,
   AuthenticatedDashboardDeploymentsProductIdRoute:
     AuthenticatedDashboardDeploymentsProductIdRoute,
+  AuthenticatedDashboardAppsAppIdResourceIdRoute:
+    AuthenticatedDashboardAppsAppIdResourceIdRoute,
+  AuthenticatedDashboardAppsAppIdIndexRoute:
+    AuthenticatedDashboardAppsAppIdIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -832,6 +916,8 @@ const AuthenticatedRouteRouteWithChildren =
 
 interface AdminRouteRouteChildren {
   AdminAppConfigRoute: typeof AdminAppConfigRoute
+  AdminAutoRenewalsRoute: typeof AdminAutoRenewalsRoute
+  AdminCustomAppsRoute: typeof AdminCustomAppsRoute
   AdminDeploymentsRoute: typeof AdminDeploymentsRoute
   AdminEmailsRoute: typeof AdminEmailsRoute
   AdminPaymentsRoute: typeof AdminPaymentsRoute
@@ -848,6 +934,8 @@ interface AdminRouteRouteChildren {
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminAppConfigRoute: AdminAppConfigRoute,
+  AdminAutoRenewalsRoute: AdminAutoRenewalsRoute,
+  AdminCustomAppsRoute: AdminCustomAppsRoute,
   AdminDeploymentsRoute: AdminDeploymentsRoute,
   AdminEmailsRoute: AdminEmailsRoute,
   AdminPaymentsRoute: AdminPaymentsRoute,

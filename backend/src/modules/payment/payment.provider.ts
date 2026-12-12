@@ -27,6 +27,26 @@ export type ChargeRequest = {
   finishUrl: string;
   /** Only these ways to pay; null offers every one the account has. */
   methods: PaymentMethod[] | null;
+  /**
+   * Save the card the user pays with, for auto-renewal: cards only, and
+   * `customerRef` is who the user is to the provider.
+   */
+  saveCard?: { customerRef: string } | null;
+  /**
+   * Charge this saved card at once, without the user: a renewal or a
+   * purchase paid with the saved card. The result is paid or failed.
+   */
+  savedCardToken?: string | null;
+};
+
+/** A card the provider saved for charging again later. */
+export type SavedCardInfo = {
+  /** The provider's reference to charge it with; never sent to the browser. */
+  token: string;
+  /** e.g. "481111-1114". */
+  maskedCard: string | null;
+  /** When the card expires, when the provider says. */
+  expiresAt: Date | null;
 };
 
 /**
@@ -40,12 +60,13 @@ export type PaymentMethod = "card" | "googlePay";
 
 export type ChargeResult =
   /** Money is in: the products are granted right away. */
-  | { status: "paid"; reference: string }
+  | { status: "paid"; reference: string; savedCard?: SavedCardInfo | null }
   /** The user must finish paying elsewhere; a notification or poll confirms it. */
   | {
       status: "pending";
       reference: string | null;
-      redirectUrl: string;
+      /** Null for a saved-card charge still settling: nothing to open. */
+      redirectUrl: string | null;
       /** Midtrans Snap's token, to show its payment form inline; null otherwise. */
       snapToken: string | null;
     }
@@ -70,6 +91,8 @@ export type ProviderStatus = {
   amount: number | null;
   reference: string | null;
   paymentType: string | null;
+  /** The card saved with this payment, when one was. */
+  savedCard?: SavedCardInfo | null;
 };
 
 export interface PaymentProvider {
@@ -100,7 +123,14 @@ export interface PaymentProvider {
 export const allowAllProvider: PaymentProvider = {
   name: "allow-all",
   async charge(request) {
-    return { status: "paid", reference: `allow-all-${request.paymentId}` };
+    return {
+      status: "paid",
+      reference: `allow-all-${request.paymentId}`,
+      // A pretend card, so auto-renewal can be tried in development.
+      savedCard: request.saveCard
+        ? { token: "allow-all-card", maskedCard: "411111-1111", expiresAt: null }
+        : null,
+    };
   },
   async fetchStatus() {
     return null;

@@ -7,6 +7,7 @@ import type {
   UserProductRowOutDto,
 } from "../../dto/userProduct.dto";
 import { BASE_VARIANT_ID } from "../../models/product/product.interface";
+import { CustomAppModel } from "../../models/customApp/customApp.model";
 import { ProductModel } from "../../models/product/product.model";
 import { PurchaseModel } from "../../models/purchase/purchase.model";
 import { UserModel } from "../../models/user/user.model";
@@ -206,6 +207,35 @@ export class UserProductService {
   }
 
   /**
+   * When the last running or scheduled period of each of the user's
+   * subscriptions ends, gaps included: buying more is added after it. Null
+   * when it has no end. Those without such a period are left out.
+   */
+  async paidUntilByProduct(
+    userId: string,
+    now: Date = new Date(),
+  ): Promise<Map<string, Date | null>> {
+    const periods = await UserProductPeriodModel.find({
+      userId,
+      ...liveFilter(now),
+    })
+      .sort({ startsAt: 1 })
+      .select("productId endsAt")
+      .lean()
+      .exec();
+    return new Map(periods.map((p) => [p.productId.toString(), p.endsAt]));
+  }
+
+  /** `paidUntilByProduct` for one product; undefined when left out. */
+  async paidUntil(
+    userId: string,
+    productId: string,
+    now: Date = new Date(),
+  ): Promise<Date | null | undefined> {
+    return (await this.paidUntilByProduct(userId, now)).get(productId);
+  }
+
+  /**
    * Which variant the subscription is on at `now`, how a change to it is
    * applied, and the next scheduled period on another variant. Periods
    * saved before variants existed are on the base one.
@@ -307,6 +337,7 @@ export class UserProductService {
     now: Date = new Date(),
   ): Promise<UserPlanOutDto> {
     await this.requireUser(userId);
+    await this.requireNotOthersApp(userId, input.productId);
     const variantId = await this.requireVariant(
       input.productId,
       input.variantId,
@@ -351,6 +382,7 @@ export class UserProductService {
     now: Date = new Date(),
   ): Promise<UserPlanOutDto> {
     await this.requireUser(userId);
+    await this.requireNotOthersApp(userId, input.productId);
     const variantId = await this.requireVariant(
       input.productId,
       input.variantId,
@@ -585,6 +617,16 @@ export class UserProductService {
     const variant = product ? variantOf(product, variantId) : null;
     if (!variant) throw new Error("The product has no such variant");
     return variant.id;
+  }
+
+  /** A custom app belongs to one customer: time on it is no use to others. */
+  private async requireNotOthersApp(
+    userId: string,
+    productId: string,
+  ): Promise<void> {
+    if (await CustomAppModel.exists({ productId, userId: { $ne: userId } })) {
+      throw new Error("That custom app belongs to another user");
+    }
   }
 
   private async requireProduct(productId: string): Promise<void> {

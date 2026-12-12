@@ -20,7 +20,7 @@ import { MAX_CHECKOUT_LINES } from "../modules/payment/checkout.rules";
 const VARIANT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
 /** A variant id, or null for the base variant. */
-function parseVariantId(value: unknown): string | null {
+export function parseVariantId(value: unknown): string | null {
   if (value === undefined || value === null || value === "") return null;
   if (typeof value !== "string" || !VARIANT_ID.test(value)) {
     throw new Error("variantId is not a valid variant");
@@ -84,16 +84,21 @@ function parseItems(value: unknown): CheckoutItemInDto[] {
       variantId: parseVariantId(raw.variantId),
       applyVariant: parseApplyVariant(raw.applyVariant),
       placement: parsePlacement(raw.placement),
+      autoRenew: raw.autoRenew === true,
     };
   });
 }
 
-/** Body: `{ items: [{ productId, quantity, variantId?, applyVariant? }], fromBasket? }`. */
+/**
+ * Body: `{ items: [{ productId, quantity, variantId?, applyVariant?,
+ * placement?, autoRenew? }], fromBasket?, payWithSavedCard? }`.
+ */
 export function parseCheckoutInDto(body: unknown): CheckoutInDto {
   const raw = asRecord(body);
   return {
     items: parseItems(raw.items),
     fromBasket: raw.fromBasket === true,
+    payWithSavedCard: raw.payWithSavedCard === true,
   };
 }
 

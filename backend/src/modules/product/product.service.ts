@@ -8,6 +8,7 @@ import type {
   CreateProductDto,
   PricingProductOutDto,
   ProductImageOutDto,
+  AdminProductOutDto,
   ProductOutDto,
   ProductSummaryDto,
   UpdateProductDto,
@@ -27,6 +28,7 @@ import { PurchaseModel } from "../../models/purchase/purchase.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { env } from "../../environment/env";
 import { normalizeImage } from "../../utils/image";
+import { CustomAppModel } from "../../models/customApp/customApp.model";
 import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { RedeemCodeModel } from "../../models/redeemCode/redeemCode.model";
 import type { BillingRegion } from "../../models/user/user.interface";
@@ -343,11 +345,18 @@ export class ProductService {
     return legacy.length;
   }
 
-  async list(): Promise<ProductOutDto[]> {
-    const products = await ProductModel.find()
-      .sort({ priceIdr: 1, name: 1 })
-      .exec();
-    return products.map(toProductOut);
+  async list(): Promise<AdminProductOutDto[]> {
+    const [products, customApps] = await Promise.all([
+      ProductModel.find().sort({ priceIdr: 1, name: 1 }).exec(),
+      CustomAppModel.find().select("productId userId").lean().exec(),
+    ]);
+    const customerOf = new Map(
+      customApps.map((app) => [String(app.productId), String(app.userId)]),
+    );
+    return products.map((product) => ({
+      ...toProductOut(product),
+      customAppUserId: customerOf.get(product.id) ?? null,
+    }));
   }
 
   /** The shop in a region: products it cannot be sold in are left out. */
@@ -540,6 +549,11 @@ export class ProductService {
   async softDelete(id: string, now: Date = new Date()): Promise<ProductOutDto> {
     const product = await this.get(id);
     if (product.deletedAt) return toProductOut(product);
+    if (await CustomAppModel.exists({ productId: product._id })) {
+      throw new Error(
+        "A custom app is paid with this product. Remove it under Custom apps instead",
+      );
+    }
 
     const livePeriods = await UserProductPeriodModel.countDocuments({
       productId: product._id,

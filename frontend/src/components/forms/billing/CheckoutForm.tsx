@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import ProductImage from '#/components/forms/product/ProductImage'
 import { Button } from '#/components/ui/button'
+import { Checkbox } from '#/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -23,6 +24,8 @@ import {
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
+import { cardLabel, fetchMyAutoRenewals } from '#/lib/autoRenewal'
+import type { SavedCard } from '#/lib/autoRenewal'
 import { emptyQuote, formatMoney, periodLabel, syncBasket } from '#/lib/billing'
 import type {
   CheckoutItem,
@@ -59,11 +62,14 @@ export default function CheckoutForm({
   productId,
   quantity = 1,
   variantId,
+  renew = false,
 }: {
   productId?: string
   quantity?: number
   /** Buy now: the subscription variant; none extends the user's. */
   variantId?: string
+  /** Buy now: start with "renew automatically" ticked. */
+  renew?: boolean
 }) {
   const direct = Boolean(productId)
   const navigate = useNavigate()
@@ -120,8 +126,19 @@ export default function CheckoutForm({
 
   // A new checkout voids the user's earlier unpaid one: say so before paying.
   const [openCheckout, setOpenCheckout] = useState<Payment | null>(null)
+  // Subscriptions ticked to renew on the saved card, by product id.
+  const [autoRenew, setAutoRenew] = useState<Record<string, boolean>>(
+    productId && renew ? { [productId]: true } : {},
+  )
+  const [savedCard, setSavedCard] = useState<SavedCard | null>(null)
+  const [useSavedCard, setUseSavedCard] = useState(false)
   useEffect(() => {
     let active = true
+    void fetchMyAutoRenewals()
+      .then((res) => {
+        if (active && res.success && res.data) setSavedCard(res.data.card)
+      })
+      .catch(() => undefined)
     void apiFetch<PaymentList>('/me/payments?status=unpaid&pageSize=20')
       .then((res) => {
         if (!active || !res.success || !res.data) return
@@ -204,8 +221,13 @@ export default function CheckoutForm({
                   placement: line.placement ?? 'after',
                 }
               : {}),
+            ...(line.product.kind === 'subscription' &&
+            autoRenew[line.product.id]
+              ? { autoRenew: true }
+              : {}),
           })),
           fromBasket: !direct,
+          ...(savedCard && useSavedCard ? { payWithSavedCard: true } : {}),
         }),
       })
       if (!res.success || !res.data) {
@@ -277,6 +299,14 @@ export default function CheckoutForm({
   // Dollar prices are an estimate: Midtrans charges their rupiah worth.
   const charge = quote.charge
   const approx = charge ? '≈ ' : ''
+  const payingSaved = savedCard !== null && useSavedCard
+  // Saving a card for renewals limits the payment to cards.
+  const savesCard =
+    !payingSaved &&
+    quote.lines.some(
+      (line) =>
+        line.product.kind === 'subscription' && autoRenew[line.product.id],
+    )
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
@@ -300,6 +330,13 @@ export default function CheckoutForm({
               }
               currency={quote.currency}
               busy={busyLine === line.product.id || paying}
+              autoRenew={autoRenew[line.product.id] ?? false}
+              onAutoRenew={(on) =>
+                setAutoRenew((current) => ({
+                  ...current,
+                  [line.product.id]: on,
+                }))
+              }
               onChange={(patch) => void updateLine(line, patch)}
               onRemove={() => void remove(line)}
             />
@@ -340,6 +377,16 @@ export default function CheckoutForm({
             </span>
           </div>
         ) : null}
+        {savedCard ? (
+          <label className="mt-4 flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={useSavedCard}
+              disabled={paying}
+              onCheckedChange={(value) => setUseSavedCard(value === true)}
+            />
+            {m.checkout_pay_saved_card({ card: cardLabel(savedCard) })}
+          </label>
+        ) : null}
         <Button
           type="button"
           size="lg"
@@ -363,9 +410,13 @@ export default function CheckoutForm({
         <p className="mt-3 text-xs text-[var(--muted)]">
           {blocked
             ? m.checkout_blocked()
-            : quote.currency === 'USD'
-              ? m.checkout_methods_intl()
-              : m.checkout_methods()}
+            : payingSaved
+              ? m.checkout_methods_saved_card()
+              : savesCard
+                ? m.checkout_methods_save_card()
+                : quote.currency === 'USD'
+                  ? m.checkout_methods_intl()
+                  : m.checkout_methods()}
         </p>
         {charge && !blocked ? (
           <Disclosure label={m.checkout_how_converted()} className="mt-1">
@@ -394,6 +445,8 @@ function CheckoutLineRow({
   currency,
   subscribed,
   busy,
+  autoRenew,
+  onAutoRenew,
   onChange,
   onRemove,
 }: {
@@ -402,6 +455,9 @@ function CheckoutLineRow({
   /** The user has this subscription already. */
   subscribed: boolean
   busy: boolean
+  /** Renew it on the saved card once paid. */
+  autoRenew: boolean
+  onAutoRenew: (on: boolean) => void
   onChange: (patch: LinePatch) => void
   onRemove: () => void
 }) {
@@ -516,6 +572,20 @@ function CheckoutLineRow({
             busy={busy}
             onChange={onChange}
           />
+        ) : null}
+
+        {isSubscription ? (
+          <label className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+            <Checkbox
+              checked={autoRenew}
+              disabled={busy}
+              onCheckedChange={(value) => onAutoRenew(value === true)}
+            />
+            {m.checkout_auto_renew()}
+            <span className="text-xs text-[var(--muted)]">
+              {m.checkout_auto_renew_hint()}
+            </span>
+          </label>
         ) : null}
 
         {line.problem ? (

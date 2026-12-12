@@ -92,13 +92,22 @@ function setup(
     cannotSchedule?: boolean;
     owned?: boolean;
     subscribed?: boolean;
+    /** The hidden product is the user's own custom app. */
+    customApp?: boolean;
     /** The variant of the user's last period of the product. */
     latestVariant?: string;
     billing?: BillingProfiles;
     /** Rupiah per dollar; null when it cannot be had. Default 16,000. */
     rate?: number | null;
+    /** The user's saved card token, if any. */
+    savedToken?: string | null;
   } = {},
 ) {
+  /** Cards saved, in order, and the order of saves and grants. */
+  const savedCards: { userId: string; paymentId: string; token: string }[] =
+    [];
+  const events: string[] = [];
+  let savedToken = opts.savedToken ?? null;
   const payments = new Map<string, PaymentRecord>();
   const periods: {
     paymentId: string;
@@ -114,6 +123,8 @@ function setup(
     [];
   const purchases: { productId: string; paymentId: string; id: string }[] = [];
   const granted: string[] = [];
+  /** Makes adding time fail, like a database that is down. */
+  const failGrants = { on: false };
   const products = opts.products ?? { [SUB]: subscription, [ONE]: oneTime };
   let seq = 0;
 
@@ -160,7 +171,7 @@ function setup(
     },
     async pendingCheckouts() {
       return [...payments.values()].filter(
-        (p) => p.status === "pending" && p.source !== "admin",
+        (p) => p.status === "pending" && p.source === "checkout",
       );
     },
     async periodIdsFrom(paymentId, productId) {
@@ -185,6 +196,7 @@ function setup(
   const service = new PaymentService({
     provider: opts.provider === undefined ? pendingProvider() : opts.provider,
     billing: opts.billing,
+    isOwnCustomApp: async () => opts.customApp ?? false,
     usdToIdr: async () => (opts.rate === undefined ? 16_000 : opts.rate),
     // Only the fields checkout reads; the real one is a Mongoose document.
     products: {
@@ -226,6 +238,7 @@ function setup(
         return { startsAt: new Date(0), endsAt: new Date(1) };
       },
       grant: async (_userId, productId, _plan, origin, variant) => {
+        if (failGrants.on) throw new Error("database is down");
         const id = new Types.ObjectId().toString();
         periods.push({
           paymentId: origin.source === "checkout" ? origin.paymentId : "",
@@ -253,11 +266,21 @@ function setup(
       },
     },
     store,
+    cards: {
+      customerRefOf: async (userId) => `ref-${userId}`,
+      tokenOf: async () => savedToken,
+      save: async (userId, paymentId, card) => {
+        savedToken = card.token;
+        savedCards.push({ userId, paymentId, token: card.token });
+        events.push(`saved ${card.token}`);
+      },
+    },
     customerEmail: async () => "buyer@example.com",
     nextInvoiceNumber: async (now) =>
       formatInvoiceNumber(now.getUTCFullYear(), ++seq),
     onGranted: async (paymentId) => {
       granted.push(paymentId);
+      events.push(`granted ${paymentId}`);
     },
     finishUrl: (id) => `https://app.example/billing/${id}`,
   });
@@ -270,6 +293,26 @@ function setup(
     granted,
     plannedDays,
     switches,
+    savedCards,
+    events,
+    failGrants,
+  };
+}
+
+/** A provider that settles at once: like a charge on a saved card. */
+function instantProvider(
+  result: ChargeResult,
+  charges: ChargeRequest[] = [],
+): PaymentProvider {
+  return {
+    name: "midtrans",
+    async charge(request) {
+      charges.push(request);
+      return result;
+    },
+    async fetchStatus() {
+      return null;
+    },
   };
 }
 
@@ -494,6 +537,43 @@ describe("PaymentService.checkout", () => {
       items: [{ productId: SUB, quantity: 2 }],
       fromBasket: false,
     });
+    assert.equal(out.status, "pending");
+  });
+
+  it("lets a customer pay for their own custom app, never paid before", async () => {
+    const { service } = setup({
+      products: { [SUB]: { ...subscription, showOnPricingPage: false } },
+      customApp: true,
+    });
+    const out = await service.checkout(USER, {
+      items: [{ productId: SUB, quantity: 1 }],
+      fromBasket: false,
+    });
+    assert.equal(out.status, "pending");
+  });
+
+  it("charges a custom app's exact rupiah price outside Indonesia too", async () => {
+    const { service } = setup({
+      products: {
+        [SUB]: {
+          ...subscription,
+          showOnPricingPage: false,
+          priceIdr: 500_001,
+          priceUsdCents: null,
+        },
+      },
+      customApp: true,
+      billing: {
+        regionOf: async () => ({ region: "INTL", locked: false }),
+        lockRegion: async () => {},
+      },
+    });
+    const items = [{ productId: SUB, quantity: 2 }];
+    const quote = await service.quote(USER, items);
+    assert.equal(quote.lines[0].problem, null);
+    assert.equal(quote.lines[0].unitPrice, 3125);
+    assert.equal(quote.charge?.total, 1_000_002);
+    const out = await service.checkout(USER, { items, fromBasket: false });
     assert.equal(out.status, "pending");
   });
 
@@ -1126,5 +1206,324 @@ describe("checkout outside Indonesia", () => {
     assert.equal(payment.amount, 832_000);
     assert.deepEqual(payment.usdQuote, { amountCents: 5200, rate: 16_000 });
     assert.deepEqual(locked, [`${USER}:INTL`]);
+  });
+});
+
+describe("Midtrans saved cards", () => {
+  const base = {
+    paymentId: "p1",
+    invoiceNumber: "INV-2026-000001",
+    userId: USER,
+    customerEmail: "a@example.com",
+    currency: "IDR" as const,
+    amount: 99_000,
+    lines: [{ id: SUB, name: "n8n", unitPrice: 99_000, quantity: 1 }],
+    expiresAt: new Date(Date.now() + 60 * 60_000),
+    finishUrl: "https://app.example/billing/p1",
+    methods: null,
+  };
+
+  function recording(response: unknown) {
+    const sent: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+    const provider = new MidtransProvider({
+      serverKey: "secret",
+      sandbox: true,
+      notificationUrl: null,
+    });
+    provider.setFetch((async (url: string, init: RequestInit) => {
+      sent.push({
+        url,
+        body: JSON.parse(String(init.body)) as Record<string, unknown>,
+        headers: init.headers as Record<string, string>,
+      });
+      return new Response(JSON.stringify(response));
+    }) as typeof fetch);
+    return { provider, sent };
+  }
+
+  it("asks Snap to save the card, cards only, with 3-D Secure", async () => {
+    const { provider, sent } = recording({
+      token: "t",
+      redirect_url: "https://pay.example/t",
+    });
+    await provider.charge({ ...base, saveCard: { customerRef: "ref-1" } });
+    assert.deepEqual(sent[0].body.enabled_payments, ["credit_card"]);
+    assert.deepEqual(sent[0].body.credit_card, {
+      secure: true,
+      save_card: true,
+    });
+    assert.equal(sent[0].body.user_id, "ref-1");
+  });
+
+  it("charges a saved card through the Core API as the merchant", async () => {
+    const { provider, sent } = recording({
+      status_code: "200",
+      transaction_status: "capture",
+      fraud_status: "accept",
+      transaction_id: "tx-9",
+      gross_amount: "99000.00",
+    });
+    const result = await provider.charge({ ...base, savedCardToken: "tok-1" });
+    assert.deepEqual(result, { status: "paid", reference: "tx-9" });
+    assert.equal(sent[0].url, "https://api.sandbox.midtrans.com/v2/charge");
+    assert.equal(sent[0].body.payment_type, "credit_card");
+    assert.deepEqual(sent[0].body.credit_card, {
+      token_id: "tok-1",
+      initiated_by: "merchant",
+    });
+    assert.deepEqual(sent[0].body.transaction_details, {
+      order_id: "p1",
+      gross_amount: 99_000,
+    });
+    assert.equal(sent[0].headers["Idempotency-Key"], "p1");
+  });
+
+  it("reports a declined saved card as failed", async () => {
+    const { provider } = recording({
+      status_code: "202",
+      transaction_status: "deny",
+      status_message: "Card declined by bank",
+    });
+    const result = await provider.charge({ ...base, savedCardToken: "tok-1" });
+    assert.equal(result.status, "failed");
+  });
+
+  it("leaves a charge without an answer open: the money may be taken", async () => {
+    const silent = new MidtransProvider({
+      serverKey: "secret",
+      sandbox: true,
+      notificationUrl: null,
+    });
+    silent.setFetch((async () => {
+      throw new TypeError("fetch failed");
+    }) as typeof fetch);
+    const result = await silent.charge({ ...base, savedCardToken: "tok-1" });
+    assert.equal(result.status, "pending");
+
+    const broken = recording({ status_code: "500", status_message: "Oops" });
+    assert.equal(
+      (await broken.provider.charge({ ...base, savedCardToken: "tok-1" })).status,
+      "pending",
+    );
+  });
+
+  it("leaves a charge held by the fraud check open", async () => {
+    const { provider } = recording({
+      status_code: "201",
+      transaction_status: "capture",
+      fraud_status: "challenge",
+      transaction_id: "tx-9",
+    });
+    const result = await provider.charge({ ...base, savedCardToken: "tok-1" });
+    assert.equal(result.status, "pending");
+  });
+
+  it("reports a request Midtrans refused as failed", async () => {
+    const { provider } = recording({
+      status_code: "400",
+      status_message: "One or more parameters in the payload is invalid.",
+    });
+    const result = await provider.charge({ ...base, savedCardToken: "tok-1" });
+    assert.equal(result.status, "failed");
+  });
+
+  it("reads the saved card from a paid transaction", () => {
+    const status = midtransStatus({
+      transaction_status: "capture",
+      fraud_status: "accept",
+      saved_token_id: "481111ROMUdhBGeQDUNdErzROvLv1114",
+      saved_token_id_expired_at: "2028-12-31 07:00:00",
+      masked_card: "481111-1114",
+    });
+    assert.deepEqual(status.savedCard, {
+      token: "481111ROMUdhBGeQDUNdErzROvLv1114",
+      maskedCard: "481111-1114",
+      expiresAt: new Date("2028-12-31T00:00:00Z"),
+    });
+    assert.equal(
+      midtransStatus({ transaction_status: "settlement" }).savedCard,
+      null,
+    );
+  });
+});
+
+describe("PaymentService: auto-renew", () => {
+  const renewing = {
+    items: [
+      { productId: SUB, quantity: 1, autoRenew: true },
+      { productId: ONE, quantity: 1, autoRenew: true },
+    ],
+    fromBasket: false,
+  };
+
+  it("saves the card at a checkout that asks to renew, offering cards only", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service, payments } = setup({ provider: pendingProvider(charges) });
+    const out = await service.checkout(USER, renewing);
+
+    assert.deepEqual(charges[0].saveCard, { customerRef: `ref-${USER}` });
+    assert.deepEqual(charges[0].methods, ["card"]);
+    // Only a subscription renews.
+    assert.deepEqual(
+      payments.get(out.paymentId)!.items.map((i) => i.autoRenew),
+      [true, false],
+    );
+  });
+
+  it("does not save a card otherwise", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service } = setup({ provider: pendingProvider(charges) });
+    await service.checkout(USER, basket);
+    assert.equal(charges[0].saveCard ?? null, null);
+  });
+
+  it("stores the saved card before granting", async () => {
+    const { service, savedCards, events } = setup();
+    const out = await service.checkout(USER, renewing);
+    await service.applyProviderStatus(
+      out.paymentId,
+      {
+        ...paid(249_000),
+        savedCard: { token: "tok-1", maskedCard: "481111-1114", expiresAt: null },
+      },
+      "notification",
+    );
+    assert.deepEqual(savedCards, [
+      { userId: USER, paymentId: out.paymentId, token: "tok-1" },
+    ]);
+    assert.deepEqual(events, ["saved tok-1", `granted ${out.paymentId}`]);
+  });
+
+  it("renews one period on the saved card, granted at once", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service, payments, periods } = setup({
+      provider: instantProvider({ status: "paid", reference: "tx-1" }, charges),
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    const result = await service.renew(USER, SUB, null);
+
+    assert.equal(result.status, "paid");
+    const payment = payments.get(result.paymentId!)!;
+    assert.equal(payment.source, "renewal");
+    assert.equal(payment.amount, 99_000);
+    assert.deepEqual(
+      payment.items.map((i) => [i.quantity, i.placement]),
+      [[1, "after"]],
+    );
+    assert.equal(charges[0].savedCardToken, "tok-1");
+    assert.equal(charges[0].saveCard ?? null, null);
+    assert.equal(periods.length, 1);
+  });
+
+  it("renews outside Indonesia at today's rate", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service, payments } = setup({
+      provider: instantProvider({ status: "paid", reference: "tx-1" }, charges),
+      products: { [SUB]: { ...subscription, priceUsdCents: 600 } },
+      billing: {
+        regionOf: async () => ({ region: "INTL", locked: true }),
+        lockRegion: async () => {},
+      },
+      rate: 17_000,
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    const result = await service.renew(USER, SUB, null);
+    const payment = payments.get(result.paymentId!)!;
+    assert.equal(payment.amount, usdCentsToIdr(600, 17_000));
+    assert.deepEqual(payment.usdQuote, { amountCents: 600, rate: 17_000 });
+  });
+
+  it("fails without a saved card, making no invoice", async () => {
+    const { service, payments } = setup({ subscribed: true });
+    const result = await service.renew(USER, SUB, null);
+    assert.equal(result.status, "failed");
+    assert.equal(result.paymentId, null);
+    assert.equal(payments.size, 0);
+  });
+
+  it("fails without an invoice when the product cannot be bought", async () => {
+    const { service, payments } = setup({
+      savedToken: "tok-1",
+      products: { [SUB]: { ...subscription, deletedAt: new Date() } },
+    });
+    const result = await service.renew(USER, SUB, null);
+    assert.equal(result.status, "failed");
+    assert.match(result.status === "failed" ? result.reason : "", /no longer available/i);
+    assert.equal(payments.size, 0);
+  });
+
+  it("records a declined renewal as a failed invoice", async () => {
+    const { service, payments, periods } = setup({
+      provider: instantProvider({ status: "failed", reason: "Card declined" }),
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    const result = await service.renew(USER, SUB, null);
+    assert.equal(result.status, "failed");
+    assert.equal(payments.get(result.paymentId!)!.status, "failed");
+    assert.equal(periods.length, 0);
+  });
+
+  it("does not lose a paid renewal whose time could not be added yet", async () => {
+    const { service, payments, failGrants } = setup({
+      provider: instantProvider({ status: "paid", reference: "tx-1" }),
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    failGrants.on = true;
+    const result = await service.renew(USER, SUB, null);
+    assert.equal(result.status, "pending");
+    assert.equal(payments.get(result.paymentId!)!.status, "paid");
+    // The minute poll finishes it.
+    failGrants.on = false;
+    await service.refresh(result.paymentId!);
+    assert.ok(payments.get(result.paymentId!)!.grantedAt);
+  });
+
+  it("leaves a pending renewal alone when the user checks out", async () => {
+    const { service, payments } = setup({
+      provider: pendingProvider(),
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    const renewal = await service.renew(USER, SUB, null);
+    await service.checkout(USER, basket);
+    assert.equal(payments.get(renewal.paymentId!)!.status, "pending");
+  });
+
+  it("does not let the user cancel a card charge being confirmed", async () => {
+    const { service } = setup({
+      provider: instantProvider({
+        status: "pending",
+        reference: null,
+        redirectUrl: null,
+        snapToken: null,
+      }),
+      savedToken: "tok-1",
+      subscribed: true,
+    });
+    const { paymentId } = await service.renew(USER, SUB, null);
+    await assert.rejects(service.cancel(USER, paymentId!), /already be charged/i);
+  });
+
+  it("pays a checkout with the saved card when asked", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service } = setup({
+      provider: instantProvider({ status: "paid", reference: "tx-1" }, charges),
+      savedToken: "tok-1",
+    });
+    const out = await service.checkout(USER, { ...basket, payWithSavedCard: true });
+    assert.equal(out.status, "paid");
+    assert.equal(charges[0].savedCardToken, "tok-1");
+  });
+
+  it("refuses to pay with a saved card the user does not have", async () => {
+    const { service } = setup();
+    await assert.rejects(
+      service.checkout(USER, { ...basket, payWithSavedCard: true }),
+      CheckoutError,
+    );
   });
 });
