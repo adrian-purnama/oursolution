@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import UserAutoRenewalsForm from '#/components/forms/admin/UserAutoRenewalsForm'
 import UserDeploymentsForm from '#/components/forms/admin/UserDeploymentsForm'
 import UserBillingRegionForm from '#/components/forms/admin/UserBillingRegionForm'
 import UserDetailForm from '#/components/forms/admin/UserDetailForm'
@@ -72,6 +73,7 @@ function AdminUserDetailPage() {
         </TabsContent>
         <TabsContent value="payments" className="space-y-10">
           <UserBillingRegionForm userId={userId} />
+          <UserAutoRenewalsForm userId={userId} />
           <UserPaymentsForm userId={userId} />
         </TabsContent>
       </Tabs>

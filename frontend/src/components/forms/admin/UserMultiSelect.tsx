@@ -25,9 +25,12 @@ import { cn } from '#/lib/utils'
 export default function UserMultiSelect({
   value,
   onChange,
+  single = false,
 }: {
   value: BroadcastRecipient[]
   onChange: (users: BroadcastRecipient[]) => void
+  /** Pick just one: choosing another replaces it. */
+  single?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -65,6 +68,11 @@ export default function UserMultiSelect({
   const picked = new Set(value.map((user) => user.id))
 
   function toggle(user: AdminUser) {
+    if (single) {
+      onChange([{ id: user.id, email: user.email }])
+      setOpen(false)
+      return
+    }
     onChange(
       picked.has(user.id)
         ? value.filter((item) => item.id !== user.id)
@@ -104,7 +112,11 @@ export default function UserMultiSelect({
               className="h-7 rounded-full bg-white text-xs font-normal"
             >
               <Plus aria-hidden />
-              Add people
+              {!single
+                ? 'Add people'
+                : value.length > 0
+                  ? 'Change'
+                  : 'Choose a user'}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-80 p-0">

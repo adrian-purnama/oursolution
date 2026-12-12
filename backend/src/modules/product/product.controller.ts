@@ -3,6 +3,7 @@ import { regionForRequest } from "../payment/billingRegion";
 import type {
   CheckDeploymentOutDto,
   PricingProductOutDto,
+  AdminProductOutDto,
   ProductOutDto,
 } from "../../dto/product.dto";
 import { env } from "../../environment/env";
@@ -54,7 +55,7 @@ export class ProductController {
   list = async (_req: Request, res: Response) => {
     try {
       const data = await productService.list();
-      return ok<ProductOutDto[]>(res, "Products retrieved", data);
+      return ok<AdminProductOutDto[]>(res, "Products retrieved", data);
     } catch (error) {
       return fail(res, error, "Failed to list products");
     }

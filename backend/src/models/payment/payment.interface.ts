@@ -36,8 +36,9 @@ export const CHECKOUT_PLACEMENTS = ["after", "now"] as const;
 export type CheckoutPlacement = (typeof CHECKOUT_PLACEMENTS)[number];
 
 /**
- * Who made the invoice: the user at checkout or an admin for them.
- * "renewal" is history: renewals Paddle charged by itself.
+ * Who made the invoice: the user at checkout, an admin for them, or an
+ * auto-renewal charging the user's saved card (older "renewal" invoices are
+ * Paddle's).
  */
 export const PAYMENT_SOURCES = ["checkout", "admin", "renewal"] as const;
 export type PaymentSource = (typeof PAYMENT_SOURCES)[number];
@@ -82,6 +83,11 @@ export interface PaymentItem {
   applyVariant: VariantApplyMode | null;
   /** Subscription only: when its time starts; null (older lines) is after. */
   placement: CheckoutPlacement | null;
+  /**
+   * Subscription only: once paid, renew this product on the saved card.
+   * Missing on older lines: no.
+   */
+  autoRenew?: boolean | null;
   amount: number;
   /** History: the Paddle price id of lines Paddle charged. */
   providerPriceId?: string | null;

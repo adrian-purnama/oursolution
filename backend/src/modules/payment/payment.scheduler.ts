@@ -5,7 +5,12 @@ import { PaymentModel } from "../../models/payment/payment.model";
 import { ProductModel } from "../../models/product/product.model";
 import { formatInvoiceNumber } from "./checkout.rules";
 import { notifyPaymentReceived } from "./payment.invoice";
-import { paymentService, setAfterGrant } from "./payment.service";
+import { autoRenewalService } from "../autoRenewal/autoRenewal.service";
+import {
+  mongoPaymentStore,
+  paymentService,
+  setAfterGrant,
+} from "./payment.service";
 
 const logSource = "modules/payment/payment.scheduler.ts";
 const SWEEP_INTERVAL_MS = 60_000;
@@ -17,7 +22,17 @@ const SWEEP_BATCH = 25;
  * expires unpaid invoices and finishes interrupted grants.
  */
 export function startPaymentSweep(): void {
-  setAfterGrant(notifyPaymentReceived);
+  setAfterGrant(async (paymentId) => {
+    // Turning on auto-renewal must not wait on, or fail with, the email.
+    const steps = await Promise.allSettled([
+      notifyPaymentReceived(paymentId),
+      mongoPaymentStore.get(paymentId).then((payment) =>
+        payment ? autoRenewalService.onPaymentGranted(payment) : undefined,
+      ),
+    ]);
+    const failed = steps.find((step) => step.status === "rejected");
+    if (failed) throw failed.reason;
+  });
 
   let running = false;
   const sweep = async () => {

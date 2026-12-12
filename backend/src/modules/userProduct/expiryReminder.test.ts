@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import mongoose, { Types } from "mongoose";
+import { AutoRenewalModel } from "../../models/autoRenewal/autoRenewal.model";
 import { ProductModel } from "../../models/product/product.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import {
@@ -28,6 +29,7 @@ after(async () => {
 afterEach(async () => {
   await UserProductPeriodModel.deleteMany({});
   await ProductModel.deleteMany({});
+  await AutoRenewalModel.deleteMany({});
 });
 
 function recorder() {
@@ -84,6 +86,17 @@ describe("expiry reminder text", () => {
 });
 
 describe("expiry reminder sweep", () => {
+  it("says a subscription renews by itself when auto-renewal is on", async () => {
+    const user = new Types.ObjectId();
+    const productId = await product("n8n hosting");
+    await period(user, productId, new Date(NOW.getTime() - 30 * DAY), new Date(NOW.getTime() + 4 * DAY));
+    await AutoRenewalModel.create({ userId: user, productId, status: "active" });
+    const { sent, deps } = recorder();
+
+    assert.equal(await remindExpiring(NOW, deps), 1);
+    assert.equal(sent[0].title, "n8n hosting renews in 4 days");
+  });
+
   it("reminds once for a subscription ending within five days", async () => {
     const user = new Types.ObjectId();
     const productId = await product("n8n hosting");

@@ -29,6 +29,7 @@ import { PurchaseModel } from "../../models/purchase/purchase.model";
 import { UserModel } from "../../models/user/user.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { escapeRegex } from "../../validation/adminUser";
+import { isOwnCustomApp } from "../customApp/customApp.link";
 import { productService, toProductSummary } from "../product/product.service";
 import {
   AlreadyOwnedError,
@@ -63,7 +64,9 @@ import {
   allowAllProvider,
   type PaymentProvider,
   type ProviderStatus,
+  type SavedCardInfo,
 } from "./payment.provider";
+import { mongoSavedCards } from "./savedCard";
 import { UserError } from "../../utils/userError";
 
 const logSource = "modules/payment/payment.service.ts";
@@ -88,6 +91,40 @@ export class CheckoutError extends UserError {
     super(message, 409);
   }
 }
+
+/** Thrown when the provider refused to charge an invoice it was given. */
+export class ChargeFailedError extends UserError {
+  constructor(
+    readonly paymentId: string,
+    readonly reason: string,
+  ) {
+    super(`Payment failed: ${reason}`, 400);
+  }
+}
+
+/** How an auto-renewal charge went. */
+export type RenewalResult =
+  | { status: "paid" | "pending"; paymentId: string }
+  /** `paymentId` is null when nothing was charged, e.g. no saved card. */
+  | { status: "failed"; paymentId: string | null; reason: string };
+
+/** The card each user saved for auto-renewal. */
+export interface SavedCards {
+  /** Who the user is to the provider; made on first use. */
+  customerRefOf(userId: string): Promise<string>;
+  /** The token to charge, or null when no card is saved. */
+  tokenOf(userId: string): Promise<string | null>;
+  /** Keep the card saved with this payment, replacing any earlier one. */
+  save(userId: string, paymentId: string, card: SavedCardInfo): Promise<void>;
+}
+
+/** How an invoice is charged, beyond the default Snap payment. */
+type ChargeMode = {
+  /** Save the card paid with, for auto-renewal. */
+  saveCard?: boolean;
+  /** Charge this saved card at once. */
+  savedCardToken?: string | null;
+};
 
 /** Longest an admin invoice may stay open. */
 export const MAX_INVOICE_DUE_DAYS = 90;
@@ -182,6 +219,10 @@ type Deps = {
   >;
   purchases: Pick<typeof purchaseService, "owns" | "grant">;
   store: PaymentStore;
+  /** Missing: cards cannot be saved, so nothing renews by itself. */
+  cards?: SavedCards;
+  /** Missing: no one has a custom app. Its hidden product is open to them. */
+  isOwnCustomApp?(userId: string, productId: string): Promise<boolean>;
   customerEmail(userId: string): Promise<string>;
   nextInvoiceNumber(now: Date): Promise<string>;
   /** After products are granted: e.g. email the invoice. Errors are logged. */
@@ -264,7 +305,8 @@ export const mongoPaymentStore: PaymentStore = {
     const docs = await PaymentModel.find({
       userId,
       status: "pending",
-      source: { $ne: "admin" },
+      // Older invoices have no source: they were checkouts.
+      source: { $nin: ["admin", "renewal"] },
     })
       .lean()
       .exec();
@@ -345,7 +387,8 @@ type PricedLine = CheckoutLineOutDto & {
 /**
  * Checkout: a user pays for one or more products at once and gets one
  * invoice. Listed products are open to anyone; a subscription hidden from
- * pricing is open only to its current subscribers.
+ * pricing is open only to its current subscribers, and a custom app to the
+ * customer it was made for.
  *
  * - Each unit of a subscription adds one period of its duration after
  *   whatever the user already has of it.
@@ -481,16 +524,28 @@ export class PaymentService {
       const isSubscription = product.kind === "subscription";
       const quantity = clampQuantity(product.kind, wanted);
       const variant = isSubscription ? variantOf(product, variantId) : null;
+      const customApp =
+        !product.showOnPricingPage &&
+        ((await this.deps.isOwnCustomApp?.(userId, productId)) ?? false);
       // What the line costs: the chosen variant, or the product as it was.
-      const unitPriceUsd = isSubscription
+      const ownPriceUsd = isSubscription
         ? (variant?.priceUsdCents ?? null)
         : (product.priceUsdCents ?? null);
+      // A custom app is priced in rupiah for its one customer, wherever they
+      // are: abroad, dollars only show what that is worth.
+      const rupiahOnly = intl && customApp && ownPriceUsd === null;
+      const unitPriceUsd =
+        rupiahOnly && rate
+          ? Math.round(((variant?.priceIdr ?? product.priceIdr) / rate) * 100)
+          : ownPriceUsd;
       const unitPrice = intl
         ? (unitPriceUsd ?? 0)
         : (variant?.priceIdr ?? product.priceIdr);
-      const unitPriceIdr = intl
-        ? usdCentsToIdr(unitPrice, rate ?? 0)
-        : unitPrice;
+      const unitPriceIdr = rupiahOnly
+        ? (variant?.priceIdr ?? product.priceIdr)
+        : intl
+          ? usdCentsToIdr(unitPrice, rate ?? 0)
+          : unitPrice;
       const durationDays = isSubscription
         ? (variant?.durationDays ?? product.durationDays)
         : null;
@@ -501,7 +556,7 @@ export class PaymentService {
         problem = "No longer available";
       } else if (isSubscription && !variant) {
         problem = "This variant is no longer available: choose another";
-      } else if (intl && unitPriceUsd === null) {
+      } else if (intl && unitPriceUsd === null && !rupiahOnly) {
         problem = "Not available outside Indonesia yet";
       } else if (intl && rate === null) {
         problem = "Dollar prices are unavailable right now: try again later";
@@ -509,7 +564,8 @@ export class PaymentService {
         !product.showOnPricingPage &&
         !(
           product.kind === "subscription" &&
-          (await userProducts.hasLivePeriod(userId, productId, now))
+          (customApp ||
+            (await userProducts.hasLivePeriod(userId, productId, now)))
         )
       ) {
         problem = "Not available for checkout";
@@ -619,38 +675,148 @@ export class PaymentService {
       throw new CheckoutError(`${blocked.product.name}: ${blocked.problem}`);
     }
 
-    // Midtrans charges rupiah: dollar prices go on the invoice converted,
-    // and the dollar total is kept to show what the customer was quoted.
-    const usdQuote: UsdQuote | null =
-      rate === null
-        ? null
-        : {
-            amountCents: lines.reduce((sum, line) => sum + line.amount, 0),
-            rate,
-          };
+    let savedCardToken: string | null = null;
+    if (input.payWithSavedCard) {
+      savedCardToken = (await this.deps.cards?.tokenOf(userId)) ?? null;
+      if (!savedCardToken) {
+        throw new CheckoutError("You have no saved card: pay another way");
+      }
+    }
+    const renewing = new Set(
+      input.items.filter((item) => item.autoRenew).map((item) => item.productId),
+    );
+    const invoiceLines = lines.map((line) => ({
+      ...this.toInvoiceLine(line),
+      autoRenew:
+        line.product.kind === "subscription" && renewing.has(line.product.id),
+    }));
+
     const created = await this.issue(
       userId,
-      lines.map((line) => ({
-        productId: line.product.id,
-        name: lineName(line.productDoc, line.variant),
-        description: null,
-        kind: line.product.kind,
-        unitPrice: line.unitPriceIdr,
-        quantity: line.quantity,
-        durationDays: line.durationDays,
-        variantId: line.variant?.id ?? null,
-        applyVariant: line.applyVariant,
-        placement: line.placement,
-        amount: lineAmount(line.unitPriceIdr, line.quantity),
-      })),
+      invoiceLines,
       new Date(now.getTime() + env.paymentTtlMinutes * 60_000),
       "checkout",
       now,
-      usdQuote,
+      this.usdQuoteOf(lines, rate),
+      {
+        saveCard:
+          !savedCardToken && invoiceLines.some((line) => line.autoRenew),
+        savedCardToken,
+      },
     );
     await this.billing.lockRegion(userId, region);
     await this.voidEarlierCheckouts(userId, created);
     return created;
+  }
+
+  /**
+   * Midtrans charges rupiah: dollar prices go on the invoice converted, and
+   * the dollar total is kept to show what the customer was quoted.
+   */
+  private usdQuoteOf(lines: PricedLine[], rate: number | null): UsdQuote | null {
+    return rate === null
+      ? null
+      : {
+          amountCents: lines.reduce((sum, line) => sum + line.amount, 0),
+          rate,
+        };
+  }
+
+  private toInvoiceLine(line: PricedLine): InvoiceLine {
+    return {
+      productId: line.product.id,
+      name: lineName(line.productDoc, line.variant),
+      description: null,
+      kind: line.product.kind,
+      unitPrice: line.unitPriceIdr,
+      quantity: line.quantity,
+      durationDays: line.durationDays,
+      variantId: line.variant?.id ?? null,
+      applyVariant: line.applyVariant,
+      placement: line.placement,
+      amount: lineAmount(line.unitPriceIdr, line.quantity),
+    };
+  }
+
+  /**
+   * Charge the user's saved card for one more period of a subscription,
+   * priced as a checkout would be today (dollar prices at today's rate). It
+   * starts after what the user has. Nothing is charged when there is no
+   * saved card or the product cannot be bought; a refused charge leaves a
+   * failed invoice.
+   * - `variantId`: the variant to renew with; null keeps the one the user
+   *   is on.
+   */
+  async renew(
+    userId: string,
+    productId: string,
+    variantId: string | null,
+    now: Date = new Date(),
+  ): Promise<RenewalResult> {
+    const token = (await this.deps.cards?.tokenOf(userId)) ?? null;
+    if (!token) {
+      return { status: "failed", paymentId: null, reason: "No saved card" };
+    }
+    const { region } = await this.regionOf(userId);
+    const rate = await this.rateFor(region);
+    const [line] = await this.priceLines(
+      userId,
+      [{ productId, quantity: 1, variantId, applyVariant: "auto", placement: "after" }],
+      now,
+      region,
+      rate,
+    );
+    if (!line || line.product.kind !== "subscription") {
+      return {
+        status: "failed",
+        paymentId: null,
+        reason: "The product no longer exists",
+      };
+    }
+    if (line.problem) {
+      return { status: "failed", paymentId: null, reason: line.problem };
+    }
+
+    try {
+      const out = await this.issue(
+        userId,
+        [this.toInvoiceLine(line)],
+        new Date(now.getTime() + env.paymentTtlMinutes * 60_000),
+        "renewal",
+        now,
+        this.usdQuoteOf([line], rate),
+        { savedCardToken: token },
+      );
+      return {
+        status: out.status === "paid" ? "paid" : "pending",
+        paymentId: out.paymentId,
+      };
+    } catch (error) {
+      if (!(error instanceof ChargeFailedError)) throw error;
+      return {
+        status: "failed",
+        paymentId: error.paymentId,
+        reason: error.reason,
+      };
+    }
+  }
+
+  /** Keep a card the provider saved. Logged, not thrown: granting goes on. */
+  private async keepSavedCard(
+    userId: string,
+    paymentId: string,
+    card: SavedCardInfo | null | undefined,
+  ): Promise<void> {
+    if (!card || !this.deps.cards) return;
+    try {
+      await this.deps.cards.save(userId, paymentId, card);
+    } catch (error) {
+      logger.error(
+        `Could not save the card of payment ${paymentId}: ${error instanceof Error ? error.message : String(error)}`,
+        logSource,
+        "keepSavedCard",
+      );
+    }
   }
 
   /**
@@ -838,8 +1004,9 @@ export class PaymentService {
     source: PaymentSource,
     now: Date,
     usdQuote: UsdQuote | null = null,
+    mode: ChargeMode = {},
   ): Promise<CheckoutOutDto> {
-    const { store, provider } = this.deps;
+    const { store, provider, cards } = this.deps;
     const currency: PaymentCurrency = "IDR";
     const amount = totalAmount(lines);
     const free = amount === 0;
@@ -892,6 +1059,8 @@ export class PaymentService {
       };
     }
 
+    const customerRef =
+      mode.saveCard && cards ? await cards.customerRefOf(userId) : null;
     const result = await provider!.charge({
       paymentId,
       invoiceNumber,
@@ -914,8 +1083,14 @@ export class PaymentService {
       expiresAt,
       finishUrl: this.deps.finishUrl(paymentId),
       // Outside Indonesia only cards work: Indonesian banks and e-wallets
-      // need a local account.
-      methods: usdQuote ? ["card", "googlePay"] : null,
+      // need a local account. Only a card can be saved to charge again.
+      methods: customerRef
+        ? ["card"]
+        : usdQuote
+          ? ["card", "googlePay"]
+          : null,
+      saveCard: customerRef ? { customerRef } : null,
+      savedCardToken: mode.savedCardToken ?? null,
     });
 
     if (result.status === "failed") {
@@ -923,11 +1098,24 @@ export class PaymentService {
         status: "failed",
         failureReason: result.reason,
       });
-      throw new Error(`Payment failed: ${result.reason}`);
+      throw new ChargeFailedError(paymentId, result.reason);
     }
 
     if (result.status === "paid") {
-      await this.markPaid(paymentId, { reference: result.reference }, now);
+      await this.keepSavedCard(userId, paymentId, result.savedCard);
+      let granted = true;
+      try {
+        await this.markPaid(paymentId, { reference: result.reference }, now);
+      } catch (error) {
+        // The money is taken, so this must not read as a failed payment:
+        // the minute poll finishes it.
+        granted = false;
+        logger.error(
+          `${invoiceNumber} was paid but not finished yet: ${error instanceof Error ? error.message : String(error)}`,
+          logSource,
+          "issue",
+        );
+      }
       logger.info(
         `Invoice ${invoiceNumber} paid via ${provider!.name}`,
         logSource,
@@ -936,7 +1124,7 @@ export class PaymentService {
       return {
         paymentId,
         invoiceNumber,
-        status: "paid",
+        status: granted ? "paid" : "pending",
         provider: provider!.name,
         redirectUrl: null,
         snapToken: null,
@@ -1156,6 +1344,12 @@ export class PaymentService {
             "applyProviderStatus",
           );
         }
+        // Before granting: turning on auto-renewal needs the card.
+        await this.keepSavedCard(
+          payment.userId.toString(),
+          paymentId,
+          status.savedCard,
+        );
         await this.markPaid(
           paymentId,
           { reference: status.reference, paymentType: status.paymentType },
@@ -1278,6 +1472,11 @@ export class PaymentService {
     if (payment.status !== "pending") {
       throw new CheckoutError("Only an unpaid invoice can be cancelled");
     }
+    if (!payment.redirectUrl) {
+      throw new CheckoutError(
+        "Your saved card may already be charged: wait for the result",
+      );
+    }
     const cancelled = await this.deps.store.update(
       paymentId,
       { status: "cancelled" },
@@ -1344,6 +1543,8 @@ export const paymentService = new PaymentService({
   userProducts: userProductService,
   purchases: purchaseService,
   store: mongoPaymentStore,
+  cards: mongoSavedCards,
+  isOwnCustomApp,
   async customerEmail(userId) {
     const user = await UserModel.findById(userId).select("email").lean().exec();
     if (!user) throw new Error("User not found");
@@ -1369,7 +1570,12 @@ export async function listPayments(
     ...(filter.userId ? { userId: filter.userId } : {}),
     // Unpaid and still payable: kept past expiry only for late settlements.
     ...(filter.unpaidOnly
-      ? { status: "pending" as const, expiresAt: { $gt: new Date() } }
+      ? {
+          status: "pending" as const,
+          expiresAt: { $gt: new Date() },
+          // A saved-card charge being confirmed has nothing to pay.
+          redirectUrl: { $ne: null },
+        }
       : {}),
   };
   return pagePayments(query, page, pageSize, withUser);

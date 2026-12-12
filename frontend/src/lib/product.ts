@@ -229,6 +229,12 @@ export type Product = ProductSummary & {
   deletedAt: string | null
 }
 
+/** A product in the admin list. */
+export type AdminProduct = Product & {
+  /** Whose custom app is paid with this hidden product; null for the rest. */
+  customAppUserId: string | null
+}
+
 export type PricingProduct = ProductSummary & {
   /** In display order; the first is the cover. */
   images: ProductImage[]

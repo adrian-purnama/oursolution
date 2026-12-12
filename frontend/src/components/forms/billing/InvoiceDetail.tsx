@@ -55,6 +55,16 @@ function paidWith(payment: Payment): string {
   return payment.provider === 'midtrans' ? 'Midtrans' : payment.provider
 }
 
+/** A saved-card charge waiting for the bank: there is nothing to pay. */
+function isConfirming(payment: Payment): boolean {
+  return (
+    payment.status === 'pending' &&
+    !payment.redirectUrl &&
+    !payment.snapToken &&
+    new Date(payment.expiresAt) > new Date()
+  )
+}
+
 /** One line under the invoice number: when it was issued and how it stands. */
 function metaLine(payment: Payment): string {
   const issued = m.invoice_issued({ date: formatDateTime(payment.createdAt) })
@@ -65,7 +75,7 @@ function metaLine(payment: Payment): string {
       method: paidWith(payment),
     })}${who}`
   }
-  if (payment.status === 'pending') {
+  if (payment.status === 'pending' && !isConfirming(payment)) {
     return `${issued} · ${m.invoice_pay_before({
       date: formatDateTime(payment.expiresAt),
     })}${who}`
@@ -203,7 +213,8 @@ export default function InvoiceDetail({
   }
 
   const { payment } = state
-  const payHere = !admin && payment.status === 'pending'
+  const confirming = isConfirming(payment)
+  const payHere = !admin && payment.status === 'pending' && !confirming
 
   return (
     <div className="space-y-5 sm:space-y-8">
@@ -289,6 +300,13 @@ export default function InvoiceDetail({
             >
               {m.invoice_cancel()}
             </Button>
+          ) : null}
+
+          {confirming ? (
+            <p className="flex items-center gap-2 text-sm text-[var(--muted)]">
+              <LoaderCircle className="size-4 animate-spin" aria-hidden />
+              {m.invoice_confirming()}
+            </p>
           ) : null}
 
           {!admin && payment.status === 'paid' ? (

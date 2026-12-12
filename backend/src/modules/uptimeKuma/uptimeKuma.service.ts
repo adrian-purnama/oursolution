@@ -96,13 +96,18 @@ export function summarizeBeats(rows: unknown[]): MonitorStatus {
 /**
  * The monitor Kuma is asked to create for a host. Kuma saves the object's
  * keys as database columns, so it holds only columns that version has:
- * version 2 added `conditions` and `rabbitmqNodes`.
+ * version 2 added `conditions` and `rabbitmqNodes`. With `url`, that is
+ * checked and `host` is only the monitor's name.
  */
-export function monitorPayload(host: string, majorVersion: number): Json {
+export function monitorPayload(
+  host: string,
+  majorVersion: number,
+  url: string = `https://${host}`,
+): Json {
   return {
     type: "http",
     name: host,
-    url: `https://${host}`,
+    url,
     method: "GET",
     interval: CHECK_EVERY_SECONDS,
     retryInterval: RETRY_EVERY_SECONDS,
@@ -253,8 +258,13 @@ export class UptimeKumaService {
   /**
    * Makes sure `host` is being checked and returns its monitor's ID. A
    * known monitor is resumed; one that is gone from Kuma is made again.
+   * With `url`, a new monitor checks that and `host` is only its name.
    */
-  async ensureMonitor(host: string, monitorId: number | null): Promise<number> {
+  async ensureMonitor(
+    host: string,
+    monitorId: number | null,
+    url?: string,
+  ): Promise<number> {
     if (monitorId !== null) {
       try {
         await this.call("resumeMonitor", monitorId);
@@ -272,7 +282,7 @@ export class UptimeKumaService {
     await this.connection();
     const reply = await this.call(
       "add",
-      monitorPayload(host, this.majorVersion),
+      monitorPayload(host, this.majorVersion, url),
     );
     const created = Number(reply.monitorID);
     if (!Number.isInteger(created)) {

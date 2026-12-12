@@ -4,11 +4,13 @@ import { ShoppingBag } from 'lucide-react'
 import ProductBadge from '#/components/ProductBadge'
 import UnpaidNotice from '#/components/forms/billing/UnpaidNotice'
 import SupportButton from '#/components/forms/ticket/SupportButton'
+import CustomAppList from '#/components/forms/customApp/CustomAppList'
 import DeploymentList from '#/components/forms/deployment/DeploymentList'
 import DashboardTours from '#/components/forms/tour/DashboardTours'
 import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
+import type { CustomApp } from '#/lib/customApp'
 import type { Deployment } from '#/lib/deployment'
 import type { ProductSummary } from '#/lib/product'
 import { privatePage } from '#/lib/seo'
@@ -79,12 +81,17 @@ function DashboardPage() {
   const { tour } = Route.useSearch()
   const navigate = useNavigate({ from: Route.fullPath })
   const deployments = useMyDeployments()
+  const [customApps, setCustomApps] = useState<CustomApp[]>([])
+  const customIds = new Set(customApps.map((app) => app.productId))
   const deployableIds = new Set(
     (deployments ?? []).map((item) => item.product.id),
   )
   // Services already listed above are not repeated here.
   const others = deployments
-    ? (user?.products ?? []).filter((product) => !deployableIds.has(product.id))
+    ? (user?.products ?? []).filter(
+        (product) =>
+          !deployableIds.has(product.id) && !customIds.has(product.id),
+      )
     : []
 
   return (
@@ -106,10 +113,15 @@ function DashboardPage() {
 
       <UnpaidNotice className="mb-8" />
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium">{m.dash_your_services()}</h2>
-        <DeploymentList />
-      </section>
+      <CustomAppList onLoaded={setCustomApps} />
+
+      {/* Someone with only a custom app needs no "you have nothing yet". */}
+      {customApps.length > 0 && deployments?.length === 0 ? null : (
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium">{m.dash_your_services()}</h2>
+          <DeploymentList />
+        </section>
+      )}
 
       {others.length > 0 ? (
         <section className="mt-10 space-y-3">

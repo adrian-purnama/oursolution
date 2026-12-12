@@ -6,10 +6,12 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import {
+  AppWindow,
   LifeBuoy,
   Mail,
   Package,
   ReceiptText,
+  RefreshCw,
   Server,
   Settings,
   Ticket,
@@ -41,8 +43,10 @@ const NAV_ITEMS = [
   { to: '/admin/users' as const, label: 'Users', icon: Users },
   { to: '/admin/products' as const, label: 'Products', icon: Package },
   { to: '/admin/payments' as const, label: 'Payments', icon: ReceiptText },
+  { to: '/admin/auto-renewals' as const, label: 'Auto-renew', icon: RefreshCw },
   { to: '/admin/redeem-codes' as const, label: 'Redeem codes', icon: Ticket },
   { to: '/admin/deployments' as const, label: 'Deployments', icon: Server },
+  { to: '/admin/custom-apps' as const, label: 'Custom apps', icon: AppWindow },
   { to: '/admin/tickets' as const, label: 'Tickets', icon: LifeBuoy },
   { to: '/admin/emails' as const, label: 'Emails', icon: Mail },
 ]
@@ -57,11 +61,17 @@ function breadcrumbFor(pathname: string): string[] {
   }
   if (pathname.startsWith('/admin/products')) return ['Admin', 'Products']
   if (pathname.startsWith('/admin/payments')) return ['Admin', 'Payments']
+  if (pathname.startsWith('/admin/auto-renewals')) {
+    return ['Admin', 'Auto-renew']
+  }
   if (pathname.startsWith('/admin/redeem-codes')) {
     return ['Admin', 'Redeem codes']
   }
   if (pathname.startsWith('/admin/deployments')) {
     return ['Admin', 'Deployments']
+  }
+  if (pathname.startsWith('/admin/custom-apps')) {
+    return ['Admin', 'Custom apps']
   }
   if (pathname.startsWith('/admin/emails')) return ['Admin', 'Emails']
   if (pathname.startsWith('/admin/tickets/')) {
