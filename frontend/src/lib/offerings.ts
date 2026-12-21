@@ -26,6 +26,8 @@ export type OfferingSlug = 'website' | 'web-store' | 'erp-crm'
 export type Offering = {
   slug: OfferingSlug
   icon: LucideIcon
+  /** The page's own colour, beside the brand blue. */
+  tint: string
   /** Short name, as in the menus. */
   name: string
   title: string
@@ -40,6 +42,7 @@ export type Offering = {
 export const OFFERINGS: Offering[] = [
   {
     slug: 'website',
+    tint: '#16a34a',
     icon: Globe,
     get name() {
       return m.svc_software_o1_title()
@@ -84,6 +87,7 @@ export const OFFERINGS: Offering[] = [
   },
   {
     slug: 'web-store',
+    tint: '#f97316',
     icon: ShoppingCart,
     get name() {
       return m.svc_software_o2_title()
@@ -128,6 +132,7 @@ export const OFFERINGS: Offering[] = [
   },
   {
     slug: 'erp-crm',
+    tint: '#8b5cf6',
     icon: Boxes,
     get name() {
       return m.svc_software_o3_title()
