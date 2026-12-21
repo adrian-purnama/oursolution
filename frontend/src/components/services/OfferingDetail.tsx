@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ArrowRight, Code2 } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import CareBand from '#/components/services/CareBand'
 import OfferingLink from '#/components/services/OfferingLink'
+import OfferingVisual from '#/components/services/OfferingVisual'
 import ServiceAction from '#/components/services/ServiceAction'
 import { OFFERINGS } from '#/lib/offerings'
 import type { Offering } from '#/lib/offerings'
@@ -11,7 +13,6 @@ import { m } from '#/paraglide/messages'
 /** /services/software/<slug>: what one offering does and why it matters. */
 export default function OfferingDetail({ offering }: { offering: Offering }) {
   const software = getService('software')!
-  const OfferingIcon = offering.icon
   const others = [
     ...OFFERINGS.filter((other) => other.slug !== offering.slug).map(
       (other) => ({ id: other.slug, icon: other.icon, name: other.name }),
@@ -20,36 +21,56 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
   ]
 
   return (
-    <main className="bg-white text-[var(--ink)]">
+    <main
+      className="bg-white text-[var(--ink)]"
+      style={{ '--tint': offering.tint } as CSSProperties}
+    >
       <section className="relative overflow-hidden border-b border-[var(--line)]">
         <div
           aria-hidden
           className="bg-dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,black_20%,transparent_65%)]"
         />
+        {/* Soft glows in the page's colour and the brand blue. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-40 right-[-10%] size-[34rem] rounded-full bg-[var(--tint)] opacity-20 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute bottom-[-12rem] right-[25%] size-[26rem] rounded-full bg-[var(--accent)] opacity-10 blur-3xl"
+        />
         <div className="relative mx-auto max-w-6xl px-6 pt-8 pb-16 sm:pb-24">
-          <Link
-            to="/services/$slug"
-            params={{ slug: 'software' }}
-            className="mb-12 inline-flex items-center gap-1.5 text-sm text-[var(--muted)] no-underline transition hover:text-[var(--ink)]"
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-12 flex flex-wrap items-center gap-1.5 text-sm text-[var(--muted)]"
           >
-            <ArrowLeft className="size-4" aria-hidden />
-            {software.name}
-          </Link>
-
-          <div className="max-w-3xl">
-            <p className="eyebrow mb-5 inline-flex items-center gap-2">
-              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
-                <OfferingIcon className="size-4" aria-hidden />
-              </span>
+            <Link
+              to="/services/$slug"
+              params={{ slug: 'software' }}
+              className="inline-flex items-center gap-1.5 no-underline transition hover:text-[var(--ink)]"
+            >
+              <ArrowLeft className="size-4" aria-hidden />
+              {software.name}
+            </Link>
+            <span aria-hidden>/</span>
+            <span aria-current="page" className="text-[var(--ink)]">
               {offering.name}
-            </p>
-            <h1 className="font-display mb-5 text-4xl leading-[1.05] sm:text-6xl">
-              {offering.title}
-            </h1>
-            <p className="mb-9 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
-              {offering.intro}
-            </p>
-            <ServiceAction action={software.primary} />
+            </span>
+          </nav>
+
+          <div className="grid items-center gap-16 lg:grid-cols-[1.1fr_1fr] lg:gap-12">
+            <div>
+              <h1 className="font-display mb-5 text-4xl leading-[1.05] sm:text-6xl">
+                {offering.title}
+              </h1>
+              <p className="mb-9 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
+                {offering.intro}
+              </p>
+              <ServiceAction action={software.primary} />
+            </div>
+            <div className="pb-10 lg:pb-0">
+              <OfferingVisual slug={offering.slug} />
+            </div>
           </div>
         </div>
       </section>
@@ -63,9 +84,9 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
             {offering.what.map(({ icon: ItemIcon, title, body }) => (
               <li
                 key={title}
-                className="rounded-2xl border border-[var(--line)] bg-white p-6"
+                className="rounded-2xl border border-[var(--line)] border-t-4 border-t-[var(--tint)] bg-white p-6"
               >
-                <span className="mb-6 inline-flex size-10 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                <span className="mb-6 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--tint)] text-white shadow-[0_8px_20px_-8px_var(--tint)]">
                   <ItemIcon className="size-5" aria-hidden />
                 </span>
                 <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
@@ -85,8 +106,8 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
           </h2>
           <ol className="grid gap-8 sm:grid-cols-3">
             {offering.why.map(({ title, body }, index) => (
-              <li key={title} className="border-t border-[var(--line)] pt-6">
-                <span className="mb-4 block font-mono text-xs text-[var(--muted)]">
+              <li key={title} className="border-t-2 border-[var(--tint)] pt-6">
+                <span className="font-display mb-3 block text-5xl text-[var(--tint)]">
                   {String(index + 1).padStart(2, '0')}
                 </span>
                 <h3 className="font-display mb-2 text-xl">{title}</h3>
