@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { apiFetch } from '#/lib/api'
 import type { PricingProduct } from '#/lib/product'
+import { OFFERINGS } from '#/lib/offerings'
 import { SERVICES } from '#/lib/services'
 import { absoluteUrl, languageAlternates } from '#/lib/seo'
 import { locales, localizeHref } from '#/paraglide/runtime'
@@ -13,6 +14,11 @@ const STATIC_PAGES: Entry[] = [
   ...SERVICES.map((service) => ({
     path: `/services/${service.slug}`,
     priority: '0.8',
+    changefreq: 'monthly',
+  })),
+  ...OFFERINGS.map((offering) => ({
+    path: `/services/software/${offering.slug}`,
+    priority: '0.7',
     changefreq: 'monthly',
   })),
   { path: '/pricing', priority: '0.8', changefreq: 'weekly' },

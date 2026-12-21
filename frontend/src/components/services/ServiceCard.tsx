@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, Check } from 'lucide-react'
 import ServiceLogo from '#/components/services/ServiceLogo'
+import { serviceOfferings } from '#/lib/services'
 import type { Service } from '#/lib/services'
 import { m } from '#/paraglide/messages'
 
@@ -12,6 +13,7 @@ export default function ServiceCard({
   service: Service
   index: number
 }) {
+  const offerings = serviceOfferings(service)
   return (
     <Link
       to="/services/$slug"
@@ -31,15 +33,24 @@ export default function ServiceCard({
       </p>
 
       <ul className="mb-8 space-y-2.5 border-t border-[var(--line)] pt-6">
-        {service.points.map((point) => (
-          <li key={point} className="flex items-start gap-2.5 text-sm">
-            <Check
-              className="mt-0.5 size-4 shrink-0 text-[var(--accent)]"
-              aria-hidden
-            />
-            {point}
-          </li>
-        ))}
+        {offerings.length
+          ? offerings.map(({ id, icon: OfferingIcon, title }) => (
+              <li key={id} className="flex items-center gap-3 text-sm">
+                <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                  <OfferingIcon className="size-4" aria-hidden />
+                </span>
+                {title}
+              </li>
+            ))
+          : service.points.map((point) => (
+              <li key={point} className="flex items-start gap-2.5 text-sm">
+                <Check
+                  className="mt-0.5 size-4 shrink-0 text-[var(--accent)]"
+                  aria-hidden
+                />
+                {point}
+              </li>
+            ))}
       </ul>
 
       <span className="mt-auto inline-flex items-center gap-2 text-sm font-medium">
