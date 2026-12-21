@@ -1,0 +1,146 @@
+import { Link } from '@tanstack/react-router'
+import { ArrowLeft, ArrowRight, Code2 } from 'lucide-react'
+import CareBand from '#/components/services/CareBand'
+import OfferingLink from '#/components/services/OfferingLink'
+import ServiceAction from '#/components/services/ServiceAction'
+import { OFFERINGS } from '#/lib/offerings'
+import type { Offering } from '#/lib/offerings'
+import { getService } from '#/lib/services'
+import { m } from '#/paraglide/messages'
+
+/** /services/software/<slug>: what one offering does and why it matters. */
+export default function OfferingDetail({ offering }: { offering: Offering }) {
+  const software = getService('software')!
+  const OfferingIcon = offering.icon
+  const others = [
+    ...OFFERINGS.filter((other) => other.slug !== offering.slug).map(
+      (other) => ({ id: other.slug, icon: other.icon, name: other.name }),
+    ),
+    { id: 'custom-software', icon: Code2, name: m.svc_software_o4_title() },
+  ]
+
+  return (
+    <main className="bg-white text-[var(--ink)]">
+      <section className="relative overflow-hidden border-b border-[var(--line)]">
+        <div
+          aria-hidden
+          className="bg-dot-grid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top_left,black_20%,transparent_65%)]"
+        />
+        <div className="relative mx-auto max-w-6xl px-6 pt-8 pb-16 sm:pb-24">
+          <Link
+            to="/services/$slug"
+            params={{ slug: 'software' }}
+            className="mb-12 inline-flex items-center gap-1.5 text-sm text-[var(--muted)] no-underline transition hover:text-[var(--ink)]"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            {software.name}
+          </Link>
+
+          <div className="max-w-3xl">
+            <p className="eyebrow mb-5 inline-flex items-center gap-2">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                <OfferingIcon className="size-4" aria-hidden />
+              </span>
+              {offering.name}
+            </p>
+            <h1 className="font-display mb-5 text-4xl leading-[1.05] sm:text-6xl">
+              {offering.title}
+            </h1>
+            <p className="mb-9 max-w-2xl text-lg leading-relaxed text-[var(--muted)]">
+              {offering.intro}
+            </p>
+            <ServiceAction action={software.primary} />
+          </div>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--line)] bg-[var(--surface)]">
+        <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+          <h2 className="font-display mb-10 text-3xl sm:text-4xl">
+            {m.offering_what_title()}
+          </h2>
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {offering.what.map(({ icon: ItemIcon, title, body }) => (
+              <li
+                key={title}
+                className="rounded-2xl border border-[var(--line)] bg-white p-6"
+              >
+                <span className="mb-6 inline-flex size-10 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                  <ItemIcon className="size-5" aria-hidden />
+                </span>
+                <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
+                <p className="text-sm leading-relaxed text-[var(--muted)]">
+                  {body}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      <section className="border-b border-[var(--line)]">
+        <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+          <h2 className="font-display mb-10 text-3xl sm:text-4xl">
+            {m.offering_why_title()}
+          </h2>
+          <ol className="grid gap-8 sm:grid-cols-3">
+            {offering.why.map(({ title, body }, index) => (
+              <li key={title} className="border-t border-[var(--line)] pt-6">
+                <span className="mb-4 block font-mono text-xs text-[var(--muted)]">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+                <h3 className="font-display mb-2 text-xl">{title}</h3>
+                <p className="text-sm leading-relaxed text-[var(--muted)]">
+                  {body}
+                </p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {software.care ? <CareBand care={software.care} /> : null}
+
+      <section className="border-b border-[var(--line)]">
+        <div className="mx-auto max-w-6xl px-6 py-16 sm:py-20">
+          <div className="mb-10 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-display mb-3 max-w-xl text-3xl sm:text-4xl">
+                {m.offering_cta_title()}
+              </h2>
+              <p className="max-w-xl text-[var(--muted)]">
+                {m.offering_cta_copy()}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3">
+              <ServiceAction action={software.primary} />
+            </div>
+          </div>
+
+          <p className="eyebrow mb-4">{software.featuresEyebrow}</p>
+          <ul className="grid gap-4 sm:grid-cols-3">
+            {others.map(({ id, icon: OtherIcon, name }) => (
+              <li key={id}>
+                <OfferingLink
+                  id={id}
+                  className="group flex items-center gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 no-underline transition hover:border-[var(--ink)]/25"
+                >
+                  <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                    <OtherIcon className="size-5" aria-hidden />
+                  </span>
+                  <span className="text-sm font-semibold text-[var(--ink)]">
+                    {name}
+                  </span>
+                  <ArrowRight
+                    className="ml-auto size-4 shrink-0 text-[var(--ink)] transition-transform duration-300 group-hover:translate-x-1"
+                    aria-hidden
+                  />
+                </OfferingLink>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+    </main>
+  )
+}

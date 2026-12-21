@@ -1,9 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
+import { ArrowLeft, ArrowRight } from 'lucide-react'
 import PricingGrid from '#/components/home/PricingGrid'
+import CareBand from '#/components/services/CareBand'
+import OfferingLink from '#/components/services/OfferingLink'
 import ServiceAction from '#/components/services/ServiceAction'
 import ServiceIcon from '#/components/services/ServiceIcon'
 import ServiceLogo from '#/components/services/ServiceLogo'
+import { getOffering } from '#/lib/offerings'
 import { SERVICES } from '#/lib/services'
 import type { Service } from '#/lib/services'
 import { m } from '#/paraglide/messages'
@@ -56,55 +59,53 @@ export default function ServiceDetail({ service }: { service: Service }) {
             {service.featuresTitle ??
               m.service_everything_included({ name: service.name })}
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {service.features.map(({ icon: FeatureIcon, title, body }) => (
-              <li
-                key={title}
-                className="rounded-2xl border border-[var(--line)] bg-white p-6"
-              >
-                <span className="mb-6 inline-flex size-10 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
-                  <FeatureIcon className="size-5" aria-hidden />
-                </span>
-                <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
-                <p className="text-sm leading-relaxed text-[var(--muted)]">
-                  {body}
-                </p>
-              </li>
-            ))}
+          <ul
+            className={`grid gap-4 sm:grid-cols-2 ${service.features.length === 4 ? '' : 'lg:grid-cols-3'}`}
+          >
+            {service.features.map(({ icon: FeatureIcon, title, body, id }) => {
+              const content = (
+                <>
+                  <span className="mb-6 inline-flex size-10 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
+                    <FeatureIcon className="size-5" aria-hidden />
+                  </span>
+                  <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-[var(--muted)]">
+                    {body}
+                  </p>
+                </>
+              )
+              return (
+                <li key={title} id={id} className="scroll-mt-24">
+                  {id ? (
+                    <OfferingLink
+                      id={id}
+                      className="group flex h-full flex-col rounded-2xl border border-[var(--line)] bg-white p-6 text-[var(--ink)] no-underline transition hover:-translate-y-0.5 hover:border-[var(--ink)]/20"
+                    >
+                      {content}
+                      <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium">
+                        {getOffering(id)
+                          ? m.offering_learn_more()
+                          : m.offering_talk_to_us()}
+                        <ArrowRight
+                          className="size-4 transition-transform duration-300 group-hover:translate-x-1"
+                          aria-hidden
+                        />
+                      </span>
+                    </OfferingLink>
+                  ) : (
+                    <div className="h-full rounded-2xl border border-[var(--line)] bg-white p-6">
+                      {content}
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         </div>
       </section>
 
       {service.care ? (
-        <section className="bg-[var(--navy)] text-white">
-          <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1fr_1fr] lg:gap-20">
-            <div>
-              <p className="eyebrow mb-3 !text-white/50">
-                {service.care.eyebrow}
-              </p>
-              <h2 className="font-display mb-4 text-3xl sm:text-5xl">
-                {service.care.title}
-              </h2>
-              <p className="max-w-md text-lg leading-relaxed text-white/60">
-                {service.care.copy}
-              </p>
-            </div>
-            <ul className="grid content-center gap-3 sm:grid-cols-2">
-              {service.care.points.map((point) => (
-                <li
-                  key={point}
-                  className="flex items-center gap-3 rounded-2xl border border-white/15 p-5"
-                >
-                  <Check
-                    className="size-5 shrink-0 text-[var(--accent)]"
-                    aria-hidden
-                  />
-                  <span className="font-medium">{point}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
+        <CareBand care={service.care} />
       ) : steps?.length ? (
         <section className="bg-[var(--navy)] text-white">
           <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr] lg:gap-20">

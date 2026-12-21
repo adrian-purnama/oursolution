@@ -49,6 +49,7 @@ import { Route as AdminTicketsTicketIdRouteImport } from './routes/admin/tickets
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
+import { Route as ServicesSoftwareOfferingRouteImport } from './routes/services/software.$offering'
 import { Route as AuthenticatedDashboardDeploymentsProductIdRouteImport } from './routes/_authenticated/dashboard/deployments/$productId'
 import { Route as AuthenticatedDashboardAppsAppIdIndexRouteImport } from './routes/_authenticated/dashboard/apps/$appId/index'
 import { Route as AuthenticatedDashboardAppsAppIdResourceIdRouteImport } from './routes/_authenticated/dashboard/apps/$appId/$resourceId'
@@ -258,6 +259,12 @@ const AuthGoogleCallbackRoute = AuthGoogleCallbackRouteImport.update({
   path: '/auth/google/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ServicesSoftwareOfferingRoute =
+  ServicesSoftwareOfferingRouteImport.update({
+    id: '/services/software/$offering',
+    path: '/services/software/$offering',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AuthenticatedDashboardDeploymentsProductIdRoute =
   AuthenticatedDashboardDeploymentsProductIdRouteImport.update({
     id: '/dashboard/deployments/$productId',
@@ -308,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/services/software/$offering': typeof ServicesSoftwareOfferingRoute
   '/billing/': typeof AuthenticatedBillingIndexRoute
   '/checkout/': typeof AuthenticatedCheckoutIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -350,6 +358,7 @@ export interface FileRoutesByTo {
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/services/software/$offering': typeof ServicesSoftwareOfferingRoute
   '/billing': typeof AuthenticatedBillingIndexRoute
   '/checkout': typeof AuthenticatedCheckoutIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
@@ -396,6 +405,7 @@ export interface FileRoutesById {
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
+  '/services/software/$offering': typeof ServicesSoftwareOfferingRoute
   '/_authenticated/billing/': typeof AuthenticatedBillingIndexRoute
   '/_authenticated/checkout/': typeof AuthenticatedCheckoutIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
@@ -441,6 +451,7 @@ export interface FileRouteTypes {
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
+    | '/services/software/$offering'
     | '/billing/'
     | '/checkout/'
     | '/dashboard/'
@@ -483,6 +494,7 @@ export interface FileRouteTypes {
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
+    | '/services/software/$offering'
     | '/billing'
     | '/checkout'
     | '/dashboard'
@@ -528,6 +540,7 @@ export interface FileRouteTypes {
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
+    | '/services/software/$offering'
     | '/_authenticated/billing/'
     | '/_authenticated/checkout/'
     | '/_authenticated/dashboard/'
@@ -556,6 +569,7 @@ export interface RootRouteChildren {
   ServicesSlugRoute: typeof ServicesSlugRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
   AuthGoogleCallbackRoute: typeof AuthGoogleCallbackRoute
+  ServicesSoftwareOfferingRoute: typeof ServicesSoftwareOfferingRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -840,6 +854,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthGoogleCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/services/software/$offering': {
+      id: '/services/software/$offering'
+      path: '/services/software/$offering'
+      fullPath: '/services/software/$offering'
+      preLoaderRoute: typeof ServicesSoftwareOfferingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/dashboard/deployments/$productId': {
       id: '/_authenticated/dashboard/deployments/$productId'
       path: '/dashboard/deployments/$productId'
@@ -969,6 +990,7 @@ const rootRouteChildren: RootRouteChildren = {
   ServicesSlugRoute: ServicesSlugRoute,
   ServicesIndexRoute: ServicesIndexRoute,
   AuthGoogleCallbackRoute: AuthGoogleCallbackRoute,
+  ServicesSoftwareOfferingRoute: ServicesSoftwareOfferingRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

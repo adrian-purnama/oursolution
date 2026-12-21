@@ -1,0 +1,169 @@
+import {
+  BellRing,
+  Boxes,
+  Building2,
+  ClipboardList,
+  CreditCard,
+  Globe,
+  HeartHandshake,
+  LayoutGrid,
+  Lock,
+  MessageCircle,
+  Receipt,
+  Search,
+  ShoppingCart,
+  Users,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { m } from '#/paraglide/messages'
+
+/**
+ * The software offerings that have their own page under
+ * /services/software/<slug>. Custom software has none: it goes to /contact.
+ */
+export type OfferingSlug = 'website' | 'web-store' | 'erp-crm'
+
+export type Offering = {
+  slug: OfferingSlug
+  icon: LucideIcon
+  /** Short name, as in the menus. */
+  name: string
+  title: string
+  intro: string
+  /** "What it does", four items. */
+  what: { icon: LucideIcon; title: string; body: string }[]
+  /** "Why it matters", three items. */
+  why: { title: string; body: string }[]
+}
+
+/** Text fields are getters so they follow the current language. */
+export const OFFERINGS: Offering[] = [
+  {
+    slug: 'website',
+    icon: Globe,
+    get name() {
+      return m.svc_software_o1_title()
+    },
+    get title() {
+      return m.off_website_title()
+    },
+    get intro() {
+      return m.off_website_intro()
+    },
+    get what() {
+      return [
+        {
+          icon: Search,
+          title: m.off_website_w1_title(),
+          body: m.off_website_w1_body(),
+        },
+        {
+          icon: Building2,
+          title: m.off_website_w2_title(),
+          body: m.off_website_w2_body(),
+        },
+        {
+          icon: MessageCircle,
+          title: m.off_website_w3_title(),
+          body: m.off_website_w3_body(),
+        },
+        {
+          icon: Lock,
+          title: m.off_website_w4_title(),
+          body: m.off_website_w4_body(),
+        },
+      ]
+    },
+    get why() {
+      return [
+        { title: m.off_website_y1_title(), body: m.off_website_y1_body() },
+        { title: m.off_website_y2_title(), body: m.off_website_y2_body() },
+        { title: m.off_website_y3_title(), body: m.off_website_y3_body() },
+      ]
+    },
+  },
+  {
+    slug: 'web-store',
+    icon: ShoppingCart,
+    get name() {
+      return m.svc_software_o2_title()
+    },
+    get title() {
+      return m.off_store_title()
+    },
+    get intro() {
+      return m.off_store_intro()
+    },
+    get what() {
+      return [
+        {
+          icon: LayoutGrid,
+          title: m.off_store_w1_title(),
+          body: m.off_store_w1_body(),
+        },
+        {
+          icon: CreditCard,
+          title: m.off_store_w2_title(),
+          body: m.off_store_w2_body(),
+        },
+        {
+          icon: ClipboardList,
+          title: m.off_store_w3_title(),
+          body: m.off_store_w3_body(),
+        },
+        {
+          icon: HeartHandshake,
+          title: m.off_store_w4_title(),
+          body: m.off_store_w4_body(),
+        },
+      ]
+    },
+    get why() {
+      return [
+        { title: m.off_store_y1_title(), body: m.off_store_y1_body() },
+        { title: m.off_store_y2_title(), body: m.off_store_y2_body() },
+        { title: m.off_store_y3_title(), body: m.off_store_y3_body() },
+      ]
+    },
+  },
+  {
+    slug: 'erp-crm',
+    icon: Boxes,
+    get name() {
+      return m.svc_software_o3_title()
+    },
+    get title() {
+      return m.off_erp_title()
+    },
+    get intro() {
+      return m.off_erp_intro()
+    },
+    get what() {
+      return [
+        { icon: Boxes, title: m.off_erp_w1_title(), body: m.off_erp_w1_body() },
+        {
+          icon: Receipt,
+          title: m.off_erp_w2_title(),
+          body: m.off_erp_w2_body(),
+        },
+        { icon: Users, title: m.off_erp_w3_title(), body: m.off_erp_w3_body() },
+        {
+          icon: BellRing,
+          title: m.off_erp_w4_title(),
+          body: m.off_erp_w4_body(),
+        },
+      ]
+    },
+    get why() {
+      return [
+        { title: m.off_erp_y1_title(), body: m.off_erp_y1_body() },
+        { title: m.off_erp_y2_title(), body: m.off_erp_y2_body() },
+        { title: m.off_erp_y3_title(), body: m.off_erp_y3_body() },
+      ]
+    },
+  },
+]
+
+export function getOffering(slug: string): Offering | undefined {
+  return OFFERINGS.find((offering) => offering.slug === slug)
+}

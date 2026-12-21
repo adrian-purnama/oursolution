@@ -30,13 +30,14 @@ import {
   UnreadDot,
   useUnreadTickets,
 } from '#/components/forms/ticket/SupportButton'
+import OfferingLink from '#/components/services/OfferingLink'
 import ServiceIcon from '#/components/services/ServiceIcon'
 import UserAvatar from '#/components/UserAvatar'
 import { useAuth } from '#/context/authContext'
 import { useBranding } from '#/context/brandingContext'
 import { refreshBasket, useBasketCount } from '#/lib/billing'
 import { startNotificationStream } from '#/lib/notification'
-import { SERVICES } from '#/lib/services'
+import { SERVICES, serviceOfferings } from '#/lib/services'
 import { SHOW_HOME_STATE } from '#/lib/home'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
@@ -407,7 +408,7 @@ export default function Header() {
                   >
                     {m.nav_services()}
                   </Link>
-                  {SERVICES.map((service) => (
+                  {SERVICES.flatMap((service) => [
                     <Link
                       key={service.slug}
                       to="/services/$slug"
@@ -420,8 +421,30 @@ export default function Header() {
                     >
                       <ServiceIcon service={service} className="size-5" />
                       {service.name}
-                    </Link>
-                  ))}
+                    </Link>,
+                    serviceOfferings(service).length ? (
+                      // A line from the service's icon ties its offerings to it.
+                      <div
+                        key={`${service.slug}-offerings`}
+                        className="relative mb-1 ml-[49px] border-l-2 border-[var(--accent)]/20 before:pointer-events-none before:absolute before:bottom-full before:-left-0.5 before:h-2.5 before:w-0.5 before:bg-[var(--accent)]/20"
+                      >
+                        {serviceOfferings(service).map((offering) => (
+                          <OfferingLink
+                            key={offering.id}
+                            id={offering.id}
+                            className="relative flex items-center gap-2.5 py-2 pr-6 pl-5 text-sm text-[var(--muted)] no-underline transition before:absolute before:top-1/2 before:left-0 before:h-0.5 before:w-3 before:bg-[var(--accent)]/20 hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+                            onClick={closeMenu}
+                          >
+                            <offering.icon
+                              className="size-4 shrink-0 text-[var(--accent)]"
+                              aria-hidden
+                            />
+                            {offering.title}
+                          </OfferingLink>
+                        ))}
+                      </div>
+                    ) : null,
+                  ])}
                   <Link
                     to="/pricing"
                     className={cn(drawerLinkClass, 'flex items-center gap-2.5')}
@@ -688,7 +711,7 @@ function ServicesMenu({ className }: { className: string }) {
         sideOffset={10}
         className="w-80 rounded-2xl border-[var(--line)] p-2 shadow-[0_24px_48px_-20px_rgba(12,12,11,0.25)]"
       >
-        {SERVICES.map((service) => (
+        {SERVICES.flatMap((service) => [
           <DropdownMenuItem
             key={service.slug}
             asChild
@@ -712,8 +735,34 @@ function ServicesMenu({ className }: { className: string }) {
                 </span>
               </span>
             </Link>
-          </DropdownMenuItem>
-        ))}
+          </DropdownMenuItem>,
+          serviceOfferings(service).length ? (
+            // A line from the service's icon ties its offerings to it.
+            <div
+              key={`${service.slug}-offerings`}
+              className="relative -mt-1 mb-1 ml-[29px] border-l-2 border-[var(--accent)]/20 pt-1 before:pointer-events-none before:absolute before:bottom-full before:-left-0.5 before:h-[31px] before:w-0.5 before:bg-[var(--accent)]/20"
+            >
+              {serviceOfferings(service).map((offering) => (
+                <DropdownMenuItem
+                  key={offering.id}
+                  asChild
+                  className="cursor-pointer rounded-lg p-0"
+                >
+                  <OfferingLink
+                    id={offering.id}
+                    className="relative ml-3 flex items-center gap-2.5 py-1.5 pr-3 pl-2 text-sm text-[var(--muted)] no-underline before:absolute before:top-1/2 before:-left-3 before:h-0.5 before:w-2.5 before:bg-[var(--accent)]/20 hover:text-[var(--ink)]"
+                  >
+                    <offering.icon
+                      className="size-4 shrink-0 text-[var(--accent)]"
+                      aria-hidden
+                    />
+                    {offering.title}
+                  </OfferingLink>
+                </DropdownMenuItem>
+              ))}
+            </div>
+          ) : null,
+        ])}
         <DropdownMenuSeparator className="my-2" />
         <DropdownMenuItem asChild className="cursor-pointer rounded-xl p-0">
           <Link

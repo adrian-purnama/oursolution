@@ -1,19 +1,16 @@
 import {
   Activity,
   Boxes,
-  Building2,
   Code2,
   DatabaseBackup,
-  HeartHandshake,
+  Globe,
   LayoutDashboard,
-  Megaphone,
   MessageCircle,
   RefreshCw,
   ScrollText,
   Server,
   ShieldCheck,
   ShoppingCart,
-  Users,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ANSWR_URL, BRAND_NAME, CONTACT_URL } from '#/lib/config'
@@ -39,7 +36,7 @@ export type Service = {
   fullLogo?: string
   /** Wordmark text beside the mark when there is no full logo file. */
   wordmark?: string
-  /** Three highlights for cards. */
+  /** Highlights for cards (three or four). */
   points: string[]
   /** Opening paragraph of the service's own page. */
   intro: string
@@ -47,7 +44,13 @@ export type Service = {
   featuresEyebrow?: string
   featuresTitle?: string
   /** "What you get" on the service's own page. */
-  features: { icon: LucideIcon; title: string; body: string }[]
+  features: {
+    icon: LucideIcon
+    title: string
+    body: string
+    /** Anchor on the service's page; set, the offering is also listed in the header menu. */
+    id?: string
+  }[]
   /** "How it works" on the service's own page, in order. */
   steps?: { title: string; body: string }[]
   /** "We run it for you": shown in place of the steps. */
@@ -60,6 +63,13 @@ export type Service = {
  * The three things we offer. The whole public site reads from this. Text
  * fields are getters so they follow the current language each time they are read.
  */
+/** The features of a service that have their own anchor, for menus. */
+export function serviceOfferings(service: Service) {
+  return service.features.filter(
+    (feature): feature is typeof feature & { id: string } => !!feature.id,
+  )
+}
+
 export const SERVICES: Service[] = [
   {
     slug: 'software',
@@ -80,6 +90,7 @@ export const SERVICES: Service[] = [
         m.svc_software_point_1(),
         m.svc_software_point_2(),
         m.svc_software_point_3(),
+        m.svc_software_point_4(),
       ]
     },
     get intro() {
@@ -94,34 +105,28 @@ export const SERVICES: Service[] = [
     get features() {
       return [
         {
-          icon: Megaphone,
-          title: m.svc_software_b1_title(),
-          body: m.svc_software_b1_body(),
+          id: 'website',
+          icon: Globe,
+          title: m.svc_software_o1_title(),
+          body: m.svc_software_o1_body(),
         },
         {
-          icon: Building2,
-          title: m.svc_software_b2_title(),
-          body: m.svc_software_b2_body(),
-        },
-        {
-          icon: HeartHandshake,
-          title: m.svc_software_b3_title(),
-          body: m.svc_software_b3_body(),
-        },
-        {
+          id: 'web-store',
           icon: ShoppingCart,
-          title: m.svc_software_b4_title(),
-          body: m.svc_software_b4_body(),
+          title: m.svc_software_o2_title(),
+          body: m.svc_software_o2_body(),
         },
         {
+          id: 'erp-crm',
           icon: Boxes,
-          title: m.svc_software_b5_title(),
-          body: m.svc_software_b5_body(),
+          title: m.svc_software_o3_title(),
+          body: m.svc_software_o3_body(),
         },
         {
-          icon: Users,
-          title: m.svc_software_b6_title(),
-          body: m.svc_software_b6_body(),
+          id: 'custom-software',
+          icon: Code2,
+          title: m.svc_software_o4_title(),
+          body: m.svc_software_o4_body(),
         },
       ]
     },
