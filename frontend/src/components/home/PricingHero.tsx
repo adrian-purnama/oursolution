@@ -35,8 +35,8 @@ export default function PricingHero() {
             className="mx-auto h-auto w-72 max-w-full sm:w-96"
           />
         </h1>
-        <p className="mx-auto mt-6 max-w-xl text-[var(--muted)]">
-          {m.pricing_hero_copy()}
+        <p className="font-display mx-auto mt-8 max-w-2xl text-2xl leading-tight sm:text-3xl">
+          {m.home_lift_title()}
         </p>
       </div>
     </section>

@@ -1,17 +1,19 @@
 import {
   Activity,
-  Cloud,
+  Boxes,
+  Building2,
   Code2,
   DatabaseBackup,
+  HeartHandshake,
   LayoutDashboard,
-  LifeBuoy,
+  Megaphone,
   MessageCircle,
-  Plug,
   RefreshCw,
   ScrollText,
   Server,
   ShieldCheck,
-  Workflow,
+  ShoppingCart,
+  Users,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ANSWR_URL, BRAND_NAME, CONTACT_URL } from '#/lib/config'
@@ -41,10 +43,15 @@ export type Service = {
   points: string[]
   /** Opening paragraph of the service's own page. */
   intro: string
+  /** Eyebrow and heading over the features, when not the generic "What you get". */
+  featuresEyebrow?: string
+  featuresTitle?: string
   /** "What you get" on the service's own page. */
   features: { icon: LucideIcon; title: string; body: string }[]
   /** "How it works" on the service's own page, in order. */
-  steps: { title: string; body: string }[]
+  steps?: { title: string; body: string }[]
+  /** "We run it for you": shown in place of the steps. */
+  care?: { eyebrow: string; title: string; copy: string; points: string[] }
   primary: Action
   secondary?: Action
 }
@@ -78,44 +85,58 @@ export const SERVICES: Service[] = [
     get intro() {
       return m.svc_software_intro()
     },
+    get featuresEyebrow() {
+      return m.svc_software_build_eyebrow()
+    },
+    get featuresTitle() {
+      return m.svc_software_build_title()
+    },
     get features() {
       return [
         {
-          icon: Code2,
-          title: m.svc_software_f1_title(),
-          body: m.svc_software_f1_body(),
+          icon: Megaphone,
+          title: m.svc_software_b1_title(),
+          body: m.svc_software_b1_body(),
         },
         {
-          icon: Workflow,
-          title: m.svc_software_f2_title(),
-          body: m.svc_software_f2_body(),
+          icon: Building2,
+          title: m.svc_software_b2_title(),
+          body: m.svc_software_b2_body(),
         },
         {
-          icon: Plug,
-          title: m.svc_software_f3_title(),
-          body: m.svc_software_f3_body(),
+          icon: HeartHandshake,
+          title: m.svc_software_b3_title(),
+          body: m.svc_software_b3_body(),
         },
         {
-          icon: Cloud,
-          title: m.svc_software_f4_title(),
-          body: m.svc_software_f4_body(),
+          icon: ShoppingCart,
+          title: m.svc_software_b4_title(),
+          body: m.svc_software_b4_body(),
         },
         {
-          icon: LifeBuoy,
-          title: m.svc_software_f5_title(),
-          body: m.svc_software_f5_body(),
+          icon: Boxes,
+          title: m.svc_software_b5_title(),
+          body: m.svc_software_b5_body(),
+        },
+        {
+          icon: Users,
+          title: m.svc_software_b6_title(),
+          body: m.svc_software_b6_body(),
         },
       ]
     },
-    get steps() {
-      return [
-        { title: m.svc_software_s1_title(), body: m.svc_software_s1_body() },
-        { title: m.svc_software_s2_title(), body: m.svc_software_s2_body() },
-        { title: m.svc_software_s3_title(), body: m.svc_software_s3_body() },
-        { title: m.svc_software_s4_title(), body: m.svc_software_s4_body() },
-        { title: m.svc_software_s5_title(), body: m.svc_software_s5_body() },
-        { title: m.svc_software_s6_title(), body: m.svc_software_s6_body() },
-      ]
+    get care() {
+      return {
+        eyebrow: m.svc_software_care_eyebrow(),
+        title: m.svc_software_care_title(),
+        copy: m.svc_software_care_copy(),
+        points: [
+          m.svc_software_care_1(),
+          m.svc_software_care_2(),
+          m.svc_software_care_3(),
+          m.svc_software_care_4(),
+        ],
+      }
     },
     get primary() {
       return { label: m.svc_software_primary(), href: CONTACT_URL }

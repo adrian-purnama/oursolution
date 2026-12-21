@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import PricingGrid from '#/components/home/PricingGrid'
 import ServiceAction from '#/components/services/ServiceAction'
 import ServiceIcon from '#/components/services/ServiceIcon'
@@ -10,6 +10,7 @@ import { m } from '#/paraglide/messages'
 
 /** /services/<slug>: what one service is, what you get, and how it works. */
 export default function ServiceDetail({ service }: { service: Service }) {
+  const steps = service.steps
   const others = SERVICES.filter((other) => other.slug !== service.slug)
 
   return (
@@ -48,9 +49,12 @@ export default function ServiceDetail({ service }: { service: Service }) {
 
       <section className="border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
-          <p className="eyebrow mb-3">{m.service_what_you_get()}</p>
+          <p className="eyebrow mb-3">
+            {service.featuresEyebrow ?? m.service_what_you_get()}
+          </p>
           <h2 className="font-display mb-12 max-w-2xl text-3xl sm:text-4xl">
-            {m.service_everything_included({ name: service.name })}
+            {service.featuresTitle ??
+              m.service_everything_included({ name: service.name })}
           </h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {service.features.map(({ icon: FeatureIcon, title, body }) => (
@@ -71,41 +75,73 @@ export default function ServiceDetail({ service }: { service: Service }) {
         </div>
       </section>
 
-      <section className="bg-[var(--navy)] text-white">
-        <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
-          <div>
-            <p className="eyebrow mb-3 !text-white/50">
-              {m.service_how_it_works()}
-            </p>
-            <h2 className="font-display mb-4 text-3xl sm:text-4xl">
-              {m.service_steps_title({ count: service.steps.length })}
-            </h2>
-            <p className="max-w-sm leading-relaxed text-white/60">
-              {m.service_steps_copy()}
-            </p>
+      {service.care ? (
+        <section className="bg-[var(--navy)] text-white">
+          <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1fr_1fr] lg:gap-20">
+            <div>
+              <p className="eyebrow mb-3 !text-white/50">
+                {service.care.eyebrow}
+              </p>
+              <h2 className="font-display mb-4 text-3xl sm:text-5xl">
+                {service.care.title}
+              </h2>
+              <p className="max-w-md text-lg leading-relaxed text-white/60">
+                {service.care.copy}
+              </p>
+            </div>
+            <ul className="grid content-center gap-3 sm:grid-cols-2">
+              {service.care.points.map((point) => (
+                <li
+                  key={point}
+                  className="flex items-center gap-3 rounded-2xl border border-white/15 p-5"
+                >
+                  <Check
+                    className="size-5 shrink-0 text-[var(--accent)]"
+                    aria-hidden
+                  />
+                  <span className="font-medium">{point}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <ol>
-            {service.steps.map((step, index) => (
-              <li
-                key={step.title}
-                className="grid grid-cols-[3rem_1fr] gap-x-4 border-t border-white/15 py-6 last:border-b"
-              >
-                <span className="pt-1 font-mono text-xs text-white/50">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
-                <div>
-                  <h3 className="font-display mb-1.5 text-xl sm:text-2xl">
-                    {step.title}
-                  </h3>
-                  <p className="max-w-md text-sm leading-relaxed text-white/60">
-                    {step.body}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
+        </section>
+      ) : steps?.length ? (
+        <section className="bg-[var(--navy)] text-white">
+          <div className="mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-24 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
+            <div>
+              <p className="eyebrow mb-3 !text-white/50">
+                {m.service_how_it_works()}
+              </p>
+              <h2 className="font-display mb-4 text-3xl sm:text-4xl">
+                {m.service_steps_title({ count: steps.length })}
+              </h2>
+              <p className="max-w-sm leading-relaxed text-white/60">
+                {m.service_steps_copy()}
+              </p>
+            </div>
+            <ol>
+              {steps.map((step, index) => (
+                <li
+                  key={step.title}
+                  className="grid grid-cols-[3rem_1fr] gap-x-4 border-t border-white/15 py-6 last:border-b"
+                >
+                  <span className="pt-1 font-mono text-xs text-white/50">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <div>
+                    <h3 className="font-display mb-1.5 text-xl sm:text-2xl">
+                      {step.title}
+                    </h3>
+                    <p className="max-w-md text-sm leading-relaxed text-white/60">
+                      {step.body}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+      ) : null}
 
       {service.slug === 'hosting' ? (
         <PricingGrid
