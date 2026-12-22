@@ -1,0 +1,91 @@
+import { Types } from "mongoose";
+import type {
+  SetWebsiteTemplateInDto,
+  UseTemplateInDto,
+} from "../dto/deployment.dto";
+import type {
+  CreateTemplateCategoryDto,
+  UpdateTemplateCategoryDto,
+} from "../dto/template.dto";
+import {
+  TEMPLATE_TARGETS,
+  type TemplateTarget,
+} from "../models/deploymentRun/deploymentRun.interface";
+
+const MAX_NAME_LENGTH = 40;
+
+function asRecord(body: unknown): Record<string, unknown> {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw new Error("Invalid request body");
+  }
+  return body as Record<string, unknown>;
+}
+
+function parseName(value: unknown): string {
+  const name =
+    typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (!name) throw new Error("Give the category a name");
+  if (name.length > MAX_NAME_LENGTH) {
+    throw new Error(`The name can be at most ${MAX_NAME_LENGTH} characters`);
+  }
+  return name;
+}
+
+function parseIsActive(value: unknown): boolean {
+  if (typeof value !== "boolean") {
+    throw new Error("isActive must be true or false");
+  }
+  return value;
+}
+
+/** Body: `{ name, isActive? }`; active unless said otherwise. */
+export function parseCreateTemplateCategoryDto(
+  body: unknown,
+): CreateTemplateCategoryDto {
+  const raw = asRecord(body);
+  return {
+    name: parseName(raw.name),
+    isActive: raw.isActive === undefined ? true : parseIsActive(raw.isActive),
+  };
+}
+
+/** Body: any of `{ name, isActive }`. */
+export function parseUpdateTemplateCategoryDto(
+  body: unknown,
+): UpdateTemplateCategoryDto {
+  const raw = asRecord(body);
+  const patch: UpdateTemplateCategoryDto = {};
+  if ("name" in raw) patch.name = parseName(raw.name);
+  if ("isActive" in raw) patch.isActive = parseIsActive(raw.isActive);
+  if (Object.keys(patch).length === 0) throw new Error("Nothing to change");
+  return patch;
+}
+
+function parseTemplateId(value: unknown): string {
+  if (typeof value !== "string" || !Types.ObjectId.isValid(value)) {
+    throw new Error("Choose a template");
+  }
+  return value;
+}
+
+/** Body: `{ templateId }`; null starts with a blank site. */
+export function parseSetWebsiteTemplateInDto(
+  body: unknown,
+): SetWebsiteTemplateInDto {
+  const { templateId } = asRecord(body);
+  return {
+    templateId: templateId === null ? null : parseTemplateId(templateId),
+  };
+}
+
+/** Body: `{ templateId, target: "main" | "branch" }`. */
+export function parseUseTemplateInDto(body: unknown): UseTemplateInDto {
+  const { templateId, target } = asRecord(body);
+  if (!TEMPLATE_TARGETS.includes(target as TemplateTarget)) {
+    throw new Error(`target must be one of ${TEMPLATE_TARGETS.join(", ")}`);
+  }
+  return {
+    templateId: parseTemplateId(templateId),
+    target: target as TemplateTarget,
+  };
+}

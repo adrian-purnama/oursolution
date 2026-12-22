@@ -444,6 +444,7 @@ export default function ProductEditorForm({
                     type: 'dockerCompose',
                     projectId: base.settings.projectId,
                     ...toDeploymentBody(base.settings),
+                    siteSetup: base.settings.siteSetup,
                   }
                 : null,
             }

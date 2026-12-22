@@ -32,6 +32,8 @@ import {
   runTitle,
   subscriptionLine,
   updateLabel,
+  deploymentTitle,
+  refOf,
   updatePending,
 } from '#/lib/deployment'
 import type {
@@ -66,7 +68,7 @@ const CHECK_TEXT: Record<ServiceCheckState, string> = {
 }
 
 function rowKey(row: AdminDeploymentRow): string {
-  return bulkKey(row.user.id, row.deployment.product.id)
+  return bulkKey(row.user.id, row.deployment.product.id, row.deployment.slot)
 }
 
 /** Down checks or a failed state: something an admin should look at. */
@@ -109,32 +111,44 @@ function lastUpAt(deployment: Deployment): string | null {
 }
 
 /** Every user's deployments, with their live status, one per line. */
-export default function DeploymentsAdminForm() {
+export default function DeploymentsAdminForm({
+  websitesOnly = false,
+}: {
+  /** Only customers' websites (the Websites page); else every deployment. */
+  websitesOnly?: boolean
+}) {
   const [rows, setRows] = useState<AdminDeploymentRow[] | null>(null)
   const [failed, setFailed] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<FilterKey>('all')
 
-  const load = useCallback(async (quiet: boolean) => {
-    if (quiet) setRefreshing(true)
-    try {
-      const response =
-        await apiFetch<AdminDeploymentRow[]>('/admin/deployments')
-      if (!response.success || !response.data) {
+  const load = useCallback(
+    async (quiet: boolean) => {
+      if (quiet) setRefreshing(true)
+      try {
+        const response =
+          await apiFetch<AdminDeploymentRow[]>('/admin/deployments')
+        if (!response.success || !response.data) {
+          if (!quiet) setFailed(true)
+          toast.error(response.message || 'Failed to load deployments')
+          return
+        }
+        setFailed(false)
+        setRows(
+          websitesOnly
+            ? response.data.filter((row) => row.deployment.site)
+            : response.data,
+        )
+      } catch {
         if (!quiet) setFailed(true)
-        toast.error(response.message || 'Failed to load deployments')
-        return
+        toast.error('Unable to reach the server')
+      } finally {
+        setRefreshing(false)
       }
-      setFailed(false)
-      setRows(response.data)
-    } catch {
-      if (!quiet) setFailed(true)
-      toast.error('Unable to reach the server')
-    } finally {
-      setRefreshing(false)
-    }
-  }, [])
+    },
+    [websitesOnly],
+  )
 
   const [syncing, setSyncing] = useState(false)
   const [sync, setSync] = useState<DeploymentSync | null>(null)
@@ -199,6 +213,7 @@ export default function DeploymentsAdminForm() {
       return [
         row.user.email,
         row.deployment.product.name,
+        row.deployment.site ? `web-${row.deployment.site.name}` : '',
         ...row.deployment.hosts,
         row.deployment.internal?.username ?? '',
       ].some((text) => text.toLowerCase().includes(needle))
@@ -304,6 +319,7 @@ export default function DeploymentsAdminForm() {
           key: rowKey(row),
           userId: row.user.id,
           productId: row.deployment.product.id,
+          slot: row.deployment.slot,
         }))}
         selected={selected}
         onSelectedChange={setSelected}
@@ -419,7 +435,10 @@ function SyncResult({
       ) : (
         <ul className="mt-3 space-y-2 border-t border-[var(--line)] pt-3 text-sm">
           {notable.map(({ item, lines }) => (
-            <li key={`${item.user.id}-${item.product.id}`} className="min-w-0">
+            <li
+              key={`${item.user.id}-${item.product.id}-${item.slot}`}
+              className="min-w-0"
+            >
               <p className="truncate text-[var(--ink)]">
                 {item.product.name}
                 <span className="text-[var(--muted)]">
@@ -482,7 +501,7 @@ function DeploymentRow({
       <Link
         to="/admin/users/$userId"
         params={{ userId: user.id }}
-        search={{ tab: 'deployments', deployment: deployment.product.id }}
+        search={{ tab: 'deployments', deployment: refOf(deployment) }}
         className={cn(
           cardClassName,
           'block min-w-0 flex-1 px-3 py-3 no-underline transition hover:border-[var(--ink)] sm:px-5 sm:py-4',
@@ -498,9 +517,14 @@ function DeploymentRow({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-medium text-[var(--ink)]">
-                {deployment.product.name}
+                {deploymentTitle(deployment)}
               </p>
               <StateBadge state={deployment.state} />
+              {deployment.site?.draft ? (
+                <span className="rounded-full border border-[var(--line)] px-2 py-0.5 text-xs text-[var(--muted)]">
+                  Draft
+                </span>
+              ) : null}
               {!deployment.entitled ? (
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-800">
                   Not subscribed

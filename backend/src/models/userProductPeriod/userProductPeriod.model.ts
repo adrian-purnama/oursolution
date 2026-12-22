@@ -18,6 +18,10 @@ const userProductPeriodSchema = new Schema<UserProductPeriodInterface>(
       ref: "Product",
       required: true,
     },
+    slot: {
+      type: Number,
+      default: 0,
+    },
     startsAt: {
       type: Date,
       required: true,
@@ -63,7 +67,12 @@ const userProductPeriodSchema = new Schema<UserProductPeriodInterface>(
   { timestamps: true },
 );
 
-userProductPeriodSchema.index({ userId: 1, productId: 1, startsAt: 1 });
+userProductPeriodSchema.index({
+  userId: 1,
+  productId: 1,
+  slot: 1,
+  startsAt: 1,
+});
 userProductPeriodSchema.index({ productId: 1 });
 // The expiry reminder sweep: periods about to end, not yet reminded.
 userProductPeriodSchema.index({ endsAt: 1, reminderSentAt: 1 });

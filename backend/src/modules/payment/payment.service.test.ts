@@ -31,6 +31,7 @@ import {
 const USER = new Types.ObjectId().toString();
 const SUB = new Types.ObjectId().toString();
 const ONE = new Types.ObjectId().toString();
+const WEB = new Types.ObjectId().toString();
 
 const subscription = {
   id: SUB,
@@ -54,6 +55,15 @@ const oneTime = {
   durationDays: null,
   showOnPricingPage: true,
   deletedAt: null,
+};
+
+/** The website hosting product: a customer can have several of it. */
+const website = {
+  ...subscription,
+  id: WEB,
+  name: "Website",
+  priceIdr: 50_000,
+  deployment: { siteSetup: "instatic" },
 };
 
 function paid(amount: number | null): ProviderStatus {
@@ -101,11 +111,12 @@ function setup(
     rate?: number | null;
     /** The user's saved card token, if any. */
     savedToken?: string | null;
+    /** The user's websites: their names by slot. */
+    websites?: Record<number, string>;
   } = {},
 ) {
   /** Cards saved, in order, and the order of saves and grants. */
-  const savedCards: { userId: string; paymentId: string; token: string }[] =
-    [];
+  const savedCards: { userId: string; paymentId: string; token: string }[] = [];
   const events: string[] = [];
   let savedToken = opts.savedToken ?? null;
   const payments = new Map<string, PaymentRecord>();
@@ -115,6 +126,7 @@ function setup(
     id: string;
     variantId?: string;
     applyVariant?: string;
+    slot?: number;
   }[] = [];
   /** Days asked of each planAppendFor call. */
   const plannedDays: number[] = [];
@@ -174,9 +186,25 @@ function setup(
         (p) => p.status === "pending" && p.source === "checkout",
       );
     },
-    async periodIdsFrom(paymentId, productId) {
+    async pendingForWebsite(_userId, productId, slot) {
+      return [...payments.values()].filter(
+        (p) =>
+          p.status === "pending" &&
+          p.items.some(
+            (item) =>
+              item.productId?.toString() === productId &&
+              (item.slot ?? 0) === slot,
+          ),
+      );
+    },
+    async periodIdsFrom(paymentId, productId, slot = 0) {
       return periods
-        .filter((p) => p.paymentId === paymentId && p.productId === productId)
+        .filter(
+          (p) =>
+            p.paymentId === paymentId &&
+            p.productId === productId &&
+            (p.slot ?? 0) === slot,
+        )
         .map((p) => p.id);
     },
     async purchaseOf(_userId, productId) {
@@ -197,6 +225,8 @@ function setup(
     provider: opts.provider === undefined ? pendingProvider() : opts.provider,
     billing: opts.billing,
     isOwnCustomApp: async () => opts.customApp ?? false,
+    websiteName: async (_userId, _productId, slot) =>
+      opts.websites?.[slot] ?? null,
     usdToIdr: async () => (opts.rate === undefined ? 16_000 : opts.rate),
     // Only the fields checkout reads; the real one is a Mongoose document.
     products: {
@@ -237,7 +267,7 @@ function setup(
         if (opts.cannotSchedule) throw new PlanScheduleError("no end");
         return { startsAt: new Date(0), endsAt: new Date(1) };
       },
-      grant: async (_userId, productId, _plan, origin, variant) => {
+      grant: async (_userId, productId, _plan, origin, variant, slot) => {
         if (failGrants.on) throw new Error("database is down");
         const id = new Types.ObjectId().toString();
         periods.push({
@@ -246,6 +276,7 @@ function setup(
           id,
           variantId: variant?.variantId,
           applyVariant: variant?.applyVariant,
+          slot,
         });
         return id;
       },
@@ -353,6 +384,92 @@ describe("checkout rules", () => {
       { productId: "a", quantity: 4 },
       { productId: "b", quantity: 2 },
     ]);
+  });
+});
+
+describe("PaymentService with websites", () => {
+  const products = { [WEB]: website };
+
+  it("keeps two websites of one product as two lines", () => {
+    const merged = mergeDuplicateItems([
+      { productId: "w", quantity: 1, slot: 0 },
+      { productId: "w", quantity: 2, slot: 1 },
+      { productId: "w", quantity: 3, slot: 1 },
+    ]);
+    assert.deepEqual(merged, [
+      { productId: "w", quantity: 1, slot: 0 },
+      { productId: "w", quantity: 3, slot: 1 },
+    ]);
+  });
+
+  it("refuses to pay for a website the user does not have", async () => {
+    const { service } = setup({ products, websites: { 0: "jo" } });
+    const quote = await service.quote(USER, [
+      { productId: WEB, quantity: 1, slot: 1 },
+    ]);
+    assert.equal(quote.canCheckout, false);
+    assert.match(quote.lines[0]!.problem ?? "", /Set up the website first/);
+    await assert.rejects(
+      () =>
+        service.checkout(USER, {
+          items: [{ productId: WEB, quantity: 1, slot: 1 }],
+          fromBasket: false,
+        }),
+      CheckoutError,
+    );
+  });
+
+  it("names the website on the line and gives the time to it", async () => {
+    const { service, payments, periods } = setup({
+      products,
+      provider: allowAllProvider,
+      websites: { 0: "jo", 1: "jo-2" },
+    });
+    const quote = await service.quote(USER, [
+      { productId: WEB, quantity: 1, slot: 1 },
+    ]);
+    assert.deepEqual(quote.lines[0]!.site, { slot: 1, name: "jo-2" });
+
+    const out = await service.checkout(USER, {
+      items: [{ productId: WEB, quantity: 2, slot: 1 }],
+      fromBasket: false,
+    });
+    assert.equal(out.status, "paid");
+    const item = payments.get(out.paymentId)!.items[0]!;
+    assert.equal(item.slot, 1);
+    assert.equal(item.description, "web-jo-2");
+    assert.deepEqual(
+      periods.map((period) => period.slot),
+      [1, 1],
+    );
+  });
+
+  it("gives a website line without a slot to the first website", async () => {
+    const { service, periods } = setup({
+      products,
+      provider: allowAllProvider,
+      websites: { 0: "jo" },
+    });
+    await service.checkout(USER, {
+      items: [{ productId: WEB, quantity: 1 }],
+      fromBasket: false,
+    });
+    assert.deepEqual(
+      periods.map((period) => period.slot),
+      [0],
+    );
+  });
+
+  it("ignores a slot on a product that is not a website", async () => {
+    const { service, periods } = setup({ provider: allowAllProvider });
+    await service.checkout(USER, {
+      items: [{ productId: SUB, quantity: 1, slot: 3 }],
+      fromBasket: false,
+    });
+    assert.deepEqual(
+      periods.map((period) => period.slot),
+      [0],
+    );
   });
 });
 
@@ -1224,7 +1341,11 @@ describe("Midtrans saved cards", () => {
   };
 
   function recording(response: unknown) {
-    const sent: { url: string; body: Record<string, unknown>; headers: Record<string, string> }[] = [];
+    const sent: {
+      url: string;
+      body: Record<string, unknown>;
+      headers: Record<string, string>;
+    }[] = [];
     const provider = new MidtransProvider({
       serverKey: "secret",
       sandbox: true,
@@ -1302,7 +1423,8 @@ describe("Midtrans saved cards", () => {
 
     const broken = recording({ status_code: "500", status_message: "Oops" });
     assert.equal(
-      (await broken.provider.charge({ ...base, savedCardToken: "tok-1" })).status,
+      (await broken.provider.charge({ ...base, savedCardToken: "tok-1" }))
+        .status,
       "pending",
     );
   });
@@ -1384,7 +1506,11 @@ describe("PaymentService: auto-renew", () => {
       out.paymentId,
       {
         ...paid(249_000),
-        savedCard: { token: "tok-1", maskedCard: "481111-1114", expiresAt: null },
+        savedCard: {
+          token: "tok-1",
+          maskedCard: "481111-1114",
+          expiresAt: null,
+        },
       },
       "notification",
     );
@@ -1450,7 +1576,10 @@ describe("PaymentService: auto-renew", () => {
     });
     const result = await service.renew(USER, SUB, null);
     assert.equal(result.status, "failed");
-    assert.match(result.status === "failed" ? result.reason : "", /no longer available/i);
+    assert.match(
+      result.status === "failed" ? result.reason : "",
+      /no longer available/i,
+    );
     assert.equal(payments.size, 0);
   });
 
@@ -1505,7 +1634,10 @@ describe("PaymentService: auto-renew", () => {
       subscribed: true,
     });
     const { paymentId } = await service.renew(USER, SUB, null);
-    await assert.rejects(service.cancel(USER, paymentId!), /already be charged/i);
+    await assert.rejects(
+      service.cancel(USER, paymentId!),
+      /already be charged/i,
+    );
   });
 
   it("pays a checkout with the saved card when asked", async () => {
@@ -1514,7 +1646,10 @@ describe("PaymentService: auto-renew", () => {
       provider: instantProvider({ status: "paid", reference: "tx-1" }, charges),
       savedToken: "tok-1",
     });
-    const out = await service.checkout(USER, { ...basket, payWithSavedCard: true });
+    const out = await service.checkout(USER, {
+      ...basket,
+      payWithSavedCard: true,
+    });
     assert.equal(out.status, "paid");
     assert.equal(charges[0].savedCardToken, "tok-1");
   });

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import toast from 'react-hot-toast'
 import { Check, KeyRound } from 'lucide-react'
 import GoogleButton, { GoogleMark } from '#/components/forms/auth/GoogleButton'
+import ContactDetailsForm from '#/components/forms/profile/ContactDetailsForm'
 import UserAvatar from '#/components/UserAvatar'
 import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
@@ -9,7 +10,10 @@ import { apiFetch } from '#/lib/api'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 import { m } from '#/paraglide/messages'
 
-/** The account tab: who is signed in, and a password reset link. */
+/**
+ * The account tab: who is signed in, a password reset link, Google, and
+ * the name and phone we contact them on.
+ */
 export default function ProfileForm() {
   const { user } = useAuth()
   const [sending, setSending] = useState(false)
@@ -94,6 +98,25 @@ export default function ProfileForm() {
             className=""
           />
         )}
+      </section>
+
+      <section
+        aria-labelledby="profile-contact-title"
+        className={`${cardClassName} space-y-3 px-4 py-4`}
+      >
+        <div>
+          <h2 id="profile-contact-title" className="text-sm font-medium">
+            {m.profile_contact_title()}
+          </h2>
+          <p className={`text-xs ${hintClassName}`}>
+            {m.profile_contact_hint()}
+          </p>
+        </div>
+        <ContactDetailsForm
+          idPrefix="profile"
+          submitLabel={m.common_save()}
+          onSaved={() => toast.success(m.profile_contact_saved())}
+        />
       </section>
     </div>
   )

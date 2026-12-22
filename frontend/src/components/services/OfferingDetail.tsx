@@ -66,7 +66,9 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
               <p className="mb-9 max-w-xl text-lg leading-relaxed text-[var(--muted)]">
                 {offering.intro}
               </p>
-              <ServiceAction action={software.primary} />
+              <div className="flex flex-wrap gap-3">
+                <OfferingActions offering={offering} />
+              </div>
             </div>
             <div className="pb-10 lg:pb-0">
               <OfferingVisual slug={offering.slug} />
@@ -134,7 +136,7 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
-              <ServiceAction action={software.primary} />
+              <OfferingActions offering={offering} />
             </div>
           </div>
 
@@ -163,5 +165,17 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
         </div>
       </section>
     </main>
+  )
+}
+
+/** Start on your own when the offering allows it; otherwise talk to us. */
+function OfferingActions({ offering }: { offering: Offering }) {
+  const contact = getService('software')!.primary
+  if (!offering.start) return <ServiceAction action={contact} />
+  return (
+    <>
+      <ServiceAction action={offering.start} />
+      <ServiceAction action={contact} variant="outline" />
+    </>
   )
 }

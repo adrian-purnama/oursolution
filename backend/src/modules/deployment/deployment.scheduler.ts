@@ -21,7 +21,7 @@ async function pass(label: string, run: () => Promise<number>): Promise<void> {
 /**
  * Every few minutes, and once now: turns off services whose subscription
  * has ended, then redeploys running ones whose variant changed, when the
- * customer chose that. A sweep never overlaps the previous one.
+ * customer chose that, then deletes website drafts left unpaid too long. A sweep never overlaps the previous one.
  */
 export function startLapsedSubscriptionSweep(): void {
   let sweeping = false;
@@ -36,6 +36,9 @@ export function startLapsedSubscriptionSweep(): void {
       );
       await pass("Sweep for changed variants", () =>
         deploymentService.applyPendingVariants(),
+      );
+      await pass("Sweep for old website drafts", () =>
+        deploymentService.deleteOldWebsiteDrafts(),
       );
     } finally {
       sweeping = false;

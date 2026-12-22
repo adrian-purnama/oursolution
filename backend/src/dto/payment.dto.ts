@@ -22,6 +22,11 @@ export interface CheckoutItemInDto {
   placement?: CheckoutPlacement;
   /** Subscription only: renew it on the card paid with, once paid. */
   autoRenew?: boolean;
+  /**
+   * Website products only: which of the user's websites it pays for (see
+   * utils/slot); missing is the first.
+   */
+  slot?: number;
 }
 
 /** A change to one basket line; only the fields given change. */
@@ -83,6 +88,11 @@ export interface CheckoutLineOutDto {
   placement: CheckoutPlacement | null;
   /** Switching now: what it does. Null otherwise, or when it cannot. */
   switch: CheckoutSwitchOutDto | null;
+  /**
+   * Website products only: the website it pays for, by slot, and its name
+   * (the part of its address after "web-"). Null for other products.
+   */
+  site: { slot: number; name: string } | null;
   /** Why this line cannot be bought now, or null. */
   problem: string | null;
 }
@@ -172,6 +182,8 @@ export interface PaymentItemOutDto {
   quantity: number;
   durationDays: number | null;
   variantId: string | null;
+  /** Website lines: which of the user's websites; null otherwise. */
+  slot: number | null;
   amount: number;
 }
 

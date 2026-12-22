@@ -15,6 +15,7 @@ import {
   Users,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { Service } from '#/lib/services'
 import { m } from '#/paraglide/messages'
 
 /**
@@ -36,6 +37,8 @@ export type Offering = {
   what: { icon: LucideIcon; title: string; body: string }[]
   /** "Why it matters", three items. */
   why: { title: string; body: string }[]
+  /** A way to start on your own, shown before "Start a project". */
+  start?: Service['primary']
 }
 
 /** Text fields are getters so they follow the current language. */
@@ -52,6 +55,9 @@ export const OFFERINGS: Offering[] = [
     },
     get intro() {
       return m.off_website_intro()
+    },
+    get start() {
+      return { label: m.off_website_start(), to: '/websites/new' as const }
     },
     get what() {
       return [

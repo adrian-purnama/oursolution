@@ -1,7 +1,11 @@
 import { Router } from "express";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import { requireUser } from "../../middleware/requireUser";
-import { uploadSingleImage } from "../../middleware/uploadImage";
+import {
+  uploadSingleFile,
+  uploadSingleImage,
+} from "../../middleware/uploadImage";
+import { MAX_TEMPLATE_FILE_BYTES } from "../../models/product/product.interface";
 import { AutoRenewalController } from "../autoRenewal/autoRenewal.controller";
 import { BroadcastController } from "../broadcast/broadcast.controller";
 import { CustomAppController } from "../customApp/customApp.controller";
@@ -11,6 +15,7 @@ import { PaymentController } from "../payment/payment.controller";
 import { ProductController } from "../product/product.controller";
 import { PurchaseController } from "../purchase/purchase.controller";
 import { RedeemCodeController } from "../redeemCode/redeemCode.controller";
+import { TemplateCategoryController } from "../templateCategory/templateCategory.controller";
 import { TicketController } from "../ticket/ticket.controller";
 import { UserProductController } from "../userProduct/userProduct.controller";
 import { MAX_TICKET_IMAGE_BYTES } from "../../utils/ticketImage";
@@ -29,6 +34,7 @@ const redeemCodeController = new RedeemCodeController();
 const broadcastController = new BroadcastController();
 const autoRenewalController = new AutoRenewalController();
 const customAppController = new CustomAppController();
+const templateCategoryController = new TemplateCategoryController();
 
 // Everything under /admin is admin-only.
 router.use(requireUser, requireAdmin);
@@ -56,11 +62,26 @@ router.post(
   uploadSingleImage("file"),
   productController.addImage,
 );
+router.post(
+  "/products/:id/template-file",
+  uploadSingleFile("file", MAX_TEMPLATE_FILE_BYTES, "The ZIP"),
+  productController.setTemplateFile,
+);
+router.get("/products/:id/template-file", productController.getTemplateFile);
+router.post(
+  "/products/:id/template-demo",
+  productController.rebuildTemplateDemo,
+);
 router.put("/products/:id/images/order", productController.reorderImages);
 router.delete("/products/:id/images/:imageId", productController.removeImage);
 router.delete("/products/:id", productController.remove);
 router.post("/products/:id/restore", productController.restore);
 router.delete("/products/:id/permanent", productController.removePermanently);
+
+router.get("/template-categories", templateCategoryController.list);
+router.post("/template-categories", templateCategoryController.create);
+router.patch("/template-categories/:id", templateCategoryController.update);
+router.delete("/template-categories/:id", templateCategoryController.remove);
 
 router.get("/dokploy/projects", dokployController.listProjects);
 router.get("/dokploy/projects/:projectId", dokployController.getProject);
@@ -102,6 +123,10 @@ router.post(
 router.post(
   "/users/:id/deployments/:productId/commands/:commandId",
   deploymentController.runCommand,
+);
+router.post(
+  "/users/:id/deployments/:productId/website-owner-link",
+  deploymentController.websiteOwnerLink,
 );
 
 router.get("/tickets", ticketController.listAll);

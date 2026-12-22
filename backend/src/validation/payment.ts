@@ -16,6 +16,7 @@ import {
   type VariantApplyMode,
 } from "../models/userProductPeriod/userProductPeriod.interface";
 import { MAX_CHECKOUT_LINES } from "../modules/payment/checkout.rules";
+import { parseSlot } from "../utils/slot";
 
 const VARIANT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -85,13 +86,15 @@ function parseItems(value: unknown): CheckoutItemInDto[] {
       applyVariant: parseApplyVariant(raw.applyVariant),
       placement: parsePlacement(raw.placement),
       autoRenew: raw.autoRenew === true,
+      // Website products: which of the user's websites; others ignore it.
+      slot: parseSlot(raw.slot),
     };
   });
 }
 
 /**
  * Body: `{ items: [{ productId, quantity, variantId?, applyVariant?,
- * placement?, autoRenew? }], fromBasket?, payWithSavedCard? }`.
+ * placement?, autoRenew?, slot? }], fromBasket?, payWithSavedCard? }`.
  */
 export function parseCheckoutInDto(body: unknown): CheckoutInDto {
   const raw = asRecord(body);

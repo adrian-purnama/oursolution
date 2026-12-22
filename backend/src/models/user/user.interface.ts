@@ -32,6 +32,13 @@ export interface UserInterface {
    * region, so prices cannot be picked by switching.
    */
   billingRegionLocked?: boolean;
+  /**
+   * The customer's full name, asked when they set up a website. Personal
+   * data: never logged. Missing for users who never gave it.
+   */
+  fullName?: string | null;
+  /** Their phone number in E.164, e.g. "+6281234567890". Never logged. */
+  phone?: string | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

@@ -108,6 +108,7 @@ export class CustomAppService {
       variantSpecs: "",
       variants: [],
       accessUrl: null,
+      template: null,
       showOnPricingPage: false,
     });
     try {

@@ -14,12 +14,17 @@ export type VariantApplyMode = (typeof VARIANT_APPLY_MODES)[number];
 
 /**
  * A stretch of time during which a user has one product active. Periods of the
- * same user and product never overlap; different products overlap freely.
+ * same user, product and slot never overlap; different products overlap freely.
  * Time not covered by a period means the product is not active.
  */
 export interface UserProductPeriodInterface {
   userId: Types.ObjectId;
   productId: Types.ObjectId;
+  /**
+   * Which of the user's websites the time is for (see utils/slot); 0 for
+   * every other product. Periods of different slots never clash.
+   */
+  slot?: number;
   startsAt: Date;
   /** null means "until changed". */
   endsAt: Date | null;

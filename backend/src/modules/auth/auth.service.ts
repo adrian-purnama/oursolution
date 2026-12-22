@@ -18,6 +18,10 @@ import { UserModel } from "../../models/user/user.model";
 import { googleOAuth, googleRedirectUri } from "../../utils/googleOAuth";
 import { signAccessToken } from "../../utils/jwt";
 import { encodeResetToken } from "../../utils/resetToken";
+import {
+  normalizeFullName,
+  normalizePhone,
+} from "../../validation/personalDetails";
 import { passwordProblem } from "../../validation/password";
 import { appConfigService } from "../appConfig/appConfig.service";
 import { mailer } from "../mail/mail.service";
@@ -326,6 +330,29 @@ export class AuthService {
     }
 
     logger.debug(`Google linked for user ${userId}`, this.source, "linkGoogle");
+  }
+
+  /**
+   * Saves the user's full name and phone (asked when setting up a
+   * website). Both are personal data: refused values are not echoed back,
+   * and nothing here is logged.
+   */
+  async updateContact(
+    userId: string,
+    input: { fullName: unknown; phone: unknown },
+  ): Promise<{ fullName: string; phone: string }> {
+    const fullName = normalizeFullName(input.fullName);
+    if (!fullName) {
+      throw new Error("Enter your full name (2 to 100 characters)");
+    }
+    const phone = normalizePhone(input.phone);
+    if (!phone) {
+      throw new Error(
+        "Enter a phone number with its country code, e.g. +62 812 3456 7890",
+      );
+    }
+    await UserModel.updateOne({ _id: userId }, { $set: { fullName, phone } });
+    return { fullName, phone };
   }
 
   async resetPassword(input: ResetPasswordInDto): Promise<ResetPasswordOutDto> {

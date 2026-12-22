@@ -20,7 +20,11 @@ export function regionHint(headers: {
   timezone?: string | null;
 }): BillingRegion | null {
   const country = headers.country?.trim().toUpperCase();
-  if (country && /^[A-Z]{2}$/.test(country) && !["XX", "T1"].includes(country)) {
+  if (
+    country &&
+    /^[A-Z]{2}$/.test(country) &&
+    !["XX", "T1"].includes(country)
+  ) {
     return country === "ID" ? "ID" : "INTL";
   }
   const zone = headers.timezone?.trim();
@@ -43,16 +47,24 @@ export function regionHintOf(req: Request): BillingRegion | null {
  * Indonesia when unknown.
  */
 export async function regionForRequest(req: Request): Promise<BillingRegion> {
+  return (await visitorOf(req)).region;
+}
+
+/** Who asks on a public page: their account when signed in, and region. */
+export async function visitorOf(
+  req: Request,
+): Promise<{ userId: string | null; region: BillingRegion }> {
+  const hint = regionHintOf(req) ?? "ID";
   const token = readBearer(req);
   if (token) {
     try {
       const user = await authenticateByToken(token);
-      if (user.billingRegion) return user.billingRegion;
+      return { userId: user.id as string, region: user.billingRegion ?? hint };
     } catch {
-      // An expired or bad token prices like a visitor.
+      // An expired or bad token is a visitor.
     }
   }
-  return regionHintOf(req) ?? "ID";
+  return { userId: null, region: hint };
 }
 
 /**

@@ -12,6 +12,7 @@ import {
   type RunAction,
 } from "../models/deploymentRun/deploymentRun.interface";
 import { MAX_BULK_TARGETS } from "../modules/deployment/deployment.rules";
+import { parseSlot } from "../utils/slot";
 
 const MAX_VALUES = 100;
 const MAX_VALUE_LENGTH = 4000;
@@ -34,7 +35,7 @@ export function parseDeploymentActionInDto(
   return { action: action as RunAction };
 }
 
-/** Body: `{ action, targets: [{ userId, productId }] }`. */
+/** Body: `{ action, targets: [{ userId, productId, slot? }] }`. */
 export function parseDeploymentBulkInDto(body: unknown): DeploymentBulkInDto {
   const { action, targets } = asRecord(body);
   if (!BULK_ACTIONS.includes(action as BulkAction)) {
@@ -49,7 +50,7 @@ export function parseDeploymentBulkInDto(body: unknown): DeploymentBulkInDto {
   return {
     action: action as BulkAction,
     targets: targets.map((raw) => {
-      const { userId, productId } = asRecord(raw);
+      const { userId, productId, slot } = asRecord(raw);
       if (
         typeof userId !== "string" ||
         typeof productId !== "string" ||
@@ -58,7 +59,7 @@ export function parseDeploymentBulkInDto(body: unknown): DeploymentBulkInDto {
       ) {
         throw new Error("Each target needs a valid userId and productId");
       }
-      return { userId, productId };
+      return { userId, productId, slot: parseSlot(slot) };
     }),
   };
 }
@@ -88,7 +89,10 @@ export function parseUpdateDeploymentOverridesInDto(
   if (composeFile !== null && typeof composeFile !== "string") {
     throw new Error("composeFile must be text or null");
   }
-  if (typeof composeFile === "string" && composeFile.length > MAX_COMPOSE_LENGTH) {
+  if (
+    typeof composeFile === "string" &&
+    composeFile.length > MAX_COMPOSE_LENGTH
+  ) {
     throw new Error("The compose file is too long");
   }
   return { env: entries, composeFile };

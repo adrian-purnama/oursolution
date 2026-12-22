@@ -7,6 +7,7 @@ import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { addToBasket } from '#/lib/billing'
 import { checkoutPath } from '#/lib/redirect'
+import { websiteWizardPath } from '#/lib/website'
 import type { PricingProduct } from '#/lib/product'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
@@ -95,21 +96,47 @@ export default function CheckoutButton({
   const label =
     product.kind === 'oneTime'
       ? m.product_buy_now()
-      : isActive
-        ? m.product_extend()
-        : m.product_subscribe()
+      : product.website && isActive
+        ? m.product_new_website()
+        : isActive
+          ? m.product_extend()
+          : m.product_subscribe()
   /** The main action (buy, subscribe, extend) in the brand blue. */
   const primary = cn(
     'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]',
     className,
   )
 
+  // Every website starts in the website wizard; each one is extended from
+  // its own page on the dashboard.
+  const wizard = product.website
+
   if (!isAuthenticated) {
     return (
       <Button asChild size={size} className={primary}>
         <Link
           to="/register"
-          search={{ redirect: checkoutPath(product.id, variantId) }}
+          search={{
+            redirect: wizard
+              ? websiteWizardPath(product.id, variantId)
+              : checkoutPath(product.id, variantId),
+          }}
+        >
+          {label}
+        </Link>
+      </Button>
+    )
+  }
+
+  if (wizard) {
+    return (
+      <Button asChild size={size} className={primary}>
+        <Link
+          to="/websites/new"
+          search={{
+            productId: product.id,
+            ...(variantId ? { variantId } : {}),
+          }}
         >
           {label}
         </Link>

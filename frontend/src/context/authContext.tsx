@@ -19,6 +19,10 @@ export interface AuthUser {
   products: ProductSummary[]
   /** True when a Google account can sign this user in. */
   googleLinked: boolean
+  /** Asked when setting up a website; null until given. */
+  fullName: string | null
+  /** E.164, e.g. +6281234567890; null until given. */
+  phone: string | null
 }
 
 interface AuthContextValue {
@@ -94,6 +98,9 @@ async function fetchValidatedUser(): Promise<AuthUser | null> {
       role: body.data.role === 'admin' ? 'admin' : 'user',
       products: body.data.products,
       googleLinked: body.data.googleLinked === true,
+      fullName:
+        typeof body.data.fullName === 'string' ? body.data.fullName : null,
+      phone: typeof body.data.phone === 'string' ? body.data.phone : null,
     }
   } catch {
     return null

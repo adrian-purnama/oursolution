@@ -3,9 +3,13 @@ import { Types } from "mongoose";
 import type { GrantPurchaseInDto } from "../dto/purchase.dto";
 import {
   DEPLOYMENT_TYPES,
+  INSTATIC_MANAGER_TOKEN,
+  SITE_SETUPS,
+  type SiteSetup,
   MAX_DEPLOYMENT_COMMANDS,
   MAX_PRODUCT_IMAGES,
   MAX_PRODUCT_VARIANTS,
+  MAX_TEMPLATE_CATEGORIES,
   type ProductVariant,
   type VariantDeployment,
   NOTICE_TONES,
@@ -19,6 +23,7 @@ import {
   type DeploymentVariable,
   type ProductDeployment,
   type ProductKind,
+  type ProductTemplate,
   type VariableVisibility,
 } from "../models/product/product.interface";
 import type {
@@ -33,6 +38,7 @@ import {
   type DeploymentDraft,
 } from "../utils/deployment";
 import type { AssignProductDto, PeriodEndSpec } from "../dto/userProduct.dto";
+import { parseSlot } from "../utils/slot";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 60;
@@ -55,6 +61,7 @@ const MAX_COMMAND_LENGTH = 2000;
 const COMMAND_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const VARIANT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 const MAX_SPECS_LENGTH = 300;
+const MAX_TEMPLATE_VERSION_LENGTH = 20;
 
 function asRecord(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -137,7 +144,10 @@ const MAX_PRICE_USD_CENTS = 10_000_000;
 const MIN_PRICE_USD_CENTS = 50;
 
 /** US cents, or null (missing, null or "") for "not sold outside Indonesia". */
-function parsePriceUsdCents(value: unknown, where = "priceUsdCents"): number | null {
+function parsePriceUsdCents(
+  value: unknown,
+  where = "priceUsdCents",
+): number | null {
   if (value === undefined || value === null || value === "") return null;
   if (
     typeof value !== "number" ||
@@ -184,21 +194,44 @@ function parseKind(value: unknown): ProductKind {
 }
 
 /** An http(s) link, or null to clear it. */
-function parseAccessUrl(value: unknown): string | null {
+function parseLink(value: unknown, field: string): string | null {
   if (value === null || value === "") return null;
   if (typeof value !== "string" || value.length > MAX_URL_LENGTH) {
-    throw new Error("accessUrl must be a link");
+    throw new Error(`${field} must be a link`);
   }
   let url: URL;
   try {
     url = new URL(value.trim());
   } catch {
-    throw new Error("accessUrl must be a full link, such as https://�");
+    throw new Error(`${field} must be a full link, such as https://…`);
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") {
-    throw new Error("accessUrl must start with http:// or https://");
+    throw new Error(`${field} must start with http:// or https://`);
   }
   return url.toString();
+}
+
+function parseTemplate(value: unknown): ProductTemplate | null {
+  if (value === null) return null;
+  const raw = asRecord(value);
+  const ids = parseList(
+    raw.categoryIds,
+    "The categories",
+    MAX_TEMPLATE_CATEGORIES,
+  ).map((id) => {
+    if (typeof id !== "string" || !Types.ObjectId.isValid(id)) {
+      throw new Error("Choose the template's categories from the list");
+    }
+    return id;
+  });
+  return {
+    categoryIds: [...new Set(ids)].map((id) => new Types.ObjectId(id)),
+    version: parseText(
+      raw.version ?? "",
+      "The version",
+      MAX_TEMPLATE_VERSION_LENGTH,
+    ).trim(),
+  };
 }
 
 function parseText(value: unknown, field: string, max: number): string {
@@ -355,6 +388,11 @@ function parseDeployment(value: unknown): ProductDeployment | null {
   const check = checkDeployment(draft, env.deployDomain ?? undefined);
   const problem = checkErrorMessage(check.issues);
   if (problem) throw new Error(problem);
+  const siteSetup = parseSiteSetup(raw.siteSetup);
+  if (siteSetup) {
+    const problem = siteSetupProblem(siteSetup, draft);
+    if (problem) throw new Error(problem);
+  }
   return {
     type: raw.type as DeploymentType,
     projectId: raw.projectId,
@@ -363,7 +401,83 @@ function parseDeployment(value: unknown): ProductDeployment | null {
     variables: draft.variables,
     domains: draft.domains,
     commands: parseCommands(raw.commands, check.services),
+    siteSetup,
   };
+}
+
+function parseSiteSetup(value: unknown): SiteSetup | null {
+  if (value === undefined || value === null || value === "") return null;
+  if (!SITE_SETUPS.includes(value as SiteSetup)) {
+    throw new Error(
+      `deployment.siteSetup must be one of ${SITE_SETUPS.join(", ")}, or empty`,
+    );
+  }
+  return value as SiteSetup;
+}
+
+/**
+ * What a site setup needs from the deployment settings, or null when they
+ * have it. Instatic: a domain to call the site on (its service and port),
+ * the Manager API token, hidden and unique per website, and every name,
+ * address and folder per website: a customer can have several, so they
+ * use ${SITE}, never ${USERNAME}.
+ */
+export function siteSetupProblem(
+  setup: SiteSetup,
+  draft: Pick<
+    DeploymentDraft,
+    "name" | "composeFile" | "variables" | "domains"
+  >,
+): string | null {
+  if (setup === "instatic") {
+    if (draft.domains.length === 0) {
+      return "An Instatic site needs a domain: its service and port are where Fedier sets the site up";
+    }
+    const texts = [
+      draft.name,
+      draft.composeFile,
+      ...draft.domains.map((domain) => domain.subdomain),
+      ...draft.variables.map((variable) => variable.value),
+    ];
+    if (texts.some((text) => text.includes("${USERNAME}"))) {
+      return "A website product uses ${SITE} instead of ${USERNAME}: a customer can have several websites, and each needs its own name, address and folders";
+    }
+    if (
+      !draft.name.includes("${SITE}") ||
+      draft.domains.some((domain) => !domain.subdomain.includes("${SITE}"))
+    ) {
+      return "A website product's name and subdomains need ${SITE}, such as web-${SITE}, so each of a customer's websites gets its own";
+    }
+    const token = draft.variables.find(
+      (variable) => variable.key === INSTATIC_MANAGER_TOKEN,
+    );
+    if (
+      !token ||
+      token.visibility !== "hidden" ||
+      token.value.trim() !== "${SECRET}"
+    ) {
+      return `An Instatic site needs the variable ${INSTATIC_MANAGER_TOKEN}, hidden, with the value \${SECRET}`;
+    }
+  }
+  return null;
+}
+
+/**
+ * `siteSetupProblem` for settings as stored (a product's or a variant's
+ * deployment), with the compose file that deploys. Reads each field by
+ * name: spreading a stored (Mongoose) document loses them.
+ */
+export function websiteSetupProblem(
+  setup: SiteSetup,
+  settings: Pick<DeploymentDraft, "name" | "variables" | "domains">,
+  composeFile: string | null,
+): string | null {
+  return siteSetupProblem(setup, {
+    name: settings.name ?? "",
+    composeFile: composeFile ?? "",
+    variables: [...(settings.variables ?? [])],
+    domains: [...(settings.domains ?? [])],
+  });
 }
 
 /**
@@ -500,7 +614,8 @@ export function parseCreateProductDto(body: unknown): CreateProductDto {
         : "",
     variants: kind === "subscription" ? parseVariants(raw.variants) : [],
     accessUrl:
-      kind === "oneTime" ? parseAccessUrl(raw.accessUrl ?? null) : null,
+      kind === "oneTime" ? parseLink(raw.accessUrl ?? null, "accessUrl") : null,
+    template: kind === "oneTime" ? parseTemplate(raw.template ?? null) : null,
     showOnPricingPage: parseBoolean(
       raw.showOnPricingPage ?? false,
       "showOnPricingPage",
@@ -557,7 +672,10 @@ export function parseUpdateProductDto(
     if ("variants" in raw) patch.variants = parseVariants(raw.variants);
   }
   if ("accessUrl" in raw && kind === "oneTime") {
-    patch.accessUrl = parseAccessUrl(raw.accessUrl);
+    patch.accessUrl = parseLink(raw.accessUrl, "accessUrl");
+  }
+  if ("template" in raw && kind === "oneTime") {
+    patch.template = parseTemplate(raw.template);
   }
   if ("showOnPricingPage" in raw) {
     patch.showOnPricingPage = parseBoolean(
@@ -616,7 +734,7 @@ export function parseAssignProductDto(body: unknown): AssignProductDto {
     variantId = raw.variantId;
   }
 
-  return { productId, end, variantId };
+  return { productId, end, variantId, slot: parseSlot(raw.slot) };
 }
 
 /** Body: `{ productId }`. */

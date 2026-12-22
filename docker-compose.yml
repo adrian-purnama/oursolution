@@ -13,10 +13,45 @@ services:
     env_file: .env
     environment:
       PORT: 8000
+      TEMPLATE_RENDERER_URL: http://template-renderer:3001
     expose:
       - "8000"
     networks:
       - dokploy-network
+      - template-renderer
+
+  # Turns website templates' ZIPs into demos (deploy/template-renderer).
+  # Reached by the backend only; keeps nothing between restarts.
+  template-renderer:
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.5@sha256:dd4a5412f29193c125e9017d42f1d102b33958bf58cf66da478d10f65a10d53d
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        INSTATIC_SECRET_KEY="$$(head -c 32 /dev/urandom | base64)"
+        export INSTATIC_SECRET_KEY
+        exec bun run server/index.ts
+    environment:
+      PORT: 3001
+      DATABASE_URL: sqlite:/app/data/cms.db
+      UPLOADS_DIR: /app/uploads
+      STATIC_DIR: /app/dist
+      RUNTIME_CACHE_DIR: /app/data/runtime-cache
+      PUBLIC_ORIGIN: http://template-renderer:3001
+    tmpfs:
+      - /app/data:uid=1000,gid=1000
+      - /app/uploads:uid=1000,gid=1000
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 200
+    networks:
+      - template-renderer
 
   frontend:
     build:
@@ -38,3 +73,4 @@ services:
 networks:
   dokploy-network:
     external: true
+  template-renderer:

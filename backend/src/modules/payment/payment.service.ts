@@ -30,7 +30,13 @@ import { UserModel } from "../../models/user/user.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { escapeRegex } from "../../validation/adminUser";
 import { isOwnCustomApp } from "../customApp/customApp.link";
-import { productService, toProductSummary } from "../product/product.service";
+import { newWebsiteTemplateOf, websiteNameOf } from "../deployment/websiteName";
+import {
+  isWebsite,
+  productService,
+  toProductSummary,
+} from "../product/product.service";
+import { FIRST_SLOT, slotFilter, slotOf, type Slot } from "../../utils/slot";
 import {
   AlreadyOwnedError,
   purchaseService,
@@ -77,6 +83,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const GRANT_CLAIM_STALE_MS = 2 * 60_000;
 /** Ask the provider about one payment at most this often. */
 const CHECK_THROTTLE_MS = 5_000;
+/** Paid invoices shown for one website; older ones are under billing. */
+const MAX_WEBSITE_INVOICES = 10;
 /** Pending payments are kept this long past expiry for late settlements. */
 const EXPIRY_GRACE_MS = 15 * 60_000;
 
@@ -174,8 +182,18 @@ export interface PaymentStore {
   ): Promise<{ invoiceNumber: string; productId: string }[]>;
   /** The user's unpaid invoices from their own checkouts. */
   pendingCheckouts(userId: string): Promise<PaymentRecord[]>;
-  /** Periods this payment already created for a product. */
-  periodIdsFrom(paymentId: string, productId: string): Promise<string[]>;
+  /** Every unpaid invoice of this user that pays for this website, made any way. */
+  pendingForWebsite(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ): Promise<PaymentRecord[]>;
+  /** Periods this payment already created for a product (and website). */
+  periodIdsFrom(
+    paymentId: string,
+    productId: string,
+    slot?: Slot,
+  ): Promise<string[]>;
   purchaseOf(
     userId: string,
     productId: string,
@@ -223,6 +241,24 @@ type Deps = {
   cards?: SavedCards;
   /** Missing: no one has a custom app. Its hidden product is open to them. */
   isOwnCustomApp?(userId: string, productId: string): Promise<boolean>;
+  /**
+   * The name of one of the user's websites (see utils/slot), or null when
+   * they have no such website. Missing: no one has a website.
+   */
+  websiteName?(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ): Promise<string | null>;
+  /**
+   * The template a website that was never turned on is to start with (null
+   * inside: blank), or null for any other website. Missing: none is new.
+   */
+  newWebsiteTemplate?(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ): Promise<{ templateId: string | null } | null>;
   customerEmail(userId: string): Promise<string>;
   nextInvoiceNumber(now: Date): Promise<string>;
   /** After products are granted: e.g. email the invoice. Errors are logged. */
@@ -312,8 +348,27 @@ export const mongoPaymentStore: PaymentStore = {
       .exec();
     return docs.map(toRecord);
   },
-  async periodIdsFrom(paymentId, productId) {
-    const ids = await UserProductPeriodModel.find({ paymentId, productId })
+  async pendingForWebsite(userId, productId, slot) {
+    const docs = await PaymentModel.find({
+      userId,
+      status: "pending",
+      items: {
+        $elemMatch: {
+          productId: new Types.ObjectId(productId),
+          ...slotFilter(slot),
+        },
+      },
+    })
+      .lean()
+      .exec();
+    return docs.map(toRecord);
+  },
+  async periodIdsFrom(paymentId, productId, slot = FIRST_SLOT) {
+    const ids = await UserProductPeriodModel.find({
+      paymentId,
+      productId,
+      ...slotFilter(slot),
+    })
       .distinct("_id")
       .exec();
     return ids.map((id) => id.toString());
@@ -360,6 +415,7 @@ export function toPaymentOut(
       quantity: item.quantity,
       durationDays: item.durationDays,
       variantId: item.variantId ?? null,
+      slot: item.kind === "subscription" ? slotOf(item.slot) : null,
       amount: item.amount,
     })),
     provider: payment.provider,
@@ -455,7 +511,8 @@ export class PaymentService {
           : {
               currency: "IDR",
               total: ok.reduce(
-                (sum, line) => sum + lineAmount(line.unitPriceIdr, line.quantity),
+                (sum, line) =>
+                  sum + lineAmount(line.unitPriceIdr, line.quantity),
                 0,
               ),
               usdToIdr: rate,
@@ -480,18 +537,27 @@ export class PaymentService {
       variantId: string | null;
       applyVariant: VariantApplyMode;
       placement: CheckoutPlacement;
+      slot: Slot;
     }[] = [];
     for (const item of items) {
       try {
         const product = await products.get(item.productId);
+        // Only website products have more than one per user.
+        const slot = isWebsite(product) ? slotOf(item.slot) : FIRST_SLOT;
         found.push({
           product,
           quantity: item.quantity,
+          slot,
           // No variant named: extend the one the user is on, else the base.
           variantId:
             item.variantId ??
             (product.kind === "subscription"
-              ? await userProducts.latestVariantOf(userId, item.productId, now)
+              ? await userProducts.latestVariantOf(
+                  userId,
+                  item.productId,
+                  now,
+                  slot,
+                )
               : null),
           applyVariant: item.applyVariant ?? "auto",
           placement: item.placement ?? "after",
@@ -519,8 +585,13 @@ export class PaymentService {
       variantId,
       applyVariant,
       placement,
+      slot,
     } of found) {
       const productId = product.id as string;
+      const website = isWebsite(product);
+      const siteName = website
+        ? ((await this.deps.websiteName?.(userId, productId, slot)) ?? null)
+        : null;
       const isSubscription = product.kind === "subscription";
       const quantity = clampQuantity(product.kind, wanted);
       const variant = isSubscription ? variantOf(product, variantId) : null;
@@ -554,6 +625,8 @@ export class PaymentService {
 
       if (product.deletedAt) {
         problem = "No longer available";
+      } else if (website && siteName === null) {
+        problem = "Set up the website first, then pay for it there";
       } else if (isSubscription && !variant) {
         problem = "This variant is no longer available: choose another";
       } else if (intl && unitPriceUsd === null && !rupiahOnly) {
@@ -565,7 +638,7 @@ export class PaymentService {
         !(
           product.kind === "subscription" &&
           (customApp ||
-            (await userProducts.hasLivePeriod(userId, productId, now)))
+            (await userProducts.hasLivePeriod(userId, productId, now, slot)))
         )
       ) {
         problem = "Not available for checkout";
@@ -581,6 +654,7 @@ export class PaymentService {
                 variant.id,
                 durationDays * quantity,
                 now,
+                slot,
               );
               switchOut = {
                 creditIdr: plan.creditIdr,
@@ -593,6 +667,7 @@ export class PaymentService {
                 productId,
                 { kind: "days", days: durationDays },
                 now,
+                slot,
               );
             }
           } catch (error) {
@@ -638,10 +713,41 @@ export class PaymentService {
         applyVariant: isSubscription ? applyVariant : null,
         placement: isSubscription ? placement : null,
         switch: switchOut,
+        site: website && siteName !== null ? { slot, name: siteName } : null,
         problem,
       });
     }
+    await this.refuseOtherTemplates(userId, lines);
     return lines;
+  }
+
+  /**
+   * A template bought together with a new website must be the one chosen for
+   * it. A page opened before the choice changed would sell the old one.
+   */
+  private async refuseOtherTemplates(
+    userId: string,
+    lines: PricedLine[],
+  ): Promise<void> {
+    const templates = lines.filter((line) => line.productDoc.template);
+    if (templates.length === 0) return;
+    const choices: (string | null)[] = [];
+    for (const { site, productDoc } of lines) {
+      if (!site) continue;
+      const choice = await this.deps.newWebsiteTemplate?.(
+        userId,
+        productDoc.id as string,
+        slotOf(site.slot),
+      );
+      if (choice) choices.push(choice.templateId);
+    }
+    if (choices.length === 0) return;
+    for (const line of templates) {
+      if (!line.problem && !choices.includes(line.product.id)) {
+        line.problem =
+          "Not the template chosen for this website: choose it in the Template step first";
+      }
+    }
   }
 
   async checkout(
@@ -660,13 +766,7 @@ export class PaymentService {
 
     const { region } = await this.regionOf(userId);
     const rate = await this.rateFor(region);
-    const lines = await this.priceLines(
-      userId,
-      input.items,
-      now,
-      region,
-      rate,
-    );
+    const lines = await this.priceLines(userId, input.items, now, region, rate);
     if (lines.length < mergeDuplicateItems(input.items).length) {
       throw new CheckoutError("A product in your checkout no longer exists");
     }
@@ -683,12 +783,15 @@ export class PaymentService {
       }
     }
     const renewing = new Set(
-      input.items.filter((item) => item.autoRenew).map((item) => item.productId),
+      input.items
+        .filter((item) => item.autoRenew)
+        .map((item) => `${item.productId}:${item.slot ?? FIRST_SLOT}`),
     );
     const invoiceLines = lines.map((line) => ({
       ...this.toInvoiceLine(line),
       autoRenew:
-        line.product.kind === "subscription" && renewing.has(line.product.id),
+        line.product.kind === "subscription" &&
+        renewing.has(`${line.product.id}:${line.site?.slot ?? FIRST_SLOT}`),
     }));
 
     const created = await this.issue(
@@ -713,7 +816,10 @@ export class PaymentService {
    * Midtrans charges rupiah: dollar prices go on the invoice converted, and
    * the dollar total is kept to show what the customer was quoted.
    */
-  private usdQuoteOf(lines: PricedLine[], rate: number | null): UsdQuote | null {
+  private usdQuoteOf(
+    lines: PricedLine[],
+    rate: number | null,
+  ): UsdQuote | null {
     return rate === null
       ? null
       : {
@@ -726,7 +832,9 @@ export class PaymentService {
     return {
       productId: line.product.id,
       name: lineName(line.productDoc, line.variant),
-      description: null,
+      // Which website it pays for, on the invoice too.
+      description: line.site ? `web-${line.site.name}` : null,
+      slot: line.site?.slot ?? null,
       kind: line.product.kind,
       unitPrice: line.unitPriceIdr,
       quantity: line.quantity,
@@ -752,6 +860,7 @@ export class PaymentService {
     productId: string,
     variantId: string | null,
     now: Date = new Date(),
+    slot: Slot = FIRST_SLOT,
   ): Promise<RenewalResult> {
     const token = (await this.deps.cards?.tokenOf(userId)) ?? null;
     if (!token) {
@@ -761,7 +870,16 @@ export class PaymentService {
     const rate = await this.rateFor(region);
     const [line] = await this.priceLines(
       userId,
-      [{ productId, quantity: 1, variantId, applyVariant: "auto", placement: "after" }],
+      [
+        {
+          productId,
+          quantity: 1,
+          variantId,
+          applyVariant: "auto",
+          placement: "after",
+          slot,
+        },
+      ],
       now,
       region,
       rate,
@@ -847,6 +965,35 @@ export class PaymentService {
         logSource,
         "voidEarlierCheckouts",
       );
+    }
+  }
+
+  /**
+   * An invoice that was already closed got paid after all: the customer's
+   * open checkouts for the same website or one-time product are cancelled,
+   * so they do not pay for it twice.
+   */
+  private async voidDuplicatesOf(paid: PaymentRecord): Promise<void> {
+    const lineKey = (item: PaymentItem) =>
+      item.productId && item.kind !== "custom"
+        ? `${item.productId.toString()}:${slotOf(item.slot)}`
+        : null;
+    const bought = new Set(paid.items.map(lineKey).filter(Boolean));
+    const open = await this.deps.store.pendingCheckouts(paid.userId.toString());
+    for (const payment of open) {
+      if (payment.id === paid.id) continue;
+      if (!payment.items.some((item) => bought.has(lineKey(item)))) continue;
+      // A saved card may already be paying it: too late to stop.
+      if (!payment.redirectUrl) continue;
+      const voided = await this.deps.store.update(
+        payment.id,
+        {
+          status: "cancelled",
+          failureReason: `${paid.invoiceNumber} was paid instead`,
+        },
+        ["pending"],
+      );
+      if (voided) await this.expireAtProvider(payment);
     }
   }
 
@@ -1084,11 +1231,7 @@ export class PaymentService {
       finishUrl: this.deps.finishUrl(paymentId),
       // Outside Indonesia only cards work: Indonesian banks and e-wallets
       // need a local account. Only a card can be saved to charge again.
-      methods: customerRef
-        ? ["card"]
-        : usdQuote
-          ? ["card", "googlePay"]
-          : null,
+      methods: customerRef ? ["card"] : usdQuote ? ["card", "googlePay"] : null,
       saveCard: customerRef ? { customerRef } : null,
       savedCardToken: mode.savedCardToken ?? null,
     });
@@ -1188,7 +1331,12 @@ export class PaymentService {
         }
         const productId = item.productId.toString();
         if (item.kind === "subscription") {
-          const periodIds = await store.periodIdsFrom(paymentId, productId);
+          const slot = slotOf(item.slot);
+          const periodIds = await store.periodIdsFrom(
+            paymentId,
+            productId,
+            slot,
+          );
           const variant = {
             variantId: variantIdOf(item.variantId),
             applyVariant: item.applyVariant ?? "auto",
@@ -1204,6 +1352,8 @@ export class PaymentService {
                     (item.durationDays ?? 1) * item.quantity,
                     { source: "checkout", paymentId },
                     variant,
+                    now,
+                    slot,
                   ),
                 );
               }
@@ -1212,10 +1362,13 @@ export class PaymentService {
               item.placement !== "now" &&
               periodIds.length < item.quantity
             ) {
-              const plan = await userProducts.planAppendFor(userId, productId, {
-                kind: "days",
-                days: item.durationDays ?? 1,
-              });
+              const plan = await userProducts.planAppendFor(
+                userId,
+                productId,
+                { kind: "days", days: item.durationDays ?? 1 },
+                now,
+                slot,
+              );
               periodIds.push(
                 await userProducts.grant(
                   userId,
@@ -1223,6 +1376,7 @@ export class PaymentService {
                   plan,
                   { source: "checkout", paymentId },
                   variant,
+                  slot,
                 ),
               );
             }
@@ -1355,6 +1509,9 @@ export class PaymentService {
           { reference: status.reference, paymentType: status.paymentType },
           now,
         );
+        if (payment.status !== "pending" && payment.status !== "paid") {
+          await this.voidDuplicatesOf(payment);
+        }
         return;
       case "pending":
         await store.update(paymentId, known);
@@ -1414,9 +1571,14 @@ export class PaymentService {
   /**
    * Ask the provider how a pending payment stands, at most every few
    * seconds, and expire it once it is well past its expiry unpaid. Also
-   * finishes granting a paid payment that was interrupted.
+   * finishes granting a paid payment that was interrupted. `force` asks
+   * again however recently it was asked.
    */
-  async refresh(paymentId: string, now: Date = new Date()): Promise<void> {
+  async refresh(
+    paymentId: string,
+    now: Date = new Date(),
+    force = false,
+  ): Promise<void> {
     const { store } = this.deps;
     const payment = await store.get(paymentId);
     if (!payment) return;
@@ -1427,6 +1589,7 @@ export class PaymentService {
     }
     if (payment.status !== "pending") return;
     if (
+      !force &&
       payment.checkedAt &&
       now.getTime() - payment.checkedAt.getTime() < CHECK_THROTTLE_MS
     ) {
@@ -1484,6 +1647,97 @@ export class PaymentService {
     );
     if (cancelled) await this.expireAtProvider(payment);
     return toPaymentOut((await this.deps.store.get(paymentId))!);
+  }
+
+  /**
+   * Cancels every unpaid invoice that pays for this website, or none of
+   * them: an invoice that also pays for something else (a template bought
+   * with the website goes with it), or that a saved
+   * card may already be paying, stops it before anything changes. Returns
+   * the invoice numbers cancelled. An invoice paid anyway later is still
+   * granted, to this website number.
+   */
+  async cancelForWebsite(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ): Promise<string[]> {
+    const pending = await this.deps.store.pendingForWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    for (const payment of pending) {
+      const others = payment.items.filter(
+        (item) =>
+          item.productId?.toString() !== productId ||
+          slotOf(item.slot) !== slot,
+      );
+      const templates = await Promise.all(
+        others.map((item) => this.isTemplateItem(item)),
+      );
+      if (templates.includes(false)) {
+        throw new CheckoutError(
+          `Invoice ${payment.invoiceNumber} also pays for other things: cancel it from your invoices first`,
+        );
+      }
+      if (!payment.redirectUrl) {
+        throw new CheckoutError(
+          `Invoice ${payment.invoiceNumber} may already be charged to your saved card: wait for the result`,
+        );
+      }
+    }
+    for (const payment of pending) await this.cancel(userId, payment.id);
+    return pending.map((payment) => payment.invoiceNumber);
+  }
+
+  /**
+   * A new website is to start with another template: cancels the customer's
+   * own unpaid checkouts made for the old choice, so the next one has the
+   * right things on it. Those are the checkouts paying for this website, and
+   * those paying for the old template without any website. The provider is
+   * asked first: one paid a moment ago is granted, not cancelled, so the
+   * caller must look again at what is paid. Returns the numbers cancelled.
+   */
+  async cancelForTemplateChange(
+    userId: string,
+    productId: string,
+    slot: Slot,
+    oldTemplateId: string | null,
+  ): Promise<string[]> {
+    const open = (await this.deps.store.pendingCheckouts(userId)).filter(
+      ({ items }) =>
+        items.some(
+          (item) =>
+            item.productId?.toString() === productId &&
+            slotOf(item.slot) === slot,
+        ) ||
+        (oldTemplateId !== null &&
+          items.some((item) => item.productId?.toString() === oldTemplateId) &&
+          !items.some((item) => item.productId?.toString() === productId)),
+    );
+    const unpaid: PaymentRecord[] = [];
+    for (const { id } of open) {
+      await this.refresh(id, new Date(), true);
+      const payment = await this.deps.store.get(id);
+      if (payment?.status === "pending") unpaid.push(payment);
+    }
+    const charging = unpaid.find((payment) => !payment.redirectUrl);
+    if (charging) {
+      throw new CheckoutError(
+        `Invoice ${charging.invoiceNumber} is being paid right now: wait for the result, then change the template`,
+      );
+    }
+    for (const payment of unpaid) await this.cancel(userId, payment.id);
+    return unpaid.map((payment) => payment.invoiceNumber);
+  }
+
+  private async isTemplateItem(
+    item: PaymentRecord["items"][number],
+  ): Promise<boolean> {
+    if (item.kind !== "oneTime" || !item.productId) return false;
+    const product = await this.deps.products.get(item.productId.toString());
+    return Boolean(product.template);
   }
 
   /** One of the user's own payments; someone else's reads as not found. */
@@ -1545,6 +1799,8 @@ export const paymentService = new PaymentService({
   store: mongoPaymentStore,
   cards: mongoSavedCards,
   isOwnCustomApp,
+  websiteName: websiteNameOf,
+  newWebsiteTemplate: newWebsiteTemplateOf,
   async customerEmail(userId) {
     const user = await UserModel.findById(userId).select("email").lean().exec();
     if (!user) throw new Error("User not found");
@@ -1558,6 +1814,44 @@ export const paymentService = new PaymentService({
   finishUrl: (paymentId) =>
     `${env.frontendUrl.replace(/\/+$/, "")}/billing/${paymentId}`,
 });
+
+/**
+ * What was paid for a website, newest first: every paid invoice with it on,
+ * and the one that bought the template it starts with.
+ */
+export async function paidInvoicesForWebsite(
+  userId: string,
+  productId: string,
+  slot: Slot,
+  templateId: string | null,
+): Promise<PaymentOutDto[]> {
+  const purchase = templateId
+    ? await PurchaseModel.findOne({ userId, productId: templateId })
+        .select("paymentId")
+        .lean()
+        .exec()
+    : null;
+  const docs = await PaymentModel.find({
+    userId,
+    status: "paid",
+    $or: [
+      {
+        items: {
+          $elemMatch: {
+            productId: new Types.ObjectId(productId),
+            ...slotFilter(slot),
+          },
+        },
+      },
+      ...(purchase?.paymentId ? [{ _id: purchase.paymentId }] : []),
+    ],
+  })
+    .sort({ paidAt: -1 })
+    .limit(MAX_WEBSITE_INVOICES)
+    .lean()
+    .exec();
+  return docs.map((doc) => toPaymentOut(toRecord(doc)));
+}
 
 /** Lists for the billing pages. */
 export async function listPayments(

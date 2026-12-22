@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { dokployUrl } from "../../environment/env";
+import { describe, it, type TestContext } from "node:test";
+import { dokployUrl, env } from "../../environment/env";
 import {
   containersOutcome,
   containersState,
   deploymentOutcome,
+  dokployService,
+  isInStage,
   parseDokployProjects,
   parseProjectResources,
   pickEnvironment,
@@ -42,25 +44,134 @@ describe("dokployUrl", () => {
 });
 
 describe("pickEnvironment", () => {
-  it("prefers the default environment and lists its composes", () => {
-    const environment = pickEnvironment({
-      environments: [
-        { environmentId: "e1", name: "staging", compose: [] },
-        {
-          environmentId: "e2",
-          name: "production",
-          isDefault: true,
-          compose: [
-            { composeId: "c1", name: "n8n-jo", appName: "n8n-jo-ab12" },
-          ],
-        },
-      ],
-    });
-    assert.deepEqual(environment, {
+  const project = {
+    environments: [
+      {
+        environmentId: "e1",
+        name: "test",
+        compose: [{ composeId: "c9", name: "n8n-al", appName: "n8n-al-1" }],
+      },
+      {
+        environmentId: "e2",
+        name: "production",
+        isDefault: true,
+        compose: [{ composeId: "c1", name: "n8n-jo", appName: "n8n-jo-ab12" }],
+      },
+    ],
+  };
+
+  it("gives each stage its own environment, knowing the other's names", () => {
+    assert.deepEqual(pickEnvironment(project, "production"), {
       environmentId: "e2",
       composes: [{ composeId: "c1", name: "n8n-jo", appName: "n8n-jo-ab12" }],
+      elsewhere: [{ name: "n8n-al", environment: "test" }],
     });
-    assert.equal(pickEnvironment({ environments: [] }), null);
+    assert.deepEqual(pickEnvironment(project, "testing"), {
+      environmentId: "e1",
+      composes: [{ composeId: "c9", name: "n8n-al", appName: "n8n-al-1" }],
+      elsewhere: [{ name: "n8n-jo", environment: "production" }],
+    });
+  });
+
+  it("never falls back to the other stage", () => {
+    const [test, production] = project.environments;
+    assert.equal(
+      pickEnvironment({ environments: [production] }, "testing"),
+      null,
+    );
+    assert.equal(pickEnvironment({ environments: [test] }, "production"), null);
+    assert.equal(pickEnvironment({ environments: [] }, "production"), null);
+  });
+
+  it("keeps production out of testing only, and testing in testing only", () => {
+    assert.equal(isInStage("production", "testing"), false);
+    assert.equal(isInStage("staging", "testing"), false);
+    assert.equal(isInStage("Testing", "testing"), true);
+    assert.equal(isInStage("testing", "production"), false);
+    assert.equal(isInStage("production", "production"), true);
+  });
+});
+
+describe("a testing build", () => {
+  /** Answers like Dokploy; returns every change that was asked for. */
+  function dokploy(t: TestContext, composeEnvironment: string) {
+    const before = {
+      dokployUrl: env.dokployUrl,
+      dokployApiKey: env.dokployApiKey,
+      dokployStage: env.dokployStage,
+    };
+    Object.assign(env, {
+      dokployUrl: "https://d.example.com",
+      dokployApiKey: "key",
+      dokployStage: "testing",
+    });
+    t.after(() => Object.assign(env, before));
+    const environments: object[] = [
+      {
+        environmentId: "e1",
+        name: "production",
+        isDefault: true,
+        compose: [{ composeId: "c1", name: "n8n-jo", appName: "x" }],
+      },
+    ];
+    const changes: string[] = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      async (url: string, init: { method: string }) => {
+        const path = new URL(url).pathname.replace("/api/", "");
+        if (init.method === "POST") changes.push(path);
+        if (path === "environment.create") {
+          environments.push({ environmentId: "e2", name: "testing" });
+        }
+        if (path === "project.one") return Response.json({ environments });
+        if (path.endsWith(".one")) {
+          return Response.json({ environment: { name: composeEnvironment } });
+        }
+        return Response.json([]);
+      },
+    );
+    return changes;
+  }
+
+  it("makes the testing environment once, then uses it", async (t) => {
+    const changes = dokploy(t, "testing");
+    const [first, second] = await Promise.all([
+      dokployService.getEnvironment("p"),
+      dokployService.getEnvironment("p"),
+    ]);
+    assert.equal(first.environmentId, "e2");
+    assert.equal(second.environmentId, "e2");
+    assert.deepEqual(first.elsewhere, [
+      { name: "n8n-jo", environment: "production" },
+    ]);
+    await dokployService.getEnvironment("p");
+    assert.deepEqual(changes, ["environment.create"]);
+  });
+
+  it("changes nothing in production", async (t) => {
+    const changes = dokploy(t, "production");
+    const refused = /only controls testing/;
+    for (const change of [
+      () => dokployService.updateCompose("c1", { composeFile: "", env: "" }),
+      () => dokployService.syncDomains("c1", []),
+      () => dokployService.deployAndWait("c1", "x"),
+      () => dokployService.stopCompose("c1", "x"),
+      () => dokployService.startCompose("c1", "x"),
+      () => dokployService.deleteCompose("c1"),
+      () => dokployService.setResource("compose", "c1", false),
+    ]) {
+      await assert.rejects(change(), refused);
+    }
+    assert.deepEqual(changes, []);
+    assert.equal(await dokployService.outsideStage("c1"), "production");
+  });
+
+  it("changes what is in testing", async (t) => {
+    const changes = dokploy(t, "testing");
+    await dokployService.stopCompose("c1", "x");
+    assert.deepEqual(changes, ["compose.stop"]);
+    assert.equal(await dokployService.outsideStage("c1"), null);
   });
 });
 

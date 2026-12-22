@@ -29,10 +29,7 @@ import {
   absoluteLink,
   notificationService,
 } from "../notification/notification.service";
-import {
-  paymentService,
-  type RenewalResult,
-} from "../payment/payment.service";
+import { paymentService, type RenewalResult } from "../payment/payment.service";
 import {
   forgetSavedCard,
   mongoSavedCards,
@@ -41,6 +38,7 @@ import {
 import { productService } from "../product/product.service";
 import { variantOf } from "../product/product.variants";
 import { userProductService } from "../userProduct/userProduct.service";
+import { FIRST_SLOT, slotFilter, slotOf, type Slot } from "../../utils/slot";
 import {
   afterFailure,
   chargeAtOf,
@@ -59,13 +57,18 @@ export type AutoRenewalRecord = AutoRenewalInterface & { id: string };
 
 /** Where auto-renewals are stored; `mongoAutoRenewalStore` is the real one. */
 export interface AutoRenewalStore {
-  find(userId: string, productId: string): Promise<AutoRenewalRecord | null>;
+  find(
+    userId: string,
+    productId: string,
+    slot?: Slot,
+  ): Promise<AutoRenewalRecord | null>;
   getById(id: string): Promise<AutoRenewalRecord | null>;
-  /** Set fields, creating it for this user and product when missing. */
+  /** Set fields, creating it for this user, product and slot when missing. */
   upsert(
     userId: string,
     productId: string,
     set: Partial<AutoRenewalInterface>,
+    slot?: Slot,
   ): Promise<void>;
   /** Set fields; with `onlyActive`, only while it is still active. */
   update(
@@ -85,7 +88,10 @@ export type GrantedPayment = {
   id: string;
   userId: Types.ObjectId;
   source: PaymentSource;
-  items: Pick<PaymentItem, "productId" | "kind" | "variantId" | "autoRenew">[];
+  items: Pick<
+    PaymentItem,
+    "productId" | "kind" | "variantId" | "autoRenew" | "slot"
+  >[];
 };
 
 /** The newest renewal payment of a user's product. */
@@ -104,17 +110,23 @@ type Deps = {
       productId: string,
       variantId: string | null,
       now: Date,
+      slot?: Slot,
     ): Promise<RenewalResult>;
     /**
      * Read from the payments themselves, so a charge is known about even
      * when the server stopped before it was noted here.
      */
-    lastRenewal(userId: string, productId: string): Promise<LastRenewal | null>;
+    lastRenewal(
+      userId: string,
+      productId: string,
+      slot?: Slot,
+    ): Promise<LastRenewal | null>;
     /** Days the next renewal buys; null when it cannot be told. */
     periodDays(
       userId: string,
       productId: string,
       variantId: string | null,
+      slot?: Slot,
     ): Promise<number | null>;
   };
   plans: {
@@ -126,6 +138,7 @@ type Deps = {
       userId: string,
       productId: string,
       now: Date,
+      slot?: Slot,
     ): Promise<Date | null | undefined>;
   };
   cards: {
@@ -167,7 +180,8 @@ export class AutoRenewalService {
   ): Promise<void> {
     const { store, cards } = this.deps;
     const lines = payment.items.filter(
-      (item) => item.kind === "subscription" && item.autoRenew && item.productId,
+      (item) =>
+        item.kind === "subscription" && item.autoRenew && item.productId,
     );
     if (lines.length === 0) return;
     const userId = payment.userId.toString();
@@ -181,11 +195,17 @@ export class AutoRenewalService {
     }
     for (const line of lines) {
       const productId = line.productId!.toString();
-      await store.upsert(userId, productId, {
-        ...(await this.freshStart(userId, productId, now)),
-        // Whatever they are on then, also after a later upgrade by hand.
-        variantId: null,
-      });
+      const slot = slotOf(line.slot);
+      await store.upsert(
+        userId,
+        productId,
+        {
+          ...(await this.freshStart(userId, productId, now, slot)),
+          // Whatever they are on then, also after a later upgrade by hand.
+          variantId: null,
+        },
+        slot,
+      );
     }
   }
 
@@ -194,8 +214,9 @@ export class AutoRenewalService {
     userId: string,
     productId: string,
     now: Date,
+    slot: Slot = FIRST_SLOT,
   ): Promise<Partial<AutoRenewalInterface>> {
-    const last = await this.deps.payments.lastRenewal(userId, productId);
+    const last = await this.deps.payments.lastRenewal(userId, productId, slot);
     return {
       status: "active",
       nextAttemptAt: now,
@@ -219,13 +240,11 @@ export class AutoRenewalService {
   }
 
   /** Charge, wait or stop one claimed auto-renewal; always releases it. */
-  private async process(
-    claimed: AutoRenewalRecord,
-    now: Date,
-  ): Promise<void> {
+  private async process(claimed: AutoRenewalRecord, now: Date): Promise<void> {
     const { store, payments, plans } = this.deps;
     const userId = claimed.userId.toString();
     const productId = claimed.productId.toString();
+    const slot = slotOf(claimed.slot);
     try {
       // Others of the batch were charged since it was claimed: the user may
       // have turned it off meanwhile.
@@ -234,14 +253,15 @@ export class AutoRenewalService {
         await store.update(claimed.id, { claimedAt: null });
         return;
       }
-      const last = await payments.lastRenewal(userId, productId);
+      const last = await payments.lastRenewal(userId, productId, slot);
       const periodDays = await payments.periodDays(
         userId,
         productId,
         renewal.variantId,
+        slot,
       );
       const decision = decide({
-        paidUntil: await plans.paidUntil(userId, productId, now),
+        paidUntil: await plans.paidUntil(userId, productId, now, slot),
         now,
         renewalOpen: last?.state === "open",
         periodDays,
@@ -304,6 +324,7 @@ export class AutoRenewalService {
         productId,
         renewal.variantId,
         now,
+        slot,
       );
 
       if (result.status === "failed") {
@@ -447,6 +468,7 @@ export class AutoRenewalService {
     productId: string,
     change: { active?: boolean; variantId?: string | null },
     now: Date = new Date(),
+    slot: Slot = FIRST_SLOT,
   ): Promise<AutoRenewalRecord> {
     const { store, cards, products, plans } = this.deps;
     const set: Partial<AutoRenewalInterface> = {};
@@ -462,12 +484,12 @@ export class AutoRenewalService {
           "You have no saved card: buy with auto-renew ticked to save one",
         );
       }
-      if ((await plans.paidUntil(userId, productId, now)) === undefined) {
+      if ((await plans.paidUntil(userId, productId, now, slot)) === undefined) {
         throw new UserError(
           "This subscription is not running: buy it to start it",
         );
       }
-      Object.assign(set, await this.freshStart(userId, productId, now));
+      Object.assign(set, await this.freshStart(userId, productId, now, slot));
     } else if (change.active === false) {
       Object.assign(set, {
         status: "off",
@@ -476,12 +498,12 @@ export class AutoRenewalService {
       });
     }
 
-    const existing = await store.find(userId, productId);
+    const existing = await store.find(userId, productId, slot);
     if (!existing && change.active !== true) {
       throw new UserError("This product does not renew automatically", 404);
     }
-    await store.upsert(userId, productId, set);
-    return (await store.find(userId, productId))!;
+    await store.upsert(userId, productId, set, slot);
+    return (await store.find(userId, productId, slot))!;
   }
 
   /** The user forgets their saved card: nothing can renew any more. */
@@ -510,7 +532,12 @@ export class AutoRenewalService {
       nextAttemptAt: null,
       turnedOffBy: "admin",
     });
-    return { ...renewal, status: "off", nextAttemptAt: null, turnedOffBy: "admin" };
+    return {
+      ...renewal,
+      status: "off",
+      nextAttemptAt: null,
+      turnedOffBy: "admin",
+    };
   }
 
   /**
@@ -518,7 +545,10 @@ export class AutoRenewalService {
    * it is due, so this does not charge one whose time is far from ending.
    * One that was turned off stays off: only the user turns it on again.
    */
-  async retryNow(id: string, now: Date = new Date()): Promise<AutoRenewalRecord> {
+  async retryNow(
+    id: string,
+    now: Date = new Date(),
+  ): Promise<AutoRenewalRecord> {
     const renewal = await this.mustGet(id);
     if (renewal.status === "off") {
       throw new UserError(
@@ -564,8 +594,12 @@ function unclaimed(now: Date) {
 }
 
 export const mongoAutoRenewalStore: AutoRenewalStore = {
-  async find(userId, productId) {
-    const doc = await AutoRenewalModel.findOne({ userId, productId })
+  async find(userId, productId, slot = FIRST_SLOT) {
+    const doc = await AutoRenewalModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    })
       .lean()
       .exec();
     return doc ? toRecord(doc) : null;
@@ -575,10 +609,10 @@ export const mongoAutoRenewalStore: AutoRenewalStore = {
     const doc = await AutoRenewalModel.findById(id).lean().exec();
     return doc ? toRecord(doc) : null;
   },
-  async upsert(userId, productId, set) {
+  async upsert(userId, productId, set, slot = FIRST_SLOT) {
     await AutoRenewalModel.updateOne(
-      { userId, productId },
-      { $set: set },
+      { userId, productId, ...slotFilter(slot) },
+      { $set: set, $setOnInsert: { slot } },
       { upsert: true, setDefaultsOnInsert: true },
     ).exec();
   },
@@ -623,15 +657,21 @@ export const mongoAutoRenewalStore: AutoRenewalStore = {
   },
 };
 
-/** The newest renewal payment of this product, settled or not. */
+/** The newest renewal payment of this product (and website), settled or not. */
 async function lastRenewalOf(
   userId: string,
   productId: string,
+  slot: Slot = FIRST_SLOT,
 ): Promise<LastRenewal | null> {
   const doc = await PaymentModel.findOne({
     userId,
     source: "renewal",
-    "items.productId": productId,
+    items: {
+      $elemMatch: {
+        productId: new Types.ObjectId(productId),
+        ...slotFilter(slot),
+      },
+    },
   })
     .sort({ createdAt: -1 })
     .select("status items.periodIds failureReason")
@@ -649,19 +689,19 @@ async function lastRenewalOf(
 export const autoRenewalService = new AutoRenewalService({
   store: mongoAutoRenewalStore,
   payments: {
-    renew: (userId, productId, variantId, now) =>
-      paymentService.renew(userId, productId, variantId, now),
+    renew: (userId, productId, variantId, now, slot) =>
+      paymentService.renew(userId, productId, variantId, now, slot),
     lastRenewal: lastRenewalOf,
-    async periodDays(userId, productId, variantId) {
+    async periodDays(userId, productId, variantId, slot) {
       const quote = await paymentService.quote(userId, [
-        { productId, quantity: 1, variantId },
+        { productId, quantity: 1, variantId, slot },
       ]);
       return quote.lines[0]?.durationDays ?? null;
     },
   },
   plans: {
-    paidUntil: (userId, productId, now) =>
-      userProductService.paidUntil(userId, productId, now),
+    paidUntil: (userId, productId, now, slot) =>
+      userProductService.paidUntil(userId, productId, now, slot),
   },
   cards: {
     tokenOf: (userId) => mongoSavedCards.tokenOf(userId),
@@ -677,7 +717,9 @@ export const autoRenewalService = new AutoRenewalService({
     },
     async hasVariant(productId, variantId) {
       try {
-        return variantOf(await productService.get(productId), variantId) !== null;
+        return (
+          variantOf(await productService.get(productId), variantId) !== null
+        );
       } catch {
         return false;
       }
@@ -714,6 +756,7 @@ export async function toAutoRenewalOuts(
     return {
       id: r.id,
       productId: r.productId.toString(),
+      slot: slotOf(r.slot),
       productName: product?.name ?? null,
       status: r.status,
       variantId: r.variantId,
@@ -745,9 +788,7 @@ export async function autoRenewalsOf(
 ): Promise<AdminUserAutoRenewalsOutDto> {
   return {
     card: await cardOutOf(userId),
-    renewals: await toAutoRenewalOuts(
-      await autoRenewalService.listFor(userId),
-    ),
+    renewals: await toAutoRenewalOuts(await autoRenewalService.listFor(userId)),
   };
 }
 
@@ -760,59 +801,84 @@ export async function myAutoRenewals(
     autoRenewalsOf(userId),
     userProductService.paidUntilByProduct(userId, now),
   ]);
+  // One per product, and per website for website products.
+  const keys = [...paidUntil.keys()].map((key) => {
+    const [productId, slot] = key.split(":");
+    return { key, productId: productId!, slot: slotOf(Number(slot ?? 0)) };
+  });
   const products = await ProductModel.find({
-    _id: { $in: [...paidUntil.keys()] },
+    _id: { $in: [...new Set(keys.map(({ productId }) => productId))] },
   })
     .select("name")
-    .sort({ name: 1 })
     .lean()
     .exec();
+  const nameOf = new Map(products.map((p) => [p._id.toString(), p.name]));
+  const rows = keys
+    .filter(({ productId }) => nameOf.has(productId))
+    .sort(
+      (a, b) =>
+        nameOf.get(a.productId)!.localeCompare(nameOf.get(b.productId)!) ||
+        a.slot - b.slot,
+    );
   const subscriptions = await Promise.all(
-    products.map(async ({ _id, name }): Promise<SubscriptionRenewalOutDto> => {
-      const productId = _id.toString();
-      const until = paidUntil.get(productId) ?? null;
-      const renewal =
-        renewals.find((item) => item.productId === productId) ?? null;
-      const [quote, last] = await Promise.all([
-        paymentService.quote(
-          userId,
-          [{ productId, quantity: 1, variantId: renewal?.variantId ?? null }],
-          now,
-        ),
-        lastRenewalOf(userId, productId),
-      ]);
-      const line = quote.lines[0];
-      // A failed charge is tried again later than the first date.
-      const retryAt =
-        renewal?.status === "active" && renewal.failures > 0
-          ? renewal.nextAttemptAt
-          : null;
-      return {
-        productId,
-        name,
-        paidUntil: until?.toISOString() ?? null,
-        renewal,
-        chargeAt: until
-          ? (retryAt ??
-            chargeAtOf(until, line?.durationDays ?? null).toISOString())
-          : null,
-        confirming: last?.state === "open",
-        price:
-          line && !line.problem
-            ? {
-                amount: line.amount,
-                currency: quote.currency,
-                durationDays: line.durationDays,
-              }
+    rows.map(
+      async ({ key, productId, slot }): Promise<SubscriptionRenewalOutDto> => {
+        const name = nameOf.get(productId)!;
+        const until = paidUntil.get(key) ?? null;
+        const renewal =
+          renewals.find(
+            (item) => item.productId === productId && item.slot === slot,
+          ) ?? null;
+        const [quote, last] = await Promise.all([
+          paymentService.quote(
+            userId,
+            [
+              {
+                productId,
+                quantity: 1,
+                variantId: renewal?.variantId ?? null,
+                slot,
+              },
+            ],
+            now,
+          ),
+          lastRenewalOf(userId, productId, slot),
+        ]);
+        const line = quote.lines[0];
+        // A failed charge is tried again later than the first date.
+        const retryAt =
+          renewal?.status === "active" && renewal.failures > 0
+            ? renewal.nextAttemptAt
+            : null;
+        return {
+          productId,
+          slot,
+          site: line?.site ?? null,
+          name,
+          paidUntil: until?.toISOString() ?? null,
+          renewal,
+          chargeAt: until
+            ? (retryAt ??
+              chargeAtOf(until, line?.durationDays ?? null).toISOString())
             : null,
-        variants: (line?.variants ?? []).map((variant) => ({
-          id: variant.id,
-          name: variant.name,
-          price: variant.unitPrice,
-          durationDays: variant.durationDays,
-        })),
-      };
-    }),
+          confirming: last?.state === "open",
+          price:
+            line && !line.problem
+              ? {
+                  amount: line.amount,
+                  currency: quote.currency,
+                  durationDays: line.durationDays,
+                }
+              : null,
+          variants: (line?.variants ?? []).map((variant) => ({
+            id: variant.id,
+            name: variant.name,
+            price: variant.unitPrice,
+            durationDays: variant.durationDays,
+          })),
+        };
+      },
+    ),
   );
   return { card, subscriptions };
 }

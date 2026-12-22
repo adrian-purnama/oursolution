@@ -22,6 +22,8 @@ import deploymentRoutes from "./modules/deployment/deployment.route";
 import { startLapsedSubscriptionSweep } from "./modules/deployment/deployment.scheduler";
 import { deploymentService } from "./modules/deployment/deployment.service";
 import mediaRoutes from "./modules/media/media.route";
+import templateDemoRoutes from "./modules/templateDemo/templateDemo.route";
+import { DEMO_PATH } from "./modules/templateDemo/templateDemo.service";
 import { NotificationModel } from "./models/notification/notification.model";
 import notificationRoutes from "./modules/notification/notification.route";
 import paymentRoutes from "./modules/payment/payment.route";
@@ -69,6 +71,7 @@ function createApp(): Express {
   app.use("/admin", adminRoutes);
   app.use("/app-config", appConfigRoutes);
   app.use("/media", mediaRoutes);
+  app.use(DEMO_PATH, templateDemoRoutes);
   app.use("/products", productRoutes);
   app.use("/payments", paymentRoutes);
   app.use("/me/basket", basketRoutes);

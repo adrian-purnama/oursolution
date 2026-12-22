@@ -19,6 +19,18 @@ describe("normalizeImage", () => {
     assert.equal(meta.height, 256);
   });
 
+  it("keeps a screenshot large enough to read, as WebP", async () => {
+    const input = await sharp({
+      create: { width: 2880, height: 1800, channels: 3, background: "#fff" },
+    })
+      .png()
+      .toBuffer();
+    const out = await normalizeImage(input, { screenshot: true });
+    const { width, height, format } = await sharp(out.buffer).metadata();
+    assert.deepEqual([width, height, format], [1600, 1000, "webp"]);
+    assert.equal(out.contentType, "image/webp");
+  });
+
   it("rejects SVG even though it is an image", async () => {
     const svg = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>alert(1)</script></svg>',

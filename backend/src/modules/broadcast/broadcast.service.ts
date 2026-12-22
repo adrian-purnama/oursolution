@@ -44,6 +44,7 @@ export const DEPLOYMENT_STATE_LABELS: Record<DeploymentState, string> = {
   restarting: "restarting",
   erasing: "deleting data",
   runningCommand: "running a command",
+  applyingTemplate: "adding a template",
   failed: "needs attention",
 };
 

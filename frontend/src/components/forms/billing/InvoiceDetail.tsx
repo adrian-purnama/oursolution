@@ -49,7 +49,8 @@ type State =
   | { status: 'missing'; message: string }
   | { status: 'ready'; payment: Payment }
 
-function paidWith(payment: Payment): string {
+/** How it was paid, in words: "qris", "Midtrans". */
+export function paidWith(payment: Payment): string {
   if (payment.paymentType) return payment.paymentType.replace(/_/g, ' ')
   if (payment.provider === 'paddle') return 'Paddle'
   return payment.provider === 'midtrans' ? 'Midtrans' : payment.provider
@@ -91,9 +92,18 @@ function metaLine(payment: Payment): string {
 export default function InvoiceDetail({
   paymentId,
   admin = false,
+  embedded = false,
+  onGranted,
+  onRetry,
 }: {
   paymentId: string
   admin?: boolean
+  /** Shown inside another flow (the website wizard): no way back to billing. */
+  embedded?: boolean
+  /** Once paid and its products granted; called once. */
+  onGranted?: () => void
+  /** Embedded: the invoice can no longer be paid, start a new one. */
+  onRetry?: () => void
 }) {
   const { refreshAuth } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -102,6 +112,7 @@ export default function InvoiceDetail({
   const [confirmCancel, setConfirmCancel] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const lastStatus = useRef<Payment['status'] | null>(null)
+  const grantedSeen = useRef(false)
   const base = admin
     ? `/admin/payments/${paymentId}`
     : `/me/payments/${paymentId}`
@@ -118,6 +129,19 @@ export default function InvoiceDetail({
         return
       }
       const payment = res.data
+      // Embedded and opened when it can no longer be paid (a link back to
+      // an old invoice): straight to a new checkout, nothing to see here.
+      if (
+        embedded &&
+        onRetry &&
+        lastStatus.current === null &&
+        payment.status !== 'paid' &&
+        (payment.status !== 'pending' ||
+          new Date(payment.expiresAt) <= new Date())
+      ) {
+        onRetry()
+        return
+      }
       if (
         !admin &&
         lastStatus.current === 'pending' &&
@@ -128,6 +152,15 @@ export default function InvoiceDetail({
       }
       lastStatus.current = payment.status
       setState({ status: 'ready', payment })
+      if (payment.status === 'paid' && payment.grantedAt) {
+        if (!grantedSeen.current) {
+          grantedSeen.current = true
+          if (onGranted) {
+            await refreshAuth()
+            onGranted()
+          }
+        }
+      }
     } catch {
       if (!quiet) toast.error(m.common_error_network_short())
     } finally {
@@ -137,6 +170,7 @@ export default function InvoiceDetail({
 
   useEffect(() => {
     lastStatus.current = null
+    grantedSeen.current = false
     setState({ status: 'loading' })
     void load(true)
   }, [base])
@@ -218,7 +252,7 @@ export default function InvoiceDetail({
 
   return (
     <div className="space-y-5 sm:space-y-8">
-      {admin ? null : (
+      {admin || embedded ? null : (
         <Link
           to="/profile"
           search={{ tab: 'billing' }}
@@ -232,7 +266,14 @@ export default function InvoiceDetail({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="font-display text-xl text-[var(--ink)] sm:text-2xl">
+            <h2
+              className={cn(
+                'text-[var(--ink)]',
+                embedded
+                  ? 'text-base font-medium'
+                  : 'font-display text-xl sm:text-2xl',
+              )}
+            >
               {payment.invoiceNumber}
             </h2>
             <PaymentStatusBadge status={payment.status} />
@@ -284,7 +325,10 @@ export default function InvoiceDetail({
       <div
         className={cn(
           'grid gap-5 sm:gap-8',
-          payHere && 'lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start',
+          // Embedded (the website wizard) is too narrow for two columns.
+          payHere &&
+            !embedded &&
+            'lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start',
         )}
       >
         <div className="space-y-4 sm:space-y-5">
@@ -340,12 +384,24 @@ export default function InvoiceDetail({
                   : m.invoice_not_paid()}
             </p>
           ) : null}
+
+          {onRetry &&
+          payment.status !== 'paid' &&
+          (payment.status !== 'pending' ||
+            new Date(payment.expiresAt) <= new Date()) ? (
+            <Button type="button" variant="outline" onClick={onRetry}>
+              {m.invoice_try_again()}
+            </Button>
+          ) : null}
         </div>
 
         {payHere ? (
           <section
             aria-label={m.invoice_pay_aria()}
-            className="order-first overflow-hidden rounded-xl border border-[var(--line)] bg-white lg:order-none"
+            className={cn(
+              'order-first overflow-hidden rounded-xl border border-[var(--line)] bg-white',
+              !embedded && 'lg:order-none',
+            )}
           >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
               <p className="text-sm font-medium text-[var(--ink)]">

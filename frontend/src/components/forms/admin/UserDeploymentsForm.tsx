@@ -1,6 +1,7 @@
 import { ArrowLeft } from 'lucide-react'
 import DeploymentList from '#/components/forms/deployment/DeploymentList'
 import DeploymentPanel from '#/components/forms/deployment/DeploymentPanel'
+import { parseDeploymentRef } from '#/lib/deployment'
 import { hintClassName } from '#/lib/ui-classes'
 
 /**
@@ -14,13 +15,14 @@ export default function UserDeploymentsForm({
   onOpen,
 }: {
   userId: string
-  /** The product whose deployment is open, or null for the list. */
+  /** The open deployment's ref (see deploymentRef), or null for the list. */
   open: string | null
-  onOpen: (productId: string | null) => void
+  onOpen: (ref: string | null) => void
 }) {
   const apiBase = `/admin/users/${userId}/deployments`
 
   if (open) {
+    const { productId, slot } = parseDeploymentRef(open)
     return (
       <div>
         <button
@@ -31,7 +33,13 @@ export default function UserDeploymentsForm({
           <ArrowLeft className="size-4" aria-hidden />
           All deployments
         </button>
-        <DeploymentPanel key={open} apiBase={apiBase} productId={open} admin />
+        <DeploymentPanel
+          key={open}
+          apiBase={apiBase}
+          productId={productId}
+          slot={slot}
+          admin
+        />
       </div>
     )
   }

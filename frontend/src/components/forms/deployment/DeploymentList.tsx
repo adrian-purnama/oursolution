@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
+import toast from 'react-hot-toast'
 import { ProductMark } from '#/components/ProductBadge'
 import BulkDeploymentActions, {
   bulkKey,
@@ -14,6 +15,14 @@ import {
 } from '#/components/forms/deployment/ServiceStatus'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '#/components/ui/tabs'
 import { apiFetch } from '#/lib/api'
 import ExpiryNotice from '#/components/forms/deployment/ExpiryNotice'
@@ -23,10 +32,13 @@ import {
   formatDate,
   formatDaysLeft,
   formatUptime,
+  deploymentTitle,
+  refOf,
 } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
+import { cancelWebsiteDraft, websiteLabel } from '#/lib/website'
 import { m } from '#/paraglide/messages'
 
 const REFRESH_MS = 60_000
@@ -65,7 +77,7 @@ function CardShell({
   children,
 }: {
   deployment: Deployment
-  onSelect?: (productId: string) => void
+  onSelect?: (ref: string) => void
   children: ReactNode
 }) {
   if (onSelect) {
@@ -74,10 +86,23 @@ function CardShell({
         type="button"
         data-tour="service"
         className={CARD_CLASS}
-        onClick={() => onSelect(deployment.product.id)}
+        onClick={() => onSelect(refOf(deployment))}
       >
         {children}
       </button>
+    )
+  }
+  if (deployment.product.website) {
+    return (
+      <Link
+        to="/dashboard/websites/$productId"
+        params={{ productId: deployment.product.id }}
+        search={deployment.slot ? { slot: deployment.slot } : {}}
+        data-tour="service"
+        className={CARD_CLASS}
+      >
+        {children}
+      </Link>
     )
   }
   return (
@@ -97,7 +122,7 @@ function ServiceCard({
   onSelect,
 }: {
   deployment: Deployment
-  onSelect?: (productId: string) => void
+  onSelect?: (ref: string) => void
 }) {
   const status = deployment.status.at(0)
   const expiry = expiryOf(deployment)
@@ -109,9 +134,16 @@ function ServiceCard({
           className="size-10 rounded-lg"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{deployment.product.name}</p>
+          <p className="truncate font-medium">
+            {deployment.site
+              ? websiteLabel(deployment.site.name)
+              : deployment.product.name}
+          </p>
           <p className={`truncate text-sm ${hintClassName}`}>
-            {deployment.hosts.at(0) ?? m.dep_list_no_address()}
+            {deployment.hosts.at(0) ??
+              (deployment.site
+                ? deployment.product.name
+                : m.dep_list_no_address())}
           </p>
         </div>
         <StateBadge state={deployment.state} />
@@ -185,7 +217,7 @@ export default function DeploymentList({
   bulkUserId,
 }: {
   apiBase?: string
-  onSelect?: (productId: string) => void
+  onSelect?: (ref: string) => void
   admin?: boolean
   /** Admin: whose deployments, so they can be selected and acted on at once. */
   bulkUserId?: string
@@ -238,10 +270,36 @@ export default function DeploymentList({
       </p>
     )
   }
-  if (deployments.length === 0 && admin) {
+  // Websites still being set up get their own section, not "expired".
+  const unfinished = admin ? [] : deployments.filter(isUnfinishedWebsite)
+  const services = admin
+    ? deployments
+    : deployments.filter((item) => !isUnfinishedWebsite(item))
+  const withUnfinished = (node: ReactNode) =>
+    unfinished.length > 0 ? (
+      <div className="space-y-6">
+        <UnfinishedWebsites
+          websites={unfinished}
+          onCancelled={() => void load(true)}
+        />
+        {node}
+      </div>
+    ) : (
+      node
+    )
+
+  if (services.length === 0 && admin) {
     return <p className={hintClassName}>{m.dep_list_user_none()}</p>
   }
-  if (deployments.length === 0) {
+  if (services.length === 0 && unfinished.length > 0) {
+    return (
+      <UnfinishedWebsites
+        websites={unfinished}
+        onCancelled={() => void load(true)}
+      />
+    )
+  }
+  if (services.length === 0) {
     return (
       <div className={`${cardClassName} px-5 py-10 text-center`}>
         <p className="font-medium">{m.dep_list_none_title()}</p>
@@ -257,10 +315,17 @@ export default function DeploymentList({
 
   const selection: Selection | undefined = bulkUserId
     ? {
-        has: (productId) => selected.has(bulkKey(bulkUserId, productId)),
-        toggle: (productId, on) => {
+        has: (deployment) =>
+          selected.has(
+            bulkKey(bulkUserId, deployment.product.id, deployment.slot),
+          ),
+        toggle: (deployment, on) => {
           const next = new Set(selected)
-          const key = bulkKey(bulkUserId, productId)
+          const key = bulkKey(
+            bulkUserId,
+            deployment.product.id,
+            deployment.slot,
+          )
           if (on) next.add(key)
           else next.delete(key)
           setSelected(next)
@@ -270,16 +335,17 @@ export default function DeploymentList({
 
   const expired = admin
     ? []
-    : deployments.filter((item) => expiryOf(item)?.kind === 'expired')
+    : services.filter((item) => expiryOf(item)?.kind === 'expired')
   if (expired.length === 0) {
-    return (
+    return withUnfinished(
       <div className="space-y-4">
         {bulkUserId ? (
           <BulkDeploymentActions
-            shown={deployments.map((item) => ({
-              key: bulkKey(bulkUserId, item.product.id),
+            shown={services.map((item) => ({
+              key: bulkKey(bulkUserId, item.product.id, item.slot),
               userId: bulkUserId,
               productId: item.product.id,
+              slot: item.slot,
             }))}
             selected={selected}
             onSelectedChange={setSelected}
@@ -287,17 +353,17 @@ export default function DeploymentList({
           />
         ) : null}
         <Overview
-          deployments={deployments}
+          deployments={services}
           onSelect={onSelect}
           admin={admin}
           selection={selection}
         />
-      </div>
+      </div>,
     )
   }
-  const active = deployments.filter((item) => !expired.includes(item))
+  const active = services.filter((item) => !expired.includes(item))
 
-  return (
+  return withUnfinished(
     <Tabs defaultValue="active">
       <TabsList className="mb-4">
         <TabsTrigger value="active">
@@ -324,14 +390,144 @@ export default function DeploymentList({
       <TabsContent value="expired">
         <ServiceGrid deployments={expired} onSelect={onSelect} />
       </TabsContent>
-    </Tabs>
+    </Tabs>,
+  )
+}
+
+/** A website never turned on yet: paid for or not, it is still set up. */
+function isUnfinishedWebsite(deployment: Deployment): boolean {
+  return deployment.site?.draft === true
+}
+
+/** Websites left halfway in the wizard, each with a way back in. */
+function UnfinishedWebsites({
+  websites,
+  onCancelled,
+}: {
+  websites: Deployment[]
+  onCancelled: () => void
+}) {
+  const [cancelling, setCancelling] = useState<Deployment | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  async function cancel(website: Deployment) {
+    setBusy(true)
+    try {
+      const response = await cancelWebsiteDraft(
+        website.product.id,
+        website.slot,
+      )
+      if (!response.success) {
+        toast.error(response.message || m.dep_list_unfinished_cancel_failed())
+        return
+      }
+      toast.success(m.dep_list_unfinished_cancelled())
+      setCancelling(null)
+      onCancelled()
+    } catch {
+      toast.error(m.common_error_network_short())
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="space-y-3">
+      <h2 className="text-sm font-medium">{m.dep_list_unfinished_title()}</h2>
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
+        {websites.map((website) => (
+          <li
+            key={refOf(website)}
+            className={`${cardClassName} flex items-center gap-3 p-4`}
+          >
+            <ProductMark
+              product={website.product}
+              className="size-10 rounded-lg"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">
+                {websiteLabel(website.site?.name ?? '')}
+              </p>
+              <p className={`truncate text-sm ${hintClassName}`}>
+                {website.entitled
+                  ? m.dep_list_unfinished_paid()
+                  : m.dep_list_unfinished_unpaid()}
+              </p>
+            </div>
+            <Button asChild size="sm">
+              <Link
+                to="/websites/new"
+                search={{
+                  slot: website.slot,
+                  step: website.entitled ? 'activate' : 'payment',
+                }}
+                className="no-underline"
+              >
+                {m.dep_list_unfinished_continue()}
+              </Link>
+            </Button>
+            {/* Paid time is never thrown away: a paid one is turned on instead. */}
+            {website.entitled ? null : (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setCancelling(website)}
+              >
+                {m.dep_list_unfinished_cancel()}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <Dialog
+        open={cancelling !== null}
+        onOpenChange={(open) => {
+          if (!open && !busy) setCancelling(null)
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {m.dep_list_unfinished_cancel_title({
+                name: websiteLabel(cancelling?.site?.name ?? ''),
+              })}
+            </DialogTitle>
+            <DialogDescription>
+              {m.dep_list_unfinished_cancel_copy()}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setCancelling(null)}
+            >
+              {m.dep_list_unfinished_keep()}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => cancelling && void cancel(cancelling)}
+            >
+              {busy
+                ? m.dep_list_unfinished_cancelling()
+                : m.dep_list_unfinished_cancel()}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </section>
   )
 }
 
 /** Admin: which cards are ticked for a bulk action. */
 type Selection = {
-  has: (productId: string) => boolean
-  toggle: (productId: string, on: boolean) => void
+  has: (deployment: Deployment) => boolean
+  toggle: (deployment: Deployment, on: boolean) => void
 }
 
 function ServiceGrid({
@@ -340,23 +536,25 @@ function ServiceGrid({
   selection,
 }: {
   deployments: Deployment[]
-  onSelect?: (productId: string) => void
+  onSelect?: (ref: string) => void
   selection?: Selection
 }) {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4">
       {deployments.map((deployment) => (
         <li
-          key={deployment.product.id}
+          key={refOf(deployment)}
           className={cn('min-w-0', selection && 'flex items-start gap-3')}
         >
           {selection ? (
             <Checkbox
               className="mt-5 bg-white"
-              checked={selection.has(deployment.product.id)}
-              aria-label={m.dep_list_select({ name: deployment.product.name })}
+              checked={selection.has(deployment)}
+              aria-label={m.dep_list_select({
+                name: deploymentTitle(deployment),
+              })}
               onCheckedChange={(checked) =>
-                selection.toggle(deployment.product.id, checked === true)
+                selection.toggle(deployment, checked === true)
               }
             />
           ) : null}
@@ -377,7 +575,7 @@ function Overview({
   selection,
 }: {
   deployments: Deployment[]
-  onSelect?: (productId: string) => void
+  onSelect?: (ref: string) => void
   admin: boolean
   selection?: Selection
 }) {

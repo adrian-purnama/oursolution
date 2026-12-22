@@ -22,6 +22,8 @@ export type SavedCard = {
 export type AutoRenewal = {
   id: string
   productId: string
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
   /** Null when the product is gone. */
   productName: string | null
   status: AutoRenewalStatus
@@ -41,6 +43,10 @@ export type AutoRenewal = {
 /** A subscription the user has now, and how it renews. */
 export type SubscriptionRenewal = {
   productId: string
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
+  /** Website products: the website it renews. */
+  site: { slot: number; name: string } | null
   name: string
   /** Null: the time never ends. */
   paidUntil: string | null

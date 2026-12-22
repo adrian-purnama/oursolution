@@ -1,8 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { getToken } from '#/context/authContext'
-import { apiFetch } from '#/lib/api'
+import { apiDownload, apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
-import { API_BASE_URL } from '#/lib/config'
 import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
 import type {
@@ -19,6 +18,8 @@ export type CheckoutItem = {
   variantId?: string | null
   applyVariant?: VariantApplyMode
   placement?: CheckoutPlacement
+  /** Website products: which of the user's websites; missing is the first. */
+  slot?: number
 }
 
 /** A variant a checkout line could buy, priced now. */
@@ -54,6 +55,8 @@ export type CheckoutLine = {
   placement: CheckoutPlacement | null
   /** Switching now: what it does. */
   switch: CheckoutSwitch | null
+  /** Website products: the website it pays for. */
+  site: { slot: number; name: string } | null
   /** Why it cannot be bought now, or null. */
   problem: string | null
 }
@@ -145,6 +148,8 @@ export type PaymentItem = {
   quantity: number
   durationDays: number | null
   variantId: string | null
+  /** Website lines: which of the user's websites. */
+  slot: number | null
   amount: number
 }
 
@@ -261,30 +266,9 @@ export function periodLabel(
     : m.pay_period_single({ days: durationDays })
 }
 
-/** Save an invoice PDF; the API needs the bearer token, so a plain link won't do. */
+/** Save an invoice PDF. */
 export async function downloadInvoice(path: string, filename: string) {
-  const headers = new Headers()
-  const token = getToken()
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  const response = await fetch(`${API_BASE_URL}${path}`, { headers })
-  if (!response.ok) {
-    let message: string = m.pay_invoice_download_failed()
-    try {
-      const body = (await response.json()) as ApiResponse<null>
-      message = body.message || message
-    } catch {
-      // Not JSON: keep the generic message.
-    }
-    throw new Error(message)
-  }
-  const url = URL.createObjectURL(await response.blob())
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  URL.revokeObjectURL(url)
+  await apiDownload(path, filename, m.pay_invoice_download_failed())
 }
 
 /* ---- Basket count, shared by the header and the buy buttons ---- */

@@ -1,4 +1,5 @@
-import type { HydratedDocument } from "mongoose";
+import { randomUUID } from "node:crypto";
+import { Types, type HydratedDocument } from "mongoose";
 import type {
   AdminDeploymentRowOutDto,
   DeploymentBulkInDto,
@@ -12,22 +13,28 @@ import type {
   DeploymentVariableOutDto,
   DeploymentVariantOutDto,
   ServiceStatusOutDto,
+  SetWebsiteTemplateOutDto,
+  UseTemplateInDto,
   VariantRefOutDto,
+  WebsiteStatusDto,
 } from "../../dto/deployment.dto";
 import { env } from "../../environment/env";
 import { logger } from "../../logger/logger";
 import type {
   DeploymentInterface,
   DeploymentMonitor,
+  DeploymentTemplate,
 } from "../../models/deployment/deployment.interface";
 import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { DeploymentChangeModel } from "../../models/deploymentChange/deploymentChange.model";
 import type {
   DeploymentRunInterface,
   RunAction,
+  TemplateUse,
 } from "../../models/deploymentRun/deploymentRun.interface";
 import { DeploymentRunModel } from "../../models/deploymentRun/deploymentRun.model";
 import {
+  INSTATIC_MANAGER_TOKEN,
   isCustomerSet,
   isSetOnce,
   type DeploymentCommand,
@@ -35,6 +42,8 @@ import {
   type ProductDeployment,
   type ProductInterface,
 } from "../../models/product/product.interface";
+import type { PaymentOutDto } from "../../dto/payment.dto";
+import { PaymentModel } from "../../models/payment/payment.model";
 import { ProductModel } from "../../models/product/product.model";
 import type { UserInterface } from "../../models/user/user.interface";
 import { UserModel } from "../../models/user/user.model";
@@ -51,6 +60,7 @@ import {
   updateStatusOf,
   type OverridesInput,
   type UpdateStatus,
+  deploymentSecret,
   usernameFromEmail,
   type BuiltInVariable,
   type ResolvedDeployment,
@@ -65,18 +75,52 @@ import {
   type CustomerFolders,
 } from "../../utils/deploymentFolders";
 import { cloudflareService } from "../cloudflare/cloudflare.service";
-import { dokployService } from "../dokploy/dokploy.service";
+import {
+  dokployService,
+  DokployUnreachableError,
+  outsideStageMessage,
+  type DokployEnvironment,
+} from "../dokploy/dokploy.service";
 import { waitUntilAnswering } from "./deployment.readiness";
 import { entitlementService } from "../entitlement/entitlement.service";
 import { mailer } from "../mail/mail.service";
 import { notificationService } from "../notification/notification.service";
-import { noticesOf, toProductSummary } from "../product/product.service";
+import {
+  isWebsite,
+  noticesOf,
+  productService,
+  toProductSummary,
+} from "../product/product.service";
+import {
+  FIRST_SLOT,
+  firstFreeSlot,
+  siteNameOf,
+  slotFilter,
+  slotOf,
+  type Slot,
+} from "../../utils/slot";
+import { websiteSetupProblem } from "../../validation/product";
+import { purchaseService } from "../purchase/purchase.service";
+import {
+  paidInvoicesForWebsite,
+  paymentService,
+} from "../payment/payment.service";
+import { neverTurnedOn } from "./websiteName";
 import {
   deploymentFor,
   variantIdOf,
   variantOf,
   type ResolvedVariant,
 } from "../product/product.variants";
+import {
+  InstaticRefusal,
+  InstaticSite,
+  instaticSiteUrl,
+  type InstaticInvitation,
+} from "../siteSetup/instaticSite";
+import { websiteTemplateService } from "../websiteTemplate/websiteTemplate.service";
+import { templateBranchName, templateProblemFor } from "./deployment.templates";
+import { publicFetch } from "../siteSetup/publicFetch";
 import { uptimeKumaService } from "../uptimeKuma/uptimeKuma.service";
 import {
   userProductService,
@@ -92,6 +136,7 @@ import {
   mayBeRunning,
   nextAllowedStart,
   PIPELINES,
+  pipelineFor,
   shouldAutoApplyVariant,
   shouldAutoTurnOff,
   START_HISTORY_MS,
@@ -144,6 +189,11 @@ const OWNER_MESSAGES: Partial<
       "Everything stored in your service was erased and the service was removed. Turn it on to start afresh.",
     failed: (name) => `${name}'s data could not be erased`,
   },
+  template: {
+    done: () => "Your template is ready",
+    doneBody: "It was added to your website. Open your website to see it.",
+    failed: () => "Your template could not be added",
+  },
 };
 
 /**
@@ -163,8 +213,18 @@ const RUNS_SHOWN = 5;
 /** How many override changes the admin view lists, newest first. */
 const CHANGES_SHOWN = 50;
 const MAX_SUFFIX = 9999;
+/** A website draft nobody paid for or turned on is deleted after this. */
+export const WEBSITE_DRAFT_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
 /** How many deployments a sync checks at the same time. */
 const SYNC_CONCURRENCY = 4;
+
+/** Thrown for a service in a Dokploy environment this build does not control. */
+export class OutsideStageError extends UserError {
+  constructor(environmentName: string) {
+    super(outsideStageMessage(environmentName), 409);
+  }
+}
 
 /** Thrown when another run holds the deployment. */
 export class DeploymentBusyError extends UserError {
@@ -198,15 +258,20 @@ function valuesOf(deployment: DeploymentDoc | null): Record<string, string> {
   );
 }
 
+/** The built-in variables of one deployment: `slot` tells websites apart. */
 function builtInsFor(
   user: UserDoc,
   username: string,
+  productId: string,
+  slot: Slot = FIRST_SLOT,
 ): Record<BuiltInVariable, string> {
   return {
     USERNAME: username,
+    SITE: siteNameOf(username, slot),
     EMAIL: user.email,
     USER_ID: user.id,
     DOMAIN: env.deployDomain ?? "",
+    SECRET: deploymentSecret(env.deploySecret, user.id, productId, slot),
   };
 }
 
@@ -264,6 +329,8 @@ function updateOf(
   const builtIns = builtInsFor(
     user,
     user.deployUsername ?? usernameFromEmail(user.email),
+    product.id,
+    slotOf(deployment.slot),
   );
   const expected = fingerprintOf(
     composeFileOf(overridesOf(deployment), variantCompose),
@@ -272,8 +339,63 @@ function updateOf(
   return updateStatusOf(deployment.pushed, expected);
 }
 
+/** The Owner of every website we host: us. Signs in with one-time links. */
+function siteOwnerEmail(): string {
+  return env.siteOwnerEmail ?? `sites@${env.deployDomain ?? "localhost"}`;
+}
+
+/** A choice of template that is not on the site yet. */
+function newTemplateChoice(productId: Types.ObjectId): DeploymentTemplate {
+  return {
+    productId,
+    applyId: randomUUID(),
+    appliedAt: null,
+    problem: null,
+  };
+}
+
+function templateIsPaid(): UserError {
+  return new UserError(
+    "This website and its template are paid for, so the template can't be changed. Once the website is on, you can use other templates in a branch",
+    409,
+  );
+}
+
+/** What a run is about besides its action. */
+interface RunSubject {
+  command?: DeploymentCommand;
+  template?: TemplateUse;
+}
+
+/** The website's Manager API, on its first domain's public host. */
+function instaticSiteOf(
+  deployment: DeploymentDoc,
+  resolved: ResolvedDeployment,
+): { site: InstaticSite; host: string } {
+  if (!deployment.dokploy) throw new Error("Nothing has been deployed yet");
+  const domain = resolved.domains[0];
+  if (!domain) throw new Error("The website has no domain");
+  const token = resolved.env[INSTATIC_MANAGER_TOKEN] ?? "";
+  // Instatic refuses tokens shorter than 32 characters.
+  if (token.length < 32) {
+    throw new Error(
+      "INSTATIC_MANAGER_TOKEN is empty or short: set DEPLOY_SECRET in the backend .env (32 characters or more)",
+    );
+  }
+  return {
+    site: new InstaticSite(instaticSiteUrl(domain.host), token, publicFetch),
+    host: domain.host,
+  };
+}
+
 /** A customer nobody is: "-" can never be a USERNAME or a user ID. */
-const NOBODY = { USERNAME: "-", EMAIL: "-@-", USER_ID: "-" };
+const NOBODY = {
+  USERNAME: "-",
+  SITE: "-",
+  EMAIL: "-@-",
+  USER_ID: "-",
+  SECRET: "-",
+};
 
 /**
  * The host folders that hold this customer's data only, which an erase
@@ -313,6 +435,15 @@ function toRunOut(run: RunDoc, view: DeploymentView): DeploymentRunOutDto {
     finishedAt: run.finishedAt?.toISOString() ?? null,
     automatic: run.startedBy === null,
     commandLabel: run.command?.label ?? null,
+    template: run.template
+      ? {
+          id: String(run.template.productId),
+          name: run.template.name,
+          target: run.template.target,
+          branchName: run.template.branchName,
+          problem: run.template.problem,
+        }
+      : null,
     steps: run.steps.map((step) => ({
       key: step.key,
       label: step.label,
@@ -399,7 +530,10 @@ export class DeploymentService {
 
   // ---------------------------------------------------------------- reading
 
-  /** The user's deployable subscriptions, and any they deployed before. */
+  /**
+   * The user's deployable subscriptions, and any they deployed before: one
+   * per product, and one per website (drafts too) for website products.
+   */
   async list(
     userId: string,
     view: DeploymentView,
@@ -407,31 +541,44 @@ export class DeploymentService {
     const user = await this.loadUser(userId);
     const [active, records] = await Promise.all([
       userProductService.getActiveProducts(userId),
-      DeploymentModel.find({ userId }).exec(),
+      DeploymentModel.find({ userId }).sort({ slot: 1 }).exec(),
     ]);
-    const entitled = new Set(active.map((product) => product.id));
-    const recordFor = new Map(
-      records.map((record) => [String(record.productId), record]),
-    );
+    const someRunning = new Set(active.map((product) => product.id));
+    const recordsOf = new Map<string, DeploymentDoc[]>();
+    for (const record of records) {
+      const key = String(record.productId);
+      recordsOf.set(key, [...(recordsOf.get(key) ?? []), record]);
+    }
     const products = await ProductModel.find({
-      _id: { $in: [...entitled, ...recordFor.keys()] },
+      _id: { $in: [...someRunning, ...recordsOf.keys()] },
       kind: "subscription",
     })
       .sort({ name: 1 })
       .exec();
 
+    const shown: { product: ProductDoc; record: DeploymentDoc | null }[] = [];
+    for (const product of products) {
+      const own = recordsOf.get(product.id) ?? [];
+      if (!product.deployment && own.length === 0) continue;
+      // A subscription never deployed has no record yet: its first slot.
+      const hasFirst = own.some((record) => slotOf(record.slot) === FIRST_SLOT);
+      if (!hasFirst && someRunning.has(product.id)) {
+        shown.push({ product, record: null });
+      }
+      for (const record of own) shown.push({ product, record });
+    }
+
     return Promise.all(
-      products
-        .filter((product) => product.deployment || recordFor.has(product.id))
-        .map((product) =>
-          this.toOut(
-            user,
-            product,
-            recordFor.get(product.id) ?? null,
-            entitled.has(product.id),
-            view,
-          ),
-        ),
+      shown.map(async ({ product, record }) => {
+        const slot = record ? slotOf(record.slot) : FIRST_SLOT;
+        const entitled = await entitlementService.canRunService(
+          userId,
+          product.id,
+          new Date(),
+          slot,
+        );
+        return this.toOut(user, product, record, entitled, view, slot);
+      }),
     );
   }
 
@@ -461,6 +608,8 @@ export class DeploymentService {
         const entitled = await entitlementService.canRunService(
           user.id,
           product.id,
+          new Date(),
+          slotOf(record.slot),
         );
         const deployment = await this.toOut(
           user,
@@ -479,19 +628,27 @@ export class DeploymentService {
     userId: string,
     productId: string,
     view: DeploymentView,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
     const [user, product] = await Promise.all([
       this.loadUser(userId),
       this.loadProduct(productId),
     ]);
     const [deployment, entitled] = await Promise.all([
-      DeploymentModel.findOne({ userId, productId }).exec(),
-      entitlementService.canRunService(userId, productId),
+      DeploymentModel.findOne({
+        userId,
+        productId,
+        ...slotFilter(slot),
+      }).exec(),
+      entitlementService.canRunService(userId, productId, new Date(), slot),
     ]);
+    if (!deployment && slot !== FIRST_SLOT) {
+      throw new UserError("That website does not exist", 404);
+    }
     if (!deployment && (!product.deployment || !entitled)) {
       throw new Error("This subscription has nothing to deploy");
     }
-    return this.toOut(user, product, deployment, entitled, view);
+    return this.toOut(user, product, deployment, entitled, view, slot);
   }
 
   // ---------------------------------------------------------------- writing
@@ -508,14 +665,15 @@ export class DeploymentService {
     productId: string,
     values: Record<string, string>,
     view: DeploymentView,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
     const product = await this.loadProduct(productId);
     const variables =
-      (await this.settingsFor(userId, product))?.variables ?? [];
+      (await this.settingsFor(userId, product, slot))?.variables ?? [];
     const visibilityOf = new Map(
       variables.map((variable) => [variable.key, variable.visibility]),
     );
-    const deployment = await this.findOrCreate(userId, productId);
+    const deployment = await this.findOrCreate(userId, productId, slot);
     const merged = valuesOf(deployment);
     // A customer sees an admin's override as the value. Sending it back
     // unchanged keeps the override; changing it replaces it, which is logged.
@@ -523,7 +681,12 @@ export class DeploymentService {
     const user =
       view === "customer" ? await UserModel.findById(userId).exec() : null;
     const builtIns = user
-      ? builtInsFor(user, user.deployUsername ?? usernameFromEmail(user.email))
+      ? builtInsFor(
+          user,
+          user.deployUsername ?? usernameFromEmail(user.email),
+          productId,
+          slot,
+        )
       : null;
     const replaced: { key: string; before: string; after: string }[] = [];
 
@@ -588,7 +751,7 @@ export class DeploymentService {
         "updateValues",
       );
     }
-    return this.get(userId, productId, view);
+    return this.get(userId, productId, view, slot);
   }
 
   /**
@@ -601,11 +764,12 @@ export class DeploymentService {
     productId: string,
     input: OverridesInput,
     adminId: string,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
     const problem = overridesProblem(input);
     if (problem) throw new Error(problem);
     await this.loadProduct(productId);
-    const deployment = await this.findOrCreate(userId, productId);
+    const deployment = await this.findOrCreate(userId, productId, slot);
     const changes = diffOverrides(overridesOf(deployment), input);
     if (changes.length > 0) {
       const admin = await UserModel.findById(adminId).exec();
@@ -630,7 +794,7 @@ export class DeploymentService {
         "updateOverrides",
       );
     }
-    return this.get(userId, productId, "admin");
+    return this.get(userId, productId, "admin", slot);
   }
 
   /**
@@ -644,26 +808,33 @@ export class DeploymentService {
     action: RunAction,
     startedBy: string,
     view: DeploymentView,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
     const product = await this.loadProduct(productId);
-    const entitled = await entitlementService.canRunService(userId, productId);
+    const entitled = await entitlementService.canRunService(
+      userId,
+      productId,
+      new Date(),
+      slot,
+    );
 
     if (action === "wipe") {
       if (view !== "admin") throw new Error("Only an admin can delete data");
       const existing = await DeploymentModel.findOne({
         userId,
         productId,
+        ...slotFilter(slot),
       }).exec();
       if (!existing)
         throw new Error("It was never deployed, so there is no data");
-      const out = await this.get(userId, productId, "admin");
+      const out = await this.get(userId, productId, "admin", slot);
       const blocker = out.internal?.wipe.reason ?? "Data cannot be deleted";
       if (!out.internal?.wipe.allowed) throw new Error(blocker);
       await this.launch(existing, "wipe", startedBy);
-      return this.get(userId, productId, view);
+      return this.get(userId, productId, view, slot);
     }
 
-    const deployment = await this.findOrCreate(userId, productId);
+    const deployment = await this.findOrCreate(userId, productId, slot);
 
     if (action !== "turnOff" && !entitled) {
       if (mayBeRunning(deployment.state)) {
@@ -689,14 +860,15 @@ export class DeploymentService {
     if (action !== "turnOff" && !product.deployment) {
       throw new Error("This product has nothing to deploy");
     }
+    if (action === "deploy") await this.assertTemplateOwned(deployment);
     if (action === "deploy" || action === "redeploy") {
       this.assertFilled(
-        (await this.settingsFor(userId, product))?.variables ?? [],
+        (await this.settingsFor(userId, product, slot))?.variables ?? [],
         deployment,
       );
     }
     if (action === "erase") {
-      const out = await this.get(userId, productId, "admin");
+      const out = await this.get(userId, productId, "admin", slot);
       if (!out.actions.includes("erase")) {
         throw new Error(
           "This service keeps no data in a folder of its own, so there is nothing to erase",
@@ -709,7 +881,7 @@ export class DeploymentService {
     }
 
     await this.launch(deployment, action, startedBy);
-    return this.get(userId, productId, view);
+    return this.get(userId, productId, view, slot);
   }
 
   /**
@@ -722,11 +894,16 @@ export class DeploymentService {
     commandId: string,
     startedBy: string,
     view: DeploymentView,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
     const product = await this.loadProduct(productId);
     const [deployment, entitled] = await Promise.all([
-      DeploymentModel.findOne({ userId, productId }).exec(),
-      entitlementService.canRunService(userId, productId),
+      DeploymentModel.findOne({
+        userId,
+        productId,
+        ...slotFilter(slot),
+      }).exec(),
+      entitlementService.canRunService(userId, productId, new Date(), slot),
     ]);
     // The commands of the variant that runs, not the one paid for next.
     const command = deploymentFor(
@@ -749,18 +926,704 @@ export class DeploymentService {
       await this.assertWithinLimits(deployment, "command", startedBy);
     }
 
-    await this.launch(deployment, "command", startedBy, command);
-    return this.get(userId, productId, view);
+    await this.launch(deployment, "command", startedBy, { command });
+    return this.get(userId, productId, view, slot);
+  }
+
+  /**
+   * Emails the customer a new link to choose their website's password;
+   * the old link stops working. Refused once they have chosen one.
+   */
+  async sendWebsiteInvitation(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<void> {
+    const { deployment, user, site, host } = await this.runningWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    const invitation = await this.reissueInvitation(site, user.email, host);
+    const sent = await mailer.sendWebsiteInvitation(user.email, {
+      siteAddress: host,
+      link: invitation.link,
+      expiresAt: new Date(invitation.expiresAt),
+    });
+    if (!sent) {
+      logger.warn(
+        `Deployment ${deployment.id}: the website invitation email could not be sent`,
+        SOURCE,
+        "sendWebsiteInvitation",
+      );
+      throw new UserError("The email could not be sent. Try again later", 502);
+    }
+  }
+
+  /**
+   * A new link to choose the website's password, handed straight to the
+   * signed-in customer instead of emailed; the old link stops working.
+   * The link is a credential: never log it.
+   */
+  async websitePasswordLink(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<{ url: string; expiresAt: string }> {
+    const { user, site, host } = await this.runningWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    const invitation = await this.reissueInvitation(site, user.email, host);
+    return { url: invitation.link, expiresAt: invitation.expiresAt };
+  }
+
+  /**
+   * A link to choose a new website password when the customer forgot
+   * theirs. Handed to them signed in here, so no email is needed: we
+   * already know who they are. Single use, valid one hour. The link is a
+   * credential: never log it.
+   */
+  async websitePasswordReset(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<{ url: string; expiresAt: string }> {
+    const { deployment, user, site } = await this.runningWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    try {
+      const link = await site.passwordResetLink(user.email);
+      return { url: link.link, expiresAt: link.expiresAt };
+    } catch (error) {
+      if (error instanceof InstaticRefusal && error.code === "not-active") {
+        throw new UserError(
+          "You haven't chosen a password yet. Use the link to choose one",
+          409,
+        );
+      }
+      if (
+        error instanceof InstaticRefusal &&
+        error.code === "needs-bootstrap"
+      ) {
+        throw new UserError(
+          "Your website is not set up yet. Turn it on again from this page",
+          409,
+        );
+      }
+      // Also a site on a version from before this call (it answers 404).
+      logger.warn(
+        `Deployment ${deployment.id}: the website did not make a reset link (${error instanceof Error ? error.message : String(error)})`,
+        SOURCE,
+        "websitePasswordReset",
+      );
+      throw new UserError(
+        "Your website couldn't make a reset link right now. Try again in a minute, or contact us",
+        502,
+      );
+    }
+  }
+
+  /** Reissues the customer's invitation, with the site's refusals in words. */
+  private async reissueInvitation(
+    site: InstaticSite,
+    email: string,
+    host: string,
+  ): Promise<InstaticInvitation> {
+    try {
+      return await site.reissueInvitation(email);
+    } catch (error) {
+      if (error instanceof InstaticRefusal && error.code === "already-active") {
+        throw new UserError(
+          `You have already chosen your password. Sign in at https://${host}/admin, or use "Forgot your password?" on this page`,
+          409,
+        );
+      }
+      if (
+        error instanceof InstaticRefusal &&
+        error.code === "needs-bootstrap"
+      ) {
+        throw new UserError(
+          "Your website is not set up yet. Turn it on again from this page",
+          409,
+        );
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * Whether the customer has chosen their website's password, asked of the
+   * site itself on every call. A site that does not answer gives
+   * `reachable: false`, never an error: the dashboard just cannot say.
+   */
+  async websiteStatus(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<WebsiteStatusDto> {
+    const { deployment, user, site } = await this.runningWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    try {
+      const status = await site.customerStatus(user.email);
+      return { reachable: true, ...status };
+    } catch (error) {
+      logger.warn(
+        `Deployment ${deployment.id}: the website did not give its status (${error instanceof Error ? error.message : String(error)})`,
+        SOURCE,
+        "websiteStatus",
+      );
+      return {
+        reachable: false,
+        siteCreated: false,
+        customer: null,
+        invitationExpiresAt: null,
+      };
+    }
+  }
+
+  /**
+   * Admin: a one-time link that signs the opener in to the website's admin
+   * as its owner (us). Works once, for 60 seconds. Never log it.
+   */
+  async websiteOwnerLink(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<{ url: string; expiresAt: string }> {
+    const { site, host } = await this.runningWebsite(userId, productId, slot);
+    const link = await site.loginLink();
+    return { url: `https://${host}${link.path}`, expiresAt: link.expiresAt };
+  }
+
+  // --------------------------------------------------------------- websites
+
+  /**
+   * The website the wizard sets up: the user's unfinished one (never
+   * turned on, paid or not) when they have one, else a new draft in their
+   * lowest free slot. The draft fixes the user's USERNAME now, so its
+   * name and address never change once shown.
+   */
+  async startWebsite(userId: string): Promise<DeploymentOutDto> {
+    const user = await this.loadUser(userId);
+    const product = await ProductModel.findOne({
+      kind: "subscription",
+      "deployment.siteSetup": { $ne: null },
+      deletedAt: null,
+    }).exec();
+    if (!product || !isWebsite(product)) {
+      throw new UserError("Websites are not sold right now", 404);
+    }
+    const productId = product.id as string;
+    await this.ensureUsername(user);
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const [records, timedSlots] = await Promise.all([
+        DeploymentModel.find({ userId, productId }).exec(),
+        userProductService.slotsWithPeriods(userId, productId),
+      ]);
+      const unfinished = (
+        await Promise.all(
+          records.map(async (record) =>
+            (await neverTurnedOn(record)) ? record : null,
+          ),
+        )
+      )
+        .filter((record): record is DeploymentDoc => record !== null)
+        .sort((a, b) => slotOf(a.slot) - slotOf(b.slot))[0];
+      if (unfinished) {
+        return this.get(userId, productId, "customer", slotOf(unfinished.slot));
+      }
+      const used = [
+        ...records.map((record) => slotOf(record.slot)),
+        ...timedSlots,
+      ];
+      // Paid time with no website to it: bought before websites had
+      // numbers, or an invoice paid late after its draft was cancelled.
+      const orphan = timedSlots
+        .filter(
+          (slot) => !records.some((record) => slotOf(record.slot) === slot),
+        )
+        .sort((a, b) => a - b)[0];
+      if (orphan !== undefined) {
+        if (orphan === FIRST_SLOT) {
+          await this.findOrCreate(userId, productId, FIRST_SLOT);
+        } else {
+          try {
+            await DeploymentModel.create({ userId, productId, slot: orphan });
+          } catch (error) {
+            // Two tabs at once: the other one made it. Look again.
+            if (!isDuplicateKeyError(error)) throw error;
+            continue;
+          }
+        }
+        return this.get(userId, productId, "customer", orphan);
+      }
+      const slot = firstFreeSlot(used);
+      if (slot === null) {
+        throw new UserError(
+          "You have as many websites as one account can",
+          409,
+        );
+      }
+      try {
+        await DeploymentModel.create({ userId, productId, slot });
+        logger.info(
+          `Website draft ${slot} made for user ${userId}`,
+          SOURCE,
+          "startWebsite",
+        );
+        return this.get(userId, productId, "customer", slot);
+      } catch (error) {
+        // Two tabs at once: the other one took that slot. Look again.
+        if (!isDuplicateKeyError(error)) throw error;
+      }
+    }
+    throw new UserError("Try again in a moment", 409);
+  }
+
+  /**
+   * Deletes website drafts older than WEBSITE_DRAFT_DAYS that were never
+   * paid for, given time or turned on, freeing their names. Called on a
+   * schedule; returns how many it deleted.
+   */
+  async deleteOldWebsiteDrafts(now: Date = new Date()): Promise<number> {
+    const products = await ProductModel.find({
+      "deployment.siteSetup": { $ne: null },
+    })
+      .select("_id")
+      .exec();
+    if (products.length === 0) return 0;
+    const candidates = await DeploymentModel.find({
+      productId: { $in: products.map((product) => product._id) },
+      state: "notDeployed",
+      dokploy: null,
+      createdAt: { $lt: new Date(now.getTime() - WEBSITE_DRAFT_DAYS * DAY_MS) },
+    }).exec();
+    let deleted = 0;
+    for (const record of candidates) {
+      const userId = String(record.userId);
+      const productId = String(record.productId);
+      const slot = slotOf(record.slot);
+      const [timed, turnedOn] = await Promise.all([
+        userProductService.slotsWithPeriods(userId, productId),
+        DeploymentRunModel.exists({ deploymentId: record._id }),
+      ]);
+      if (timed.includes(slot) || turnedOn) continue;
+      await DeploymentModel.deleteOne({
+        _id: record._id,
+        state: "notDeployed",
+        dokploy: null,
+      }).exec();
+      deleted++;
+      logger.info(
+        `Deleted website draft ${slot} of user ${userId}: unpaid for ${WEBSITE_DRAFT_DAYS} days`,
+        SOURCE,
+        "deleteOldWebsiteDrafts",
+      );
+    }
+    return deleted;
+  }
+
+  /**
+   * The customer gives up on a website they are still setting up. Its
+   * unpaid invoices are cancelled first (all or none), then the draft is
+   * deleted and its name freed. Refused once it has paid time or was ever
+   * turned on: nothing paid for is thrown away here.
+   */
+  async cancelWebsiteDraft(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ): Promise<{ cancelledInvoices: string[] }> {
+    const product = await this.loadProduct(productId);
+    if (!isWebsite(product)) {
+      throw new UserError("This product is not a website", 400);
+    }
+    const record = await DeploymentModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    }).exec();
+    if (!record) throw new UserError("Website not found", 404);
+    if (!(await neverTurnedOn(record))) {
+      throw new UserError(
+        "This website was already turned on, so it can't be cancelled. Turn it off or erase it from its page instead",
+        409,
+      );
+    }
+    const timed = await userProductService.slotsWithPeriods(userId, productId);
+    if (timed.includes(slot)) {
+      throw new UserError(
+        "This website is already paid for, so it can't be cancelled. Turn it on, or contact us about a refund",
+        409,
+      );
+    }
+    const cancelledInvoices = await paymentService.cancelForWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    await DeploymentModel.deleteOne({
+      _id: record._id,
+      state: "notDeployed",
+      dokploy: null,
+    }).exec();
+    logger.info(
+      `Website draft ${slot} of user ${userId} cancelled (${cancelledInvoices.length} unpaid invoices cancelled)`,
+      SOURCE,
+      "cancelWebsiteDraft",
+    );
+    return { cancelledInvoices };
+  }
+
+  /** A customer's website that is running, and how to reach it. */
+  private async runningWebsite(userId: string, productId: string, slot: Slot) {
+    const product = await this.loadProduct(productId);
+    if (product.deployment?.siteSetup !== "instatic") {
+      throw new Error("This product is not a website");
+    }
+    const [deployment, user] = await Promise.all([
+      DeploymentModel.findOne({
+        userId,
+        productId,
+        ...slotFilter(slot),
+      }).exec(),
+      UserModel.findById(userId).exec(),
+    ]);
+    if (!deployment || !user || deployment.state !== "running") {
+      throw new UserError("Turn your website on first", 409);
+    }
+    return { deployment, user, ...this.siteOf(deployment, product, user) };
+  }
+
+  /** How to reach a deployed website, as it was last deployed. */
+  private siteOf(
+    deployment: DeploymentDoc,
+    product: ProductDoc,
+    user: UserDoc,
+  ) {
+    const config = deploymentFor(product, deployment.deployedVariantId);
+    if (!config || !user.deployUsername) {
+      throw new UserError("Turn your website on first", 409);
+    }
+    const resolved = effectiveOf(
+      config,
+      builtInsFor(
+        user,
+        user.deployUsername,
+        product.id,
+        slotOf(deployment.slot),
+      ),
+      deployment,
+    );
+    return instaticSiteOf(deployment, resolved);
+  }
+
+  /**
+   * Chooses the template a website starts with; its first deploy puts it on
+   * the site. Null starts blank, or gives up on one that could not be added.
+   *
+   * Until it is paid the choice is free: changing it cancels the unpaid
+   * checkouts made for the old one. Once website and template are both paid
+   * it stays (see templateLocked).
+   */
+  async setWebsiteTemplate(
+    userId: string,
+    productId: string,
+    templateId: string | null,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<SetWebsiteTemplateOutDto> {
+    const product = await this.loadProduct(productId);
+    if (!isWebsite(product)) throw new Error("This product is not a website");
+    const template = templateId
+      ? await websiteTemplateService.pickable(userId, templateId)
+      : null;
+    const record = await DeploymentModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    }).exec();
+    const isNew = record?.state === "notDeployed" && !record.dokploy;
+    if (
+      !record ||
+      (template ? !isNew : BUSY_STATES.some((state) => state === record.state))
+    ) {
+      throw new UserError(
+        "The template can only be chosen before the website is first turned on",
+        409,
+      );
+    }
+    const before = record.template;
+    const result = async (cancelledInvoices: string[]) => ({
+      ...(await this.get(userId, productId, "customer", slot)),
+      cancelledInvoices,
+    });
+    // Chosen again: whatever is being paid for it stays as it is.
+    if (
+      isNew &&
+      String(before?.productId ?? null) === String(template?._id ?? null)
+    ) {
+      return result([]);
+    }
+
+    if (await this.templateLocked(record)) throw templateIsPaid();
+    const cancelledInvoices = isNew
+      ? await paymentService.cancelForTemplateChange(
+          userId,
+          productId,
+          slot,
+          before ? String(before.productId) : null,
+        )
+      : [];
+    // Asking the provider may have found the old choice paid.
+    if (await this.templateLocked(record)) throw templateIsPaid();
+
+    const choice = template ? newTemplateChoice(template._id) : null;
+    const changed = await DeploymentModel.findOneAndUpdate(
+      {
+        _id: record._id,
+        state: record.state,
+        // Not changed by another tab, or by a payment, meanwhile.
+        ...(before
+          ? { "template.applyId": before.applyId }
+          : { template: null }),
+      },
+      { $set: { template: choice } },
+    ).exec();
+    if (!changed) {
+      throw new UserError(
+        "This website just changed: load the page again, then choose",
+        409,
+      );
+    }
+    // Paid between that check and the change: what was paid for stays.
+    if (before && (await this.templateLocked(record))) {
+      await DeploymentModel.updateOne(
+        {
+          _id: record._id,
+          state: "notDeployed",
+          dokploy: null,
+          ...(choice
+            ? { "template.applyId": choice.applyId }
+            : { template: null }),
+        },
+        { $set: { template: before } },
+      ).exec();
+      throw templateIsPaid();
+    }
+    return result(cancelledInvoices);
+  }
+
+  /**
+   * Whether a website's choice of template can no longer change: website and
+   * template are both paid, and it was never turned on. After that, other
+   * templates go into a branch. A template that can no longer be put on a
+   * site does not hold anyone.
+   */
+  private async templateLocked(
+    deployment: DeploymentDoc,
+    known: { entitled?: boolean; owned?: boolean } = {},
+  ): Promise<boolean> {
+    const choice = deployment.template;
+    if (!choice) return false;
+    const userId = String(deployment.userId);
+    const templateId = String(choice.productId);
+    const owned =
+      known.owned ?? (await purchaseService.owns(userId, templateId));
+    if (!owned) return false;
+    const entitled =
+      known.entitled ??
+      (await entitlementService.canRunService(
+        userId,
+        String(deployment.productId),
+        new Date(),
+        slotOf(deployment.slot),
+      ));
+    if (!entitled) return false;
+    const [isNew, usable] = await Promise.all([
+      neverTurnedOn(deployment),
+      ProductModel.exists({
+        _id: choice.productId,
+        template: { $ne: null },
+        templateFile: { $ne: null },
+      }),
+    ]);
+    return isNew && Boolean(usable);
+  }
+
+  /**
+   * A paid invoice for a new website and one template: the website starts
+   * with that template, even when the invoice was paid late, after another
+   * choice was made. A choice the customer already owns is left alone.
+   */
+  async keepPaidTemplate(paymentId: string): Promise<void> {
+    const payment = await PaymentModel.findById(paymentId).lean().exec();
+    if (payment?.status !== "paid") return;
+    const products = await ProductModel.find({
+      _id: {
+        $in: payment.items.flatMap((item) => item.productId ?? []),
+      },
+    }).exec();
+    const templates = products.filter(
+      (product) => product.template && product.templateFile,
+    );
+    const websiteIds = products.filter(isWebsite).map(({ id }) => String(id));
+    const sites = payment.items.filter((item) =>
+      websiteIds.includes(String(item.productId)),
+    );
+    const [template] = templates;
+    const [site] = sites;
+    // Several of either: no telling which template is for which website.
+    if (!template || !site || templates.length > 1 || sites.length > 1) return;
+
+    const record = await DeploymentModel.findOne({
+      userId: payment.userId,
+      productId: site.productId,
+      ...slotFilter(slotOf(site.slot)),
+    }).exec();
+    if (!record || !(await neverTurnedOn(record))) return;
+    const current = record.template;
+    if (
+      current &&
+      (current.productId.equals(template._id) ||
+        (await purchaseService.owns(
+          String(payment.userId),
+          String(current.productId),
+        )))
+    ) {
+      return;
+    }
+    await DeploymentModel.updateOne(
+      { _id: record._id, state: "notDeployed", dokploy: null },
+      { $set: { template: newTemplateChoice(template._id) } },
+    ).exec();
+    logger.info(
+      `${payment.invoiceNumber} was paid: website ${slotOf(site.slot)} of user ${String(payment.userId)} starts with its template`,
+      SOURCE,
+      "keepPaidTemplate",
+    );
+  }
+
+  /** The paid invoices of one of the user's websites, its template's too. */
+  async websiteInvoices(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<PaymentOutDto[]> {
+    const product = await this.loadProduct(productId);
+    if (!isWebsite(product)) {
+      throw new UserError("This product is not a website", 400);
+    }
+    const record = await DeploymentModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    }).exec();
+    return paidInvoicesForWebsite(
+      userId,
+      productId,
+      slot,
+      record?.template ? String(record.template.productId) : null,
+    );
+  }
+
+  /**
+   * A new website is not turned on without the template chosen for it: the
+   * customer pays for it first, or chooses to start blank.
+   */
+  private async assertTemplateOwned(deployment: DeploymentDoc): Promise<void> {
+    const choice = deployment.template;
+    if (!choice || choice.appliedAt || deployment.dokploy) return;
+    await websiteTemplateService.usable(
+      String(deployment.userId),
+      String(choice.productId),
+    );
+  }
+
+  /**
+   * Puts a template the customer owns on their running website, in the
+   * background: into a new branch, or into the site itself while it is
+   * still empty.
+   */
+  async useTemplate(
+    userId: string,
+    productId: string,
+    { templateId, target }: UseTemplateInDto,
+    startedBy: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<DeploymentOutDto> {
+    const template = await websiteTemplateService.usable(userId, templateId);
+    const { deployment } = await this.runningWebsite(userId, productId, slot);
+    if (
+      !(await entitlementService.canRunService(
+        userId,
+        productId,
+        new Date(),
+        slot,
+      ))
+    ) {
+      throw new UserError("The subscription is not active", 409);
+    }
+    await this.assertWithinLimits(deployment, "template", startedBy);
+
+    let applyId: string = randomUUID();
+    if (target === "main") {
+      // Trying the wizard's choice again keeps its id, so a try that did
+      // work is not made twice.
+      const before = deployment.template;
+      if (before?.productId.equals(template._id) && !before.appliedAt) {
+        applyId = before.applyId;
+      } else if (before?.appliedAt) {
+        throw new UserError(
+          "This website already started from a template. Use this one in a branch",
+          409,
+        );
+      } else {
+        const choice = newTemplateChoice(template._id);
+        applyId = choice.applyId;
+        await DeploymentModel.updateOne(
+          { _id: deployment._id },
+          { $set: { template: choice } },
+        ).exec();
+      }
+    }
+    await this.launch(deployment, "template", startedBy, {
+      template: {
+        productId: template._id,
+        name: template.name,
+        target,
+        applyId,
+        branchName:
+          target === "branch"
+            ? templateBranchName(template.name, new Date())
+            : null,
+        problem: null,
+      },
+    });
+    return this.get(userId, productId, "customer", slot);
   }
 
   /**
    * The deployment settings of the variant the customer's subscription is
    * on now: what the next deploy sends.
    */
-  private async settingsFor(userId: string, product: ProductDoc) {
+  private async settingsFor(
+    userId: string,
+    product: ProductDoc,
+    slot: Slot = FIRST_SLOT,
+  ) {
     const schedule = await userProductService.variantSchedule(
       userId,
       product.id,
+      new Date(),
+      slot,
     );
     return deploymentFor(product, schedule.current?.variantId);
   }
@@ -779,12 +1642,16 @@ export class DeploymentService {
     }
   }
 
-  /** Throws when this customer has started too much on it lately. */
+  /**
+   * Throws when this customer has started too much on it lately. Off on a
+   * development build, where we deploy over and over on purpose.
+   */
   private async assertWithinLimits(
     deployment: DeploymentDoc,
     action: RunAction,
     startedBy: string,
   ): Promise<void> {
+    if (env.isDevelopment) return;
     const now = new Date();
     const starts = await DeploymentRunModel.find({
       deploymentId: deployment._id,
@@ -815,19 +1682,23 @@ export class DeploymentService {
     startedBy: string,
   ): Promise<DeploymentBulkOutDto> {
     const seen = new Set<string>();
-    const targets = input.targets.filter(({ userId, productId }) => {
-      const key = `${userId}:${productId}`;
+    const targets = input.targets.filter(({ userId, productId, slot }) => {
+      const key = `${userId}:${productId}:${slot}`;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
 
     const items: DeploymentBulkItemOutDto[] = [];
-    for (const { userId, productId } of targets) {
+    for (const { userId, productId, slot } of targets) {
       // An update compares with the product's settings, so it needs all.
       const full = input.action === "update";
       const [record, user, product] = await Promise.all([
-        DeploymentModel.findOne({ userId, productId }).exec(),
+        DeploymentModel.findOne({
+          userId,
+          productId,
+          ...slotFilter(slot),
+        }).exec(),
         UserModel.findById(userId)
           .select(full ? "" : "email")
           .exec(),
@@ -838,12 +1709,13 @@ export class DeploymentService {
       const item: DeploymentBulkItemOutDto = {
         user: { id: userId, email: user?.email ?? null },
         product: { id: productId, name: product?.name ?? null },
+        slot,
         outcome: "skipped",
         run: null,
         message: null,
       };
       items.push(item);
-      if (!user || !product) {
+      if (!user || !product || (!record && slot !== FIRST_SLOT)) {
         item.message = "Not found";
         continue;
       }
@@ -851,6 +1723,8 @@ export class DeploymentService {
         const entitled = await entitlementService.canRunService(
           userId,
           productId,
+          new Date(),
+          slot,
         );
         // No record yet: a subscription never deployed, which turning on
         // may deploy for the first time.
@@ -859,8 +1733,14 @@ export class DeploymentService {
               user,
               product,
               record,
-              (await userProductService.variantSchedule(userId, productId))
-                .current?.variantId,
+              (
+                await userProductService.variantSchedule(
+                  userId,
+                  productId,
+                  new Date(),
+                  slot,
+                )
+              ).current?.variantId,
             )
           : null;
         const plan = bulkPlan(
@@ -873,7 +1753,7 @@ export class DeploymentService {
           item.message = plan.skip;
           continue;
         }
-        await this.start(userId, productId, plan.run, startedBy, "admin");
+        await this.start(userId, productId, plan.run, startedBy, "admin", slot);
         item.outcome = "started";
         item.run = plan.run;
       } catch (error) {
@@ -912,7 +1792,12 @@ export class DeploymentService {
       const userId = String(deployment.userId);
       const productId = String(deployment.productId);
       const [entitled, latestRun] = await Promise.all([
-        entitlementService.canRunService(userId, productId, now),
+        entitlementService.canRunService(
+          userId,
+          productId,
+          now,
+          slotOf(deployment.slot),
+        ),
         this.latestRunOf(deployment),
       ]);
       if (!shouldAutoTurnOff(deployment.state, entitled, latestRun)) continue;
@@ -925,6 +1810,8 @@ export class DeploymentService {
           "turnOffLapsed",
         );
       } catch (error) {
+        // Another build's: not ours to change, and no reason to stop here.
+        if (error instanceof OutsideStageError) continue;
         // Busy: something else is running on it; the next sweep checks again.
         if (!(error instanceof DeploymentBusyError)) throw error;
       }
@@ -950,6 +1837,7 @@ export class DeploymentService {
         String(deployment.userId),
         String(deployment.productId),
         now,
+        slotOf(deployment.slot),
       );
       const current = schedule.current;
       const pending = variantPending(
@@ -986,6 +1874,8 @@ export class DeploymentService {
           "applyPendingVariants",
         );
       } catch (error) {
+        // Another build's: not ours to change, and no reason to stop here.
+        if (error instanceof OutsideStageError) continue;
         // Busy: something else is running on it; the next sweep checks again.
         if (!(error instanceof DeploymentBusyError)) throw error;
       }
@@ -1093,6 +1983,7 @@ export class DeploymentService {
     const item: DeploymentSyncItemOutDto = {
       user: { id: user.id, email: user.email },
       product: { id: product.id, name: product.name },
+      slot: slotOf(record.slot),
       outcome: "unchanged",
       from: record.state,
       to: record.state,
@@ -1187,6 +2078,8 @@ export class DeploymentService {
               builtInsFor(
                 user,
                 user.deployUsername ?? usernameFromEmail(user.email),
+                product.id,
+                slotOf(record.slot),
               ),
               valuesOf(record),
             ).domains.map(({ host }) => host)
@@ -1351,8 +2244,9 @@ export class DeploymentService {
     deployment: DeploymentDoc,
     action: RunAction,
     startedBy: string | null,
-    command: DeploymentCommand | null = null,
+    subject: RunSubject = {},
   ): Promise<void> {
+    await this.assertInStage(deployment);
     const release = this.hold(deployment.id);
     const claimed = await DeploymentModel.findOneAndUpdate(
       { _id: deployment._id, state: { $nin: BUSY_STATES } },
@@ -1373,7 +2267,7 @@ export class DeploymentService {
 
     let run: RunDoc;
     try {
-      run = await this.createRun(deployment, action, startedBy, command);
+      run = await this.createRun(deployment, action, startedBy, subject);
     } catch (error) {
       // No run to follow: give the deployment back instead of leaving it busy.
       await DeploymentModel.updateOne(
@@ -1404,12 +2298,48 @@ export class DeploymentService {
       .finally(release);
   }
 
-  private createRun(
+  /**
+   * Refuses, before anything changes, a service that is in another build's
+   * Dokploy environment. When Dokploy cannot be asked the run goes on: each
+   * change asks again and fails with the real reason.
+   */
+  private async assertInStage(deployment: DeploymentDoc): Promise<void> {
+    if (!deployment.dokploy) return;
+    let outside: string | null;
+    try {
+      outside = await dokployService.outsideStage(deployment.dokploy.composeId);
+    } catch (error) {
+      if (error instanceof DokployUnreachableError) return;
+      throw error;
+    }
+    if (outside) throw new OutsideStageError(outside);
+  }
+
+  /**
+   * Refuses a name that another build's service has. Both would keep their
+   * data in the same folder of the server and want the same address.
+   */
+  private assertNameFreeElsewhere(
+    environment: DokployEnvironment,
+    name: string,
+  ): void {
+    const other = environment.elsewhere.find((item) => item.name === name);
+    if (!other) return;
+    throw new Error(
+      `Dokploy already has a compose named "${name}" in its "${other.environment}" environment, which would share its folders and address`,
+    );
+  }
+
+  private async createRun(
     deployment: DeploymentDoc,
     action: RunAction,
     startedBy: string | null,
-    command: DeploymentCommand | null,
+    { command, template }: RunSubject,
   ): Promise<RunDoc> {
+    const choice = deployment.template;
+    const product = await ProductModel.findById(deployment.productId)
+      .select("deployment.siteSetup")
+      .exec();
     return DeploymentRunModel.create({
       deploymentId: deployment._id,
       userId: deployment.userId,
@@ -1417,7 +2347,12 @@ export class DeploymentService {
       action,
       status: "running",
       command: command ? { id: command.id, label: command.label } : null,
-      steps: PIPELINES[action].map((step) => ({
+      template: template ?? null,
+      steps: pipelineFor(
+        action,
+        product?.deployment?.siteSetup,
+        Boolean(choice && !choice.appliedAt),
+      ).map((step) => ({
         ...step,
         ...(command && step.key === "command" ? { label: command.label } : {}),
         status: "pending",
@@ -1497,7 +2432,8 @@ export class DeploymentService {
       run.action === "restart" ||
       run.action === "wipe" ||
       run.action === "erase" ||
-      run.action === "command"
+      run.action === "command" ||
+      run.action === "template"
     ) {
       return;
     }
@@ -1569,6 +2505,12 @@ export class DeploymentService {
         return this.stepCheck(context);
       case "dokploy":
         return this.stepDokploy(context);
+      case "siteSetup":
+        return this.stepSiteSetup(context);
+      case "firstTemplate":
+        return this.stepFirstTemplate(context);
+      case "useTemplate":
+        return this.stepUseTemplate(context);
       case "route":
         return this.stepRoute(context);
       case "restart":
@@ -1600,18 +2542,33 @@ export class DeploymentService {
     }
     const config = product.deployment;
     if (!config) throw new Error("The product has no deployment settings");
+    if (config.siteSetup && !env.deploySecret) {
+      throw new Error(
+        "DEPLOY_SECRET in the backend .env is missing or shorter than 32 characters, so the site cannot be set up",
+      );
+    }
     if (!config.name) {
       throw new Error(
         "The product's deployment has no name. Edit the product and save it",
       );
     }
-    if (!(await entitlementService.canRunService(user.id, product.id))) {
+    const slot = slotOf(deployment.slot);
+    if (
+      !(await entitlementService.canRunService(
+        user.id,
+        product.id,
+        new Date(),
+        slot,
+      ))
+    ) {
       throw new Error("The subscription is no longer active");
     }
     // The variant the subscription is on now decides what is deployed.
     const schedule = await userProductService.variantSchedule(
       user.id,
       product.id,
+      new Date(),
+      slot,
     );
     const variant = variantOf(product, schedule.current?.variantId);
     if (!variant?.composeFile) {
@@ -1622,11 +2579,21 @@ export class DeploymentService {
     context.variant = variant;
     const settings = variant.deployment ?? config;
     this.assertFilled(settings.variables, deployment);
+    // A website after the first needs its own name and folders: a product
+    // still on ${USERNAME} would put it on top of the customer's first one.
+    if (config.siteSetup && slot !== FIRST_SLOT) {
+      const problem = websiteSetupProblem(
+        config.siteSetup,
+        settings,
+        variant.composeFile,
+      );
+      if (problem) throw new Error(problem);
+    }
 
     const username = await this.ensureUsername(user);
     const resolved = effectiveOf(
       settings,
-      builtInsFor(user, username),
+      builtInsFor(user, username, product.id, slot),
       deployment,
     );
     context.resolved = resolved;
@@ -1655,6 +2622,7 @@ export class DeploymentService {
           `Dokploy already has a compose named "${resolved.name}" in project ${config.projectId}`,
         );
       }
+      this.assertNameFreeElsewhere(environment, resolved.name);
     }
 
     await cloudflareService.checkAvailable();
@@ -1692,6 +2660,8 @@ export class DeploymentService {
     const entitled = await entitlementService.canRunService(
       user.id,
       product.id,
+      new Date(),
+      slotOf(deployment.slot),
     );
     if (run.action === "wipe" && entitled) {
       throw new Error(
@@ -1705,7 +2675,12 @@ export class DeploymentService {
     }
     const resolved = effectiveOf(
       config,
-      builtInsFor(user, user.deployUsername),
+      builtInsFor(
+        user,
+        user.deployUsername,
+        product.id,
+        slotOf(deployment.slot),
+      ),
       deployment,
     );
     const { folders } = resetFoldersOf(
@@ -1719,6 +2694,21 @@ export class DeploymentService {
       );
     }
     await this.assertFoldersAreOwn(deployment, folders);
+    // Folders are named after the customer, so another build's service of the
+    // same name keeps its data in these very ones.
+    const environment = await dokployService.getEnvironment(config.projectId);
+    this.assertNameFreeElsewhere(environment, resolved.name);
+    if (
+      environment.composes.some(
+        (item) =>
+          item.name === resolved.name &&
+          item.composeId !== deployment.dokploy?.composeId,
+      )
+    ) {
+      throw new Error(
+        `Another service in Dokploy is also named "${resolved.name}" and uses the same folders. Nothing was erased`,
+      );
+    }
     context.resolved = resolved;
     context.resetFolders = folders;
   }
@@ -1777,6 +2767,128 @@ export class DeploymentService {
       composeId,
       `${ACTION_LABELS[run.action]} by the app`,
     );
+  }
+
+  /**
+   * Sets an Instatic website up once its address is routed: the site,
+   * our owner account, the Customer role and the customer's invitation.
+   * Repeating it changes nothing that exists. A new invitation is emailed;
+   * an email that fails does not fail the run, since the customer can ask
+   * for a new link from their dashboard.
+   */
+  private async stepSiteSetup(context: RunContext): Promise<void> {
+    const { deployment, product, user, resolved } = context;
+    if (product.deployment?.siteSetup !== "instatic") return;
+    if (!resolved) throw new Error("The check step did not finish");
+    const { site, host } = instaticSiteOf(deployment, resolved);
+    const result = await site.bootstrap({
+      siteName: user.fullName?.trim() || host,
+      ownerEmail: siteOwnerEmail(),
+      customerEmail: user.email,
+    });
+    if (!result.invitation) return;
+    const sent = await mailer.sendWebsiteInvitation(user.email, {
+      siteAddress: host,
+      link: result.invitation.link,
+      expiresAt: new Date(result.invitation.expiresAt),
+    });
+    if (!sent) {
+      logger.warn(
+        `Deployment ${deployment.id}: the website invitation email could not be sent`,
+        SOURCE,
+        "stepSiteSetup",
+      );
+    }
+  }
+
+  /**
+   * Puts the chosen template on the new site. The site works without it, so
+   * a failure is kept for the customer to try again and for admins to see,
+   * and the run goes on.
+   */
+  private async stepFirstTemplate(context: RunContext): Promise<void> {
+    const { deployment, user, run, resolved } = context;
+    const choice = deployment.template;
+    if (!choice || choice.appliedAt) return;
+    try {
+      if (!resolved) throw new Error("The check step did not finish");
+      const { site } = instaticSiteOf(deployment, resolved);
+      const templateId = String(choice.productId);
+      await websiteTemplateService.usable(user.id as string, templateId);
+      await site.applyTemplate(
+        await productService.readTemplateFile(templateId),
+        { applyId: choice.applyId, branchName: null },
+      );
+      await this.saveTemplateOutcome(deployment, choice.applyId, null);
+    } catch (error) {
+      const reason = messageOf(error);
+      const step = run.steps.find((item) => item.key === "firstTemplate");
+      if (step) step.error = reason;
+      logger.warn(
+        `Deployment ${deployment.id}: the chosen template was not added: ${reason}`,
+        SOURCE,
+        "stepFirstTemplate",
+      );
+      await this.saveTemplateOutcome(
+        deployment,
+        choice.applyId,
+        templateProblemFor(error),
+      );
+      await this.notifyAdmins(run, "firstTemplate", reason).catch(
+        (mailError: unknown) => {
+          logger.error(
+            `Could not tell admins about run ${run.id}: ${messageOf(mailError)}`,
+            SOURCE,
+            "stepFirstTemplate",
+          );
+        },
+      );
+    }
+  }
+
+  /** Whether the chosen template is on the site now, or why not. */
+  private async saveTemplateOutcome(
+    deployment: DeploymentDoc,
+    applyId: string,
+    problem: string | null,
+  ): Promise<void> {
+    await DeploymentModel.updateOne(
+      { _id: deployment._id, "template.applyId": applyId },
+      {
+        $set: {
+          "template.appliedAt": problem === null ? new Date() : null,
+          "template.problem": problem,
+        },
+      },
+    ).exec();
+  }
+
+  /** Puts an owned template on the running website, as the run says. */
+  private async stepUseTemplate(context: RunContext): Promise<void> {
+    const { run, deployment, product, user } = context;
+    const use = run.template;
+    if (!use) throw new Error("The run does not say which template");
+    try {
+      const { site } = this.siteOf(deployment, product, user);
+      const templateId = String(use.productId);
+      await websiteTemplateService.usable(user.id as string, templateId);
+      const result = await site.applyTemplate(
+        await productService.readTemplateFile(templateId),
+        { applyId: use.applyId, branchName: use.branchName },
+      );
+      use.branchName = result.branch?.name ?? null;
+    } catch (error) {
+      use.problem = templateProblemFor(error);
+      if (use.target === "main") {
+        await this.saveTemplateOutcome(deployment, use.applyId, use.problem);
+      }
+      throw error;
+    } finally {
+      run.markModified("template");
+    }
+    if (use.target === "main") {
+      await this.saveTemplateOutcome(deployment, use.applyId, null);
+    }
   }
 
   /** Routes the wanted hosts and drops ones the product no longer has. */
@@ -1918,6 +3030,8 @@ export class DeploymentService {
         builtInsFor(
           owner,
           owner.deployUsername ?? usernameFromEmail(owner.email),
+          product.id,
+          slotOf(other.slot),
         ),
         other,
       );
@@ -2023,7 +3137,16 @@ export class DeploymentService {
     deployment.overrides = { env: [], composeFile: null };
     await DeploymentModel.updateOne(
       { _id: deployment._id },
-      { $set: { values: [], overrides: { env: [], composeFile: null } } },
+      {
+        $set: {
+          values: [],
+          overrides: { env: [], composeFile: null },
+          // The next deploy makes a new site, which takes it again.
+          template: deployment.template
+            ? newTemplateChoice(deployment.template.productId)
+            : null,
+        },
+      },
     ).exec();
     if (cleared.length > 0) {
       const starter = context.run.startedBy
@@ -2103,10 +3226,14 @@ export class DeploymentService {
     const untouched =
       (run.action === "wipe" || run.action === "erase") &&
       stepKey === "wipeCheck";
-    // A failed command leaves the service as it was: running. A sync
-    // corrects that if it is not.
+    // A failed command or template leaves the service as it was: running. A
+    // sync corrects that if it is not.
     const state =
-      run.action === "command" ? "running" : untouched ? "stopped" : "failed";
+      run.action === "command" || run.action === "template"
+        ? "running"
+        : untouched
+          ? "stopped"
+          : "failed";
     await DeploymentModel.updateOne(
       { _id: run.deploymentId },
       { $set: { state } },
@@ -2219,20 +3346,31 @@ export class DeploymentService {
     return product;
   }
 
+  /**
+   * The deployment in this slot, made on first use for the first slot. A
+   * website in any other slot exists only once the wizard made it.
+   */
   private async findOrCreate(
     userId: string,
     productId: string,
+    slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentDoc> {
+    const filter = { userId, productId, ...slotFilter(slot) };
+    if (slot !== FIRST_SLOT) {
+      const found = await DeploymentModel.findOne(filter).exec();
+      if (!found) throw new UserError("That website does not exist", 404);
+      return found;
+    }
     try {
       return await DeploymentModel.findOneAndUpdate(
-        { userId, productId },
-        { $setOnInsert: { userId, productId } },
+        filter,
+        { $setOnInsert: { userId, productId, slot: FIRST_SLOT } },
         { upsert: true, new: true },
       ).orFail();
     } catch (error) {
       // Two first requests at once: the other one created it.
       if (!isDuplicateKeyError(error)) throw error;
-      return DeploymentModel.findOne({ userId, productId }).orFail().exec();
+      return DeploymentModel.findOne(filter).orFail().exec();
     }
   }
 
@@ -2266,16 +3404,45 @@ export class DeploymentService {
     throw new Error(`No free username left for ${user.email}`);
   }
 
+  /** The template chosen for a website, by name and where it stands. */
+  private async templateOut(
+    deployment: DeploymentDoc | null,
+    entitled: boolean,
+  ): Promise<DeploymentOutDto["template"]> {
+    const choice = deployment?.template;
+    if (!choice) return null;
+    const [product, owned] = await Promise.all([
+      ProductModel.findById(choice.productId).select("name").exec(),
+      purchaseService.owns(String(deployment.userId), String(choice.productId)),
+    ]);
+    return {
+      id: String(choice.productId),
+      name: product?.name ?? "",
+      status: choice.appliedAt
+        ? "applied"
+        : choice.problem
+          ? "failed"
+          : "waiting",
+      owned,
+      locked: await this.templateLocked(deployment, { entitled, owned }),
+      problem: choice.problem,
+    };
+  }
+
   private async toOut(
     user: UserDoc,
     product: ProductDoc,
     deployment: DeploymentDoc | null,
     entitled: boolean,
     view: DeploymentView,
+    slotWithoutRecord: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
+    const slot = deployment ? slotOf(deployment.slot) : slotWithoutRecord;
     const schedule = await userProductService.variantSchedule(
       user.id,
       product.id,
+      new Date(),
+      slot,
     );
     // What the customer sees and fills is for the variant they are on.
     const config = deploymentFor(product, schedule.current?.variantId);
@@ -2289,12 +3456,12 @@ export class DeploymentService {
     const resolved = config
       ? resolveDeployment(
           config,
-          builtInsFor(user, username),
+          builtInsFor(user, username, product.id, slot),
           valuesOf(deployment),
         )
       : null;
 
-    const builtIns = builtInsFor(user, username);
+    const builtIns = builtInsFor(user, username, product.id, slot);
     // Customers see what really runs, an admin's overrides included; the
     // product's visibility decides whether they may change it. Admins edit
     // the customer's own values here and the overrides in their section.
@@ -2337,12 +3504,14 @@ export class DeploymentService {
 
     const [status, endsAt, cameUp] = await Promise.all([
       this.statusOf(deployment),
-      entitled ? userProductService.runsUntil(user.id, product.id) : null,
+      entitled
+        ? userProductService.runsUntil(user.id, product.id, new Date(), slot)
+        : null,
       deployment && state === "running"
         ? DeploymentRunModel.findOne({
             deploymentId: deployment._id,
             status: "succeeded",
-            action: { $ne: "turnOff" },
+            action: { $nin: ["turnOff", "command", "template"] },
           })
             .sort({ startedAt: -1 })
             .select("finishedAt")
@@ -2361,7 +3530,11 @@ export class DeploymentService {
     const reset: CustomerFolders = config
       ? resetFoldersOf(
           config,
-          effectiveOf(config, builtInsFor(user, username), deployment),
+          effectiveOf(
+            config,
+            builtInsFor(user, username, product.id, slot),
+            deployment,
+          ),
           composeFileOf(overrides, config.composeFile),
         )
       : { folders: [], skipped: [] };
@@ -2374,6 +3547,18 @@ export class DeploymentService {
 
     return {
       product: toProductSummary(product),
+      slot,
+      site: isWebsite(product)
+        ? {
+            slot,
+            name: siteNameOf(username, slot),
+            draft:
+              !deployment?.dokploy &&
+              state === "notDeployed" &&
+              runs.length === 0,
+          }
+        : null,
+      template: await this.templateOut(deployment, entitled),
       notices: noticesOf(product),
       entitled,
       state,
@@ -2383,7 +3568,7 @@ export class DeploymentService {
         running && env.deployDomain
           ? resolveDeployment(
               running,
-              builtInsFor(user, username),
+              builtInsFor(user, username, product.id, slot),
               valuesOf(deployment),
             ).domains.map(({ host }) => host)
           : (deployment?.routedHosts ?? []),

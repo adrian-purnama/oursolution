@@ -37,7 +37,7 @@ Register the first account straight away: it is the one that becomes the admin.
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `PORT` | backend | Defaults to 8000 |
-| `BUILD` | backend | Also the **database name**, so every app and environment needs its own. `development` or `development-<name>` (for example `development-fedier`) counts as development: debug logs on, short `JWT_SECRET` tolerated |
+| `BUILD` | backend | Also the **database name**, so every app and environment needs its own. `development` or `development-<name>` (for example `development-fedier`) counts as development: debug logs on, short `JWT_SECRET` tolerated. Only `production` (or `prod`) works in a Dokploy project's production environment; every other build only touches its `testing` environment, which is made if missing |
 | `MONGODB_URL` | backend | |
 | `FRONTEND_URL` | backend | Allowed CORS origin and base of the reset-password link |
 | `APP_BASE_URL` | backend | Optional. The site users open; notification emails link to `APP_BASE_URL` + the notification's relative path. Defaults to `FRONTEND_URL` |

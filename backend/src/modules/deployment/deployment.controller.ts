@@ -4,16 +4,24 @@ import type {
   DeploymentBulkOutDto,
   DeploymentOutDto,
   DeploymentSyncOutDto,
+  SetWebsiteTemplateOutDto,
+  WebsiteStatusDto,
 } from "../../dto/deployment.dto";
+import type { PaymentOutDto } from "../../dto/payment.dto";
 import {
   parseDeploymentActionInDto,
   parseDeploymentBulkInDto,
   parseUpdateDeploymentOverridesInDto,
   parseUpdateDeploymentValuesInDto,
 } from "../../validation/deployment";
+import {
+  parseSetWebsiteTemplateInDto,
+  parseUseTemplateInDto,
+} from "../../validation/template";
 import { parseParam, parseRouteId } from "../../validation/parseParam";
 import { deploymentService, type DeploymentView } from "./deployment.service";
 import { fail, ok } from "../../utils/respond";
+import { parseSlot, type Slot } from "../../utils/slot";
 
 /** Whose deployments: the signed-in user's, or (admin) the route's user. */
 function target(req: Request, view: DeploymentView): string {
@@ -25,6 +33,11 @@ function productIdOf(req: Request): string {
     label: "product id",
     objectId: true,
   });
+}
+
+/** Which of the user's websites, from `?slot=`; the first when missing. */
+function slotOfRequest(req: Request): Slot {
+  return parseSlot(req.query.slot);
 }
 
 /**
@@ -83,6 +96,7 @@ export class DeploymentController {
         target(req, this.view),
         productIdOf(req),
         this.view,
+        slotOfRequest(req),
       );
       return ok<DeploymentOutDto>(res, "Deployment retrieved", data);
     } catch (error) {
@@ -98,6 +112,7 @@ export class DeploymentController {
         productIdOf(req),
         values,
         this.view,
+        slotOfRequest(req),
       );
       return ok<DeploymentOutDto>(res, "Settings saved", data);
     } catch (error) {
@@ -114,6 +129,7 @@ export class DeploymentController {
         productIdOf(req),
         input,
         req.user!.id,
+        slotOfRequest(req),
       );
       return ok<DeploymentOutDto>(res, "Overrides saved", data);
     } catch (error) {
@@ -132,10 +148,158 @@ export class DeploymentController {
         commandId,
         req.user!.id,
         this.view,
+        slotOfRequest(req),
       );
       return ok<DeploymentOutDto>(res, "Started", data, 202);
     } catch (error) {
       return fail(res, error, "Failed to run the command");
+    }
+  };
+
+  /** Customer: email a new link to choose the website's password. */
+  sendWebsiteInvitation = async (req: Request, res: Response) => {
+    try {
+      await deploymentService.sendWebsiteInvitation(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok(res, "Sent", null);
+    } catch (error) {
+      return fail(res, error, "Failed to send the link");
+    }
+  };
+
+  /** Customer: a new link to choose the website's password, not emailed. */
+  websitePasswordLink = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.websitePasswordLink(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok(res, "Password link", data);
+    } catch (error) {
+      return fail(res, error, "Failed to make the link");
+    }
+  };
+
+  /** Customer: a link to choose a new website password (forgot it). */
+  websitePasswordReset = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.websitePasswordReset(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok(res, "Reset link", data);
+    } catch (error) {
+      return fail(res, error, "Failed to make the link");
+    }
+  };
+
+  /** Customer: cancel a website still being set up, and its unpaid invoices. */
+  cancelWebsiteDraft = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.cancelWebsiteDraft(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok<{ cancelledInvoices: string[] }>(
+        res,
+        "Website cancelled",
+        data,
+      );
+    } catch (error) {
+      return fail(res, error, "Failed to cancel the website");
+    }
+  };
+
+  /** Customer: choose the template a new website starts with. */
+  setTemplate = async (req: Request, res: Response) => {
+    try {
+      const { templateId } = parseSetWebsiteTemplateInDto(req.body);
+      const data = await deploymentService.setWebsiteTemplate(
+        target(req, this.view),
+        productIdOf(req),
+        templateId,
+        slotOfRequest(req),
+      );
+      return ok<SetWebsiteTemplateOutDto>(res, "Template saved", data);
+    } catch (error) {
+      return fail(res, error, "Failed to save the template");
+    }
+  };
+
+  /** Customer: the paid invoices of one of their websites. */
+  websiteInvoices = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.websiteInvoices(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok<PaymentOutDto[]>(res, "Invoices retrieved", data);
+    } catch (error) {
+      return fail(res, error, "Failed to load the invoices");
+    }
+  };
+
+  /** Customer: put a template they own on their running website. */
+  useTemplate = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.useTemplate(
+        target(req, this.view),
+        productIdOf(req),
+        parseUseTemplateInDto(req.body),
+        req.user!.id,
+        slotOfRequest(req),
+      );
+      return ok<DeploymentOutDto>(res, "Started", data, 202);
+    } catch (error) {
+      return fail(res, error, "Failed to use the template");
+    }
+  };
+
+  /** Whether the customer has chosen their website's password. */
+  websiteStatus = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.websiteStatus(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok<WebsiteStatusDto>(res, "Website status", data);
+    } catch (error) {
+      return fail(res, error, "Failed to read the website status");
+    }
+  };
+
+  /** Admin: a one-time link into the website's admin as its owner. */
+  websiteOwnerLink = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.websiteOwnerLink(
+        target(req, this.view),
+        productIdOf(req),
+        slotOfRequest(req),
+      );
+      return ok<{ url: string; expiresAt: string }>(res, "Link ready", data);
+    } catch (error) {
+      return fail(res, error, "Failed to make the link");
+    }
+  };
+
+  /**
+   * Customer: the website the wizard sets up. Their unfinished one when
+   * they have one, else a new draft in their next free slot.
+   */
+  startWebsite = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.startWebsite(req.user!.id);
+      return ok<DeploymentOutDto>(res, "Website ready to set up", data);
+    } catch (error) {
+      return fail(res, error, "Failed to start a website");
     }
   };
 
@@ -148,6 +312,7 @@ export class DeploymentController {
         action,
         req.user!.id,
         this.view,
+        slotOfRequest(req),
       );
       return ok<DeploymentOutDto>(res, "Started", data, 202);
     } catch (error) {

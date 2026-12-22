@@ -49,6 +49,15 @@ const userSchema = new Schema<UserInterface>(
       type: Boolean,
       default: false,
     },
+    // Optional here so existing users stay valid; the website wizard asks.
+    fullName: {
+      type: String,
+      default: undefined,
+    },
+    phone: {
+      type: String,
+      default: undefined,
+    },
   },
   { timestamps: true },
 );

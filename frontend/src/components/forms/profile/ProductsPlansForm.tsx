@@ -99,7 +99,13 @@ export default function ProductsPlansForm() {
           rowActions={(row) =>
             canExtend(row) ? (
               <Button asChild variant="outline" size="sm">
-                <Link to="/checkout" search={{ productId: row.product.id }}>
+                <Link
+                  to="/checkout"
+                  search={{
+                    productId: row.product.id,
+                    ...(row.slot ? { slot: row.slot } : {}),
+                  }}
+                >
                   Extend
                 </Link>
               </Button>

@@ -82,6 +82,19 @@ export interface DeploymentCommand {
   command: string;
 }
 
+/**
+ * What sets a site up once its containers run and its address is routed:
+ * - "instatic": an Instatic website. Fedier calls the site's Manager API
+ *   (`POST /bootstrap`) to create the site, our owner account, the
+ *   Customer role and the customer's invitation, so nobody else can claim
+ *   it first. Customers see these products as websites.
+ */
+export const SITE_SETUPS = ["instatic"] as const;
+export type SiteSetup = (typeof SITE_SETUPS)[number];
+
+/** The variable an Instatic site's Manager API token is in. */
+export const INSTATIC_MANAGER_TOKEN = "INSTATIC_MANAGER_TOKEN";
+
 export interface ProductDeployment {
   type: DeploymentType;
   /** The Dokploy project every deployment of this product goes into. */
@@ -97,6 +110,8 @@ export interface ProductDeployment {
   domains: DeploymentDomain[];
   /** Commands customers can run on their running service. */
   commands: DeploymentCommand[];
+  /** Null (or missing, on older products) when nothing is set up. */
+  siteSetup?: SiteSetup | null;
 }
 
 /**
@@ -180,6 +195,45 @@ export interface ProductVariant {
   composeFile: string | null;
 }
 
+/** How many categories one template can be in. */
+export const MAX_TEMPLATE_CATEGORIES = 20;
+
+/** Largest site export accepted as a website template. */
+export const MAX_TEMPLATE_FILE_BYTES = 50 * 1024 * 1024;
+
+/** What makes a one-time product a website template. */
+export interface ProductTemplate {
+  /** Template categories customers filter by; may be empty. */
+  categoryIds: Types.ObjectId[];
+  /** Free text, e.g. "1.2". */
+  version: string;
+}
+
+/** A template's site export (see utils/siteBundle.ts). Never public. */
+export interface ProductTemplateFile {
+  /** In the private "websiteTemplates" GridFS bucket. */
+  fileId: Types.ObjectId;
+  name: string;
+  sizeBytes: number;
+  uploadedAt: Date;
+  siteName: string | null;
+  pageCount: number;
+  pictureCount: number;
+  /** Things to fix before customers get it. */
+  warnings: string[];
+}
+
+/** The demo made from a template's file (see modules/templateDemo). */
+export interface ProductTemplateDemo {
+  /** Its address, /demo/<slug>; null until a demo worked. Never changes. */
+  slug: string | null;
+  /** The render being served, in the "templateDemos" GridFS bucket. */
+  buildId: Types.ObjectId | null;
+  builtAt: Date | null;
+  /** Why the current file has no demo; an older one may still be up. */
+  error: string | null;
+}
+
 /** Something a user can have: a subscription or a one-time purchase. */
 export interface ProductInterface {
   name: string;
@@ -212,6 +266,11 @@ export interface ProductInterface {
   variants: ProductVariant[];
   /** One-time only: where buyers get what they bought. Never shown publicly. */
   accessUrl: string | null;
+  /** One-time only: set for a website template, fixed at creation. */
+  template: ProductTemplate | null;
+  /** A template's uploaded site export; null until there is one. */
+  templateFile: ProductTemplateFile | null;
+  templateDemo: ProductTemplateDemo | null;
   /** Listed on the public pricing page, and so open to checkout. */
   showOnPricingPage: boolean;
   /**

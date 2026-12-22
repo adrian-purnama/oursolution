@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import {
   AppWindow,
+  Globe,
   LifeBuoy,
   Mail,
   Package,
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
   { to: '/admin/auto-renewals' as const, label: 'Auto-renew', icon: RefreshCw },
   { to: '/admin/redeem-codes' as const, label: 'Redeem codes', icon: Ticket },
   { to: '/admin/deployments' as const, label: 'Deployments', icon: Server },
+  { to: '/admin/websites' as const, label: 'Websites', icon: Globe },
   { to: '/admin/custom-apps' as const, label: 'Custom apps', icon: AppWindow },
   { to: '/admin/tickets' as const, label: 'Tickets', icon: LifeBuoy },
   { to: '/admin/emails' as const, label: 'Emails', icon: Mail },
@@ -69,6 +71,17 @@ function breadcrumbFor(pathname: string): string[] {
   }
   if (pathname.startsWith('/admin/deployments')) {
     return ['Admin', 'Deployments']
+  }
+  if (pathname.startsWith('/admin/websites/templates/')) {
+    return [
+      'Admin',
+      'Websites',
+      'Templates',
+      pathname.endsWith('/new') ? 'New' : 'Edit',
+    ]
+  }
+  if (pathname.startsWith('/admin/websites')) {
+    return ['Admin', 'Websites']
   }
   if (pathname.startsWith('/admin/custom-apps')) {
     return ['Admin', 'Custom apps']

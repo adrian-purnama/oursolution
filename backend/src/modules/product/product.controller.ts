@@ -5,6 +5,7 @@ import type {
   PricingProductOutDto,
   AdminProductOutDto,
   ProductOutDto,
+  TemplateDemoInfoOutDto,
 } from "../../dto/product.dto";
 import { env } from "../../environment/env";
 import { checkDeployment } from "../../utils/deployment";
@@ -20,6 +21,7 @@ import {
   productService,
   toProductOut,
 } from "./product.service";
+import { templateDemoService } from "../templateDemo/templateDemo.service";
 import { fail, ok, refuse } from "../../utils/respond";
 
 export class ProductController {
@@ -48,6 +50,31 @@ export class ProductController {
       if (error instanceof ProductNotFoundError) {
         return refuse(res, 404, error.message);
       }
+      return fail(res, error, "Failed to load product");
+    }
+  };
+
+  /** Public: the name of a website template that has a demo. */
+  getTemplateDemo = async (req: Request, res: Response) => {
+    try {
+      const data = await templateDemoService.info(String(req.params.slug));
+      if (!data) return refuse(res, 404, "Demo not found");
+      return ok<TemplateDemoInfoOutDto>(res, "Demo retrieved", data);
+    } catch (error) {
+      return fail(res, error, "Failed to load the demo");
+    }
+  };
+
+  /** Public: the website hosting product, for the website wizard; null when none. */
+  getWebsite = async (req: Request, res: Response) => {
+    try {
+      const data = await productService.getWebsite(await regionForRequest(req));
+      return ok<PricingProductOutDto | null>(
+        res,
+        "Website product retrieved",
+        data,
+      );
+    } catch (error) {
       return fail(res, error, "Failed to load product");
     }
   };
@@ -139,6 +166,53 @@ export class ProductController {
       return ok<ProductOutDto>(res, "Product image removed", data);
     } catch (error) {
       return fail(res, error, "Failed to remove the product image");
+    }
+  };
+
+  setTemplateFile = async (req: Request, res: Response) => {
+    try {
+      const id = parseRouteId(req.params.id);
+      if (!req.file) throw new Error("file required");
+      const data = await productService.setTemplateFile(
+        id,
+        req.file.buffer,
+        req.file.originalname,
+      );
+      return ok<ProductOutDto>(res, "Template file saved", data);
+    } catch (error) {
+      return fail(res, error, "Failed to save the template file");
+    }
+  };
+
+  rebuildTemplateDemo = async (req: Request, res: Response) => {
+    try {
+      const data = await productService.rebuildTemplateDemo(
+        parseRouteId(req.params.id),
+      );
+      return ok<ProductOutDto>(res, "Demo made", data);
+    } catch (error) {
+      return fail(res, error, "Failed to make the demo");
+    }
+  };
+
+  getTemplateFile = async (req: Request, res: Response) => {
+    try {
+      const file = await productService.openTemplateFile(
+        parseRouteId(req.params.id),
+      );
+      res.attachment(file.name);
+      res.setHeader("Content-Type", "application/zip");
+      res.setHeader("Cache-Control", "no-store");
+      file.stream
+        .on("error", (error) =>
+          res.headersSent
+            ? res.destroy()
+            : fail(res, error, "Failed to read the template file"),
+        )
+        .pipe(res);
+      return;
+    } catch (error) {
+      return fail(res, error, "Failed to read the template file");
     }
   };
 

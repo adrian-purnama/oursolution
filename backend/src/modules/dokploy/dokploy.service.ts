@@ -7,7 +7,7 @@ import {
   DOKPLOY_RESOURCE_TYPES,
   type DokployResourceType,
 } from "../../models/customApp/customApp.interface";
-import { env } from "../../environment/env";
+import { env, type DokployStage } from "../../environment/env";
 import { logger } from "../../logger/logger";
 
 const SOURCE = "modules/dokploy/dokploy.service.ts";
@@ -43,6 +43,11 @@ const LIFECYCLE_POLL_MS = 3_000;
 
 /** Dokploy could not be reached, or did not answer in time. */
 export class DokployUnreachableError extends Error {}
+
+/** Why something in another environment is refused. */
+export function outsideStageMessage(environmentName: string): string {
+  return `This is in Dokploy's "${environmentName}" environment, and the ${env.build} build only controls ${env.dokployStage}`;
+}
 
 type Json = Record<string, unknown>;
 
@@ -97,6 +102,24 @@ export interface DokployCompose {
 export interface DokployEnvironment {
   environmentId: string;
   composes: DokployCompose[];
+  /**
+   * Composes in the project's other environments. They share the server's
+   * folders and addresses, so their names are taken here too.
+   */
+  elsewhere: { name: string; environment: string }[];
+}
+
+/** The name a testing environment gets when we make it. */
+const TESTING_NAME = "testing";
+
+/** Whether an environment of that name is a testing one. */
+function isTesting(name: unknown): boolean {
+  return typeof name === "string" && /^test(ing)?$/i.test(name.trim());
+}
+
+/** Whether a build at `stage` may change what is in that environment. */
+export function isInStage(environmentName: string, stage: DokployStage) {
+  return isTesting(environmentName) === (stage === "testing");
 }
 
 function parseCompose(item: Json): DokployCompose | null {
@@ -110,16 +133,25 @@ function parseCompose(item: Json): DokployCompose | null {
 }
 
 /**
- * The environment a project's deployments go into: the default one, else
- * "production", else the first.
+ * The environment of a project that a build at `stage` deploys into: for
+ * testing the one named "testing" or "test", else "production" or the
+ * default one. Null when the project does not have it.
  */
-export function pickEnvironment(project: unknown): DokployEnvironment | null {
+export function pickEnvironment(
+  project: unknown,
+  stage: DokployStage,
+): DokployEnvironment | null {
   if (!isRecord(project)) return null;
   const environments = list(project.environments);
+  const allowed = environments.filter((item) =>
+    isInStage(text(item.name) ?? "", stage),
+  );
   const chosen =
-    environments.find((item) => item.isDefault === true) ??
-    environments.find((item) => item.name === "production") ??
-    environments[0];
+    allowed.find(
+      (item) =>
+        text(item.name)?.trim().toLowerCase() ===
+        (stage === "testing" ? TESTING_NAME : "production"),
+    ) ?? allowed.find((item) => stage === "testing" || item.isDefault === true);
   const environmentId = chosen ? text(chosen.environmentId) : null;
   if (!chosen || !environmentId) return null;
   return {
@@ -128,6 +160,16 @@ export function pickEnvironment(project: unknown): DokployEnvironment | null {
       const compose = parseCompose(item);
       return compose ? [compose] : [];
     }),
+    elsewhere: environments
+      .filter((item) => item !== chosen)
+      .flatMap((item) =>
+        list(item.compose).flatMap((compose) => {
+          const name = text(compose.name);
+          return name
+            ? [{ name, environment: text(item.name) ?? "another" }]
+            : [];
+        }),
+      ),
   };
 }
 
@@ -148,23 +190,25 @@ export function parseProjectResources(
   if (!id) return null;
   const resources = list(project.environments).flatMap((environment) =>
     DOKPLOY_RESOURCE_TYPES.flatMap((type) =>
-      list(
-        environment[type === "application" ? "applications" : type],
-      ).flatMap((item) => {
-        const resourceId = text(item[`${type}Id`]);
-        if (!resourceId) return [];
-        return [
-          {
-            type,
-            id: resourceId,
-            name: text(item.name) ?? text(item.appName) ?? resourceId,
-            environment: text(environment.name) ?? "",
-            state: resourceState(
-              type === "compose" ? item.composeStatus : item.applicationStatus,
-            ),
-          },
-        ];
-      }),
+      list(environment[type === "application" ? "applications" : type]).flatMap(
+        (item) => {
+          const resourceId = text(item[`${type}Id`]);
+          if (!resourceId) return [];
+          return [
+            {
+              type,
+              id: resourceId,
+              name: text(item.name) ?? text(item.appName) ?? resourceId,
+              environment: text(environment.name) ?? "",
+              state: resourceState(
+                type === "compose"
+                  ? item.composeStatus
+                  : item.applicationStatus,
+              ),
+            },
+          ];
+        },
+      ),
     ),
   );
   return { id, name: text(project.name) ?? id, resources };
@@ -365,6 +409,7 @@ export class DokployService {
     id: string,
     on: boolean,
   ): Promise<void> {
+    await this.assertInStage(type, id);
     await this.request(
       "POST",
       `${type}.${on ? "start" : "stop"}`,
@@ -373,16 +418,94 @@ export class DokployService {
     );
   }
 
-  /** The environment of a project that deployments go into, with its composes. */
+  /** Testing environments being made, by project: two runs share one. */
+  private readonly making = new Map<string, Promise<void>>();
+
+  /**
+   * The environment of a project that this build deploys into, with its
+   * composes. A missing testing environment is made; a missing production
+   * one is an error, since Dokploy gives every project one.
+   */
   async getEnvironment(projectId: string): Promise<DokployEnvironment> {
-    const project = await this.request("GET", "project.one", { projectId });
-    const environment = pickEnvironment(project);
+    const stage = env.dokployStage;
+    const read = async () =>
+      pickEnvironment(
+        await this.request("GET", "project.one", { projectId }),
+        stage,
+      );
+    let environment = await read();
+    if (!environment && stage === "testing") {
+      await this.makeTesting(projectId);
+      environment = await read();
+    }
     if (!environment) {
       throw new Error(
-        `Dokploy project ${projectId} was not found or has no environment`,
+        `Dokploy project ${projectId} was not found or has no ${stage} environment`,
       );
     }
     return environment;
+  }
+
+  private async makeTesting(projectId: string): Promise<void> {
+    const busy = this.making.get(projectId);
+    if (busy) return busy;
+    const made = this.request("POST", "environment.create", {
+      projectId,
+      name: TESTING_NAME,
+      description: "Services of the development and uat builds.",
+    })
+      .then(() => {
+        logger.info(
+          `Made the ${TESTING_NAME} environment in Dokploy project ${projectId}`,
+          SOURCE,
+          "makeTesting",
+        );
+      })
+      .finally(() => this.making.delete(projectId));
+    this.making.set(projectId, made);
+    return made;
+  }
+
+  /** The name of the environment something is in; null when Dokploy hides it. */
+  private async environmentNameOf(
+    type: DokployResourceType,
+    id: string,
+  ): Promise<string | null> {
+    const item = await this.request("GET", `${type}.one`, {
+      [`${type}Id`]: id,
+    });
+    return isRecord(item) && isRecord(item.environment)
+      ? text(item.environment.name)
+      : null;
+  }
+
+  /**
+   * Throws unless something is in this build's own environment. Asked before
+   * every change, so a database copied from another build is harmless.
+   */
+  private async assertInStage(
+    type: DokployResourceType,
+    id: string,
+  ): Promise<void> {
+    const name = await this.environmentNameOf(type, id);
+    if (name === null) {
+      throw new Error(
+        `Dokploy did not say which environment ${type} ${id} is in, so it is left alone`,
+      );
+    }
+    if (!isInStage(name, env.dokployStage)) {
+      throw new Error(outsideStageMessage(name));
+    }
+  }
+
+  /**
+   * The environment a compose is in when this build may not change it, else
+   * null (also when the compose is gone).
+   */
+  async outsideStage(composeId: string): Promise<string | null> {
+    if (!(await this.composeExists(composeId))) return null;
+    const name = await this.environmentNameOf("compose", composeId);
+    return name !== null && !isInStage(name, env.dokployStage) ? name : null;
   }
 
   async createCompose(input: {
@@ -468,6 +591,7 @@ export class DokployService {
     composeId: string,
     input: { composeFile: string; env: string },
   ): Promise<void> {
+    await this.assertInStage("compose", composeId);
     await this.request("POST", "compose.update", {
       composeId,
       composeFile: input.composeFile,
@@ -485,6 +609,7 @@ export class DokployService {
     composeId: string,
     domains: { serviceName: string; host: string; port: number }[],
   ): Promise<void> {
+    await this.assertInStage("compose", composeId);
     const existing = list(
       await this.request("GET", "domain.byComposeId", { composeId }),
     );
@@ -519,6 +644,7 @@ export class DokployService {
    * with Dokploy's reason when it fails or takes too long.
    */
   async deployAndWait(composeId: string, title: string): Promise<void> {
+    await this.assertInStage("compose", composeId);
     const since = new Date();
     await this.request("POST", "compose.deploy", { composeId, title });
 
@@ -604,6 +730,7 @@ export class DokployService {
 
   /** Removes the compose, its containers and its named volumes. */
   async deleteCompose(composeId: string): Promise<void> {
+    await this.assertInStage("compose", composeId);
     await this.request("POST", "compose.delete", {
       composeId,
       deleteVolumes: true,
@@ -661,6 +788,7 @@ export class DokployService {
     appName: string,
     wanted: ContainersState,
   ): Promise<void> {
+    await this.assertInStage("compose", composeId);
     try {
       await this.request("POST", path, { composeId }, LIFECYCLE_TIMEOUT_MS);
       return;

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { CalendarClock, X } from 'lucide-react'
 import { Button } from '#/components/ui/button'
-import { expiryOf, formatDaysLeft } from '#/lib/deployment'
+import { expiryOf, formatDaysLeft, refOf } from '#/lib/deployment'
 import type { Deployment, Expiry } from '#/lib/deployment'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
@@ -50,7 +50,7 @@ export default function ExpiryNotice({
     return rank(a) - rank(b)
   })
   const signature = rows
-    .map((row) => `${row.deployment.product.id}:${row.expiry.kind}`)
+    .map((row) => `${refOf(row.deployment)}:${row.expiry.kind}`)
     .join(',')
 
   const [dismissed, setDismissed] = useState<string | null>(null)
@@ -106,7 +106,12 @@ export default function ExpiryNotice({
         <Button asChild size="xs" variant="outline">
           <Link
             to="/checkout"
-            search={{ productId: first.deployment.product.id }}
+            search={{
+              productId: first.deployment.product.id,
+              ...(first.deployment.site
+                ? { slot: first.deployment.site.slot }
+                : {}),
+            }}
             className="no-underline"
           >
             {m.expiry_extend()}

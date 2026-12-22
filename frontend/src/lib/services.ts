@@ -19,7 +19,7 @@ import { m } from '#/paraglide/messages'
 export type ServiceSlug = 'software' | 'hosting' | 'answr'
 
 type Action =
-  | { label: string; to: '/pricing' }
+  | { label: string; to: '/pricing' | '/websites/new' }
   | { label: string; href: string; external?: boolean }
 
 export type Service = {

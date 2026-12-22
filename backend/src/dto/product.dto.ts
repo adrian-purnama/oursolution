@@ -2,6 +2,7 @@ import type {
   ProductDeployment,
   ProductKind,
   ProductNotice,
+  ProductTemplate,
   ProductVariant,
 } from "../models/product/product.interface";
 import type {
@@ -18,6 +19,39 @@ export type CheckDeploymentOutDto = DeploymentCheckResult;
 export interface ProductImageOutDto {
   id: string;
   url: string;
+}
+
+/** A template's own details, for admins. */
+export interface ProductTemplateOutDto {
+  /** Active or not. */
+  categoryIds: string[];
+  version: string;
+}
+
+/** A template's uploaded site export, for admins. */
+export interface ProductTemplateFileOutDto {
+  name: string;
+  sizeBytes: number;
+  uploadedAt: string;
+  siteName: string | null;
+  pageCount: number;
+  pictureCount: number;
+  /** Things to fix before customers get it. */
+  warnings: string[];
+}
+
+/** A template's demo, for admins. */
+export interface ProductTemplateDemoOutDto {
+  /** The demo page is /demo/<slug>; null when there is none yet. */
+  slug: string | null;
+  builtAt: string | null;
+  /** Why the current file has no demo; an older one may still be up. */
+  error: string | null;
+}
+
+/** Public: what the demo page shows around a demo. */
+export interface TemplateDemoInfoOutDto {
+  name: string;
 }
 
 export interface ProductOutDto {
@@ -46,6 +80,10 @@ export interface ProductOutDto {
   variants: ProductVariant[];
   /** One-time only; admins and owners see it, the pricing page never does. */
   accessUrl: string | null;
+  /** Set for a website template (Admin, Websites, Templates). */
+  template: ProductTemplateOutDto | null;
+  templateFile: ProductTemplateFileOutDto | null;
+  templateDemo: ProductTemplateDemoOutDto | null;
   showOnPricingPage: boolean;
   /** Set when soft deleted. */
   deletedAt: string | null;
@@ -83,6 +121,8 @@ export interface PricingProductOutDto {
    * when the product has no others.
    */
   variants: PricingVariantOutDto[];
+  /** A website: bought through the website wizard. */
+  website: boolean;
 }
 
 /**
@@ -110,6 +150,10 @@ export interface ProductSummaryDto {
   color: string;
   /** The cover image. */
   imageUrl: string | null;
+  /** A website (an Instatic site): has its own dashboard. */
+  website: boolean;
+  /** A website template: has no page in the shop. */
+  websiteTemplate: boolean;
 }
 
 export interface CreateProductDto {
@@ -128,6 +172,7 @@ export interface CreateProductDto {
   variantSpecs: string;
   variants: ProductVariant[];
   accessUrl: string | null;
+  template: ProductTemplate | null;
   showOnPricingPage: boolean;
 }
 

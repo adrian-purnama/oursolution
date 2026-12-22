@@ -15,6 +15,8 @@ export interface SavedCardOutDto {
 export interface AutoRenewalOutDto {
   id: string;
   productId: string;
+  /** Which of the user's websites; 0 for every other product. */
+  slot: number;
   /** Null when the product is gone. */
   productName: string | null;
   status: AutoRenewalStatus;
@@ -37,6 +39,10 @@ export interface AutoRenewalOutDto {
 /** A subscription the user has now, and how it renews. */
 export interface SubscriptionRenewalOutDto {
   productId: string;
+  /** Which of the user's websites; 0 for every other product. */
+  slot: number;
+  /** Website products: the website, by slot and name; else null. */
+  site: { slot: number; name: string } | null;
   name: string;
   /** When the paid time ends; null when it never does. */
   paidUntil: string | null;
@@ -71,7 +77,10 @@ export interface MyAutoRenewalsOutDto {
   subscriptions: SubscriptionRenewalOutDto[];
 }
 
-/** Body of PATCH /me/auto-renewals/:productId; only the fields given change. */
+/**
+ * Body of PATCH /me/auto-renewals/:productId (?slot= for a website other
+ * than the first); only the fields given change.
+ */
 export interface AutoRenewalPatchInDto {
   active?: boolean;
   /** Null keeps the variant the user is on. */

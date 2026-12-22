@@ -102,12 +102,30 @@ export class AuthController {
       products: ProductSummaryDto[];
       /** True when a Google account can sign this user in. */
       googleLinked: boolean;
+      /** Null until given, e.g. in the website wizard. */
+      fullName: string | null;
+      /** E.164; null until given. */
+      phone: string | null;
     }>(res, "Token is valid", {
       email: req.user!.email,
       role: req.user!.role,
       products,
       googleLinked: Boolean(req.user!.googleId),
+      fullName: req.user!.fullName ?? null,
+      phone: req.user!.phone ?? null,
     });
+  };
+
+  updateContact = async (req: Request, res: Response) => {
+    try {
+      const data = await this.authService.updateContact(req.user!.id, {
+        fullName: req.body?.fullName,
+        phone: req.body?.phone,
+      });
+      return ok<{ fullName: string; phone: string }>(res, "Saved", data);
+    } catch (error) {
+      return fail(res, error, "Saving your details failed");
+    }
   };
 
   googleConfig = (_req: Request, res: Response) => {

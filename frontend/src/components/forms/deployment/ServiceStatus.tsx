@@ -18,6 +18,7 @@ const STATE_DOT: Record<DeploymentState, string> = {
   restarting: 'bg-amber-500 animate-pulse',
   erasing: 'bg-amber-500 animate-pulse',
   runningCommand: 'bg-amber-500 animate-pulse',
+  applyingTemplate: 'bg-amber-500 animate-pulse',
   failed: 'bg-[var(--destructive)]',
 }
 

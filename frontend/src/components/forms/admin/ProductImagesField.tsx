@@ -94,9 +94,14 @@ function move<T>(list: T[], from: number, to: number): T[] {
 export default function ProductImagesField({
   value,
   onChange,
+  wide = false,
+  hint = 'Public. Drag to reorder: the first is the cover on the pricing page.',
 }: {
   value: ImageItem[]
   onChange: (items: ImageItem[]) => void
+  /** Screenshots: shown 16:10 from the top instead of square. */
+  wide?: boolean
+  hint?: string
 }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState<number | null>(null)
@@ -149,11 +154,15 @@ export default function ProductImagesField({
     <fieldset className="space-y-2">
       <legend className="mb-1 text-sm font-medium">Images</legend>
       <p className={`text-xs ${hintClassName}`}>
-        Public. Drag to reorder: the first is the cover on the pricing page. Up
-        to {MAX_PRODUCT_IMAGES}.
+        {hint} Up to {MAX_PRODUCT_IMAGES}.
       </p>
 
-      <ol className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+      <ol
+        className={cn(
+          'grid gap-2',
+          wide ? 'grid-cols-2 sm:grid-cols-3' : 'grid-cols-3 sm:grid-cols-5',
+        )}
+      >
         {value.map((item, index) => (
           <li
             key={item.key}
@@ -173,18 +182,19 @@ export default function ProductImagesField({
               setOver(null)
             }}
             className={cn(
-              'group relative aspect-square cursor-grab overflow-hidden rounded-md border bg-[var(--surface)] active:cursor-grabbing',
+              'group relative cursor-grab overflow-hidden rounded-md border bg-[var(--surface)] active:cursor-grabbing',
               over === index && dragging !== index
                 ? 'border-[var(--ink)] ring-2 ring-[var(--ink)]/20'
                 : 'border-[var(--line)]',
               dragging === index && 'opacity-40',
+              wide ? 'aspect-16/10' : 'aspect-square',
             )}
           >
             <img
               src={item.url}
               alt={`Image ${index + 1}`}
               draggable={false}
-              className="size-full object-cover"
+              className={cn('size-full object-cover', wide && 'object-top')}
             />
             {index === 0 ? (
               <span className="absolute top-1 left-1 rounded bg-[var(--ink)] px-1.5 py-0.5 text-[10px] font-medium text-white">
@@ -228,7 +238,7 @@ export default function ProductImagesField({
         ))}
 
         {room > 0 ? (
-          <li className="aspect-square">
+          <li className={wide ? 'aspect-16/10' : 'aspect-square'}>
             <Button
               type="button"
               variant="outline"

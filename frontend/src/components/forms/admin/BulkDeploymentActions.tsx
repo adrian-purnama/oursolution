@@ -82,11 +82,17 @@ const BULK_RULES: Record<BulkAction, string> = {
 const ERASE_WORD = 'erase'
 
 /** One deployment that can be selected. */
-export type BulkTarget = { key: string; userId: string; productId: string }
+export type BulkTarget = {
+  key: string
+  userId: string
+  productId: string
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
+}
 
 /** A deployment's selection key, the same on every admin page. */
-export function bulkKey(userId: string, productId: string): string {
-  return `${userId}:${productId}`
+export function bulkKey(userId: string, productId: string, slot = 0): string {
+  return `${userId}:${productId}:${slot}`
 }
 
 /**
@@ -130,9 +136,10 @@ export default function BulkDeploymentActions({
           method: 'POST',
           body: JSON.stringify({
             action,
-            targets: chosen.map(({ userId, productId }) => ({
+            targets: chosen.map(({ userId, productId, slot }) => ({
               userId,
               productId,
+              slot,
             })),
           }),
         },

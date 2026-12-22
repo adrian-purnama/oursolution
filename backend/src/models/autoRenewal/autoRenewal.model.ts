@@ -20,14 +20,24 @@ const autoRenewalSchema = new Schema<AutoRenewalInterface>(
       default: null,
     },
     lastAttemptAt: { type: Date, default: null },
-    lastPaymentId: { type: Schema.Types.ObjectId, ref: "Payment", default: null },
+    lastPaymentId: {
+      type: Schema.Types.ObjectId,
+      ref: "Payment",
+      default: null,
+    },
     claimedAt: { type: Date, default: null },
     turnedOffBy: { type: String, enum: ["user", "admin", null], default: null },
+    slot: { type: Number, default: 0 },
   },
   { timestamps: true },
 );
 
-autoRenewalSchema.index({ userId: 1, productId: 1 }, { unique: true });
+// One per user, product and slot; scripts/migrateWebsiteSlots.ts drops the
+// older one-per-user-and-product index.
+autoRenewalSchema.index(
+  { userId: 1, productId: 1, slot: 1 },
+  { unique: true, name: "userId_1_productId_1_slot_1" },
+);
 // The scheduler's sweep.
 autoRenewalSchema.index({ status: 1, nextAttemptAt: 1 });
 

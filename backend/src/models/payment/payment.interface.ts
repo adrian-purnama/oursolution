@@ -88,6 +88,11 @@ export interface PaymentItem {
    * Missing on older lines: no.
    */
   autoRenew?: boolean | null;
+  /**
+   * Subscription only: which of the user's websites the time is for (see
+   * utils/slot). Null or missing on other lines: the first.
+   */
+  slot?: number | null;
   amount: number;
   /** History: the Paddle price id of lines Paddle charged. */
   providerPriceId?: string | null;

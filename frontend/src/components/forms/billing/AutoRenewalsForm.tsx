@@ -27,7 +27,7 @@ import type {
   SubscriptionRenewal,
 } from '#/lib/autoRenewal'
 import { formatMoney } from '#/lib/billing'
-import { formatDate } from '#/lib/deployment'
+import { formatDate, withSlot } from '#/lib/deployment'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 
@@ -74,11 +74,11 @@ export default function AutoRenewalsForm() {
     void load()
   }, [])
 
-  async function patch(productId: string, body: Patch) {
-    setBusy(productId)
+  async function patch(item: SubscriptionRenewal, body: Patch) {
+    setBusy(renewalKey(item))
     try {
       const res = await apiFetch<MyAutoRenewals>(
-        `/me/auto-renewals/${productId}`,
+        withSlot(`/me/auto-renewals/${item.productId}`, item.slot),
         { method: 'PATCH', body: JSON.stringify(body) },
       )
       if (!res.success || !res.data) {
@@ -100,7 +100,7 @@ export default function AutoRenewalsForm() {
   function toggle(item: SubscriptionRenewal, active: boolean) {
     const due = item.chargeAt !== null && isPast(item.chargeAt)
     if (active && due && !item.confirming && item.price) setChargeNow(item)
-    else void patch(item.productId, { active })
+    else void patch(item, { active })
   }
 
   async function removeCard() {
@@ -182,14 +182,12 @@ export default function AutoRenewalsForm() {
           <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
             {subscriptions.map((item) => (
               <SubscriptionRow
-                key={item.productId}
+                key={renewalKey(item)}
                 item={item}
                 hasCard={card !== null}
-                busy={busy === item.productId}
+                busy={busy === renewalKey(item)}
                 onToggle={(active) => toggle(item, active)}
-                onVariant={(variantId) =>
-                  void patch(item.productId, { variantId })
-                }
+                onVariant={(variantId) => void patch(item, { variantId })}
               />
             ))}
           </ul>
@@ -207,14 +205,18 @@ export default function AutoRenewalsForm() {
           </DialogHeader>
           <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)]">
             {payable.map((item) => (
-              <li key={item.productId}>
+              <li key={renewalKey(item)}>
                 <Link
                   to="/checkout"
-                  search={{ productId: item.productId, renew: true }}
+                  search={{
+                    productId: item.productId,
+                    renew: true,
+                    ...slotSearch(item),
+                  }}
                   className="group flex items-center gap-3 px-4 py-3 text-sm text-[var(--ink)] no-underline hover:bg-[var(--surface)]"
                 >
                   <span className="min-w-0 flex-1 truncate font-medium">
-                    {item.name}
+                    {renewalName(item)}
                   </span>
                   <span className="shrink-0 text-[var(--muted)] tabular-nums">
                     {priceLabel(item)}
@@ -295,7 +297,7 @@ export default function AutoRenewalsForm() {
               type="button"
               disabled={busy !== null}
               onClick={() =>
-                chargeNow && void patch(chargeNow.productId, { active: true })
+                chargeNow && void patch(chargeNow, { active: true })
               }
             >
               {busy !== null ? (
@@ -395,6 +397,21 @@ function CardRow({
   )
 }
 
+/** One subscription's key: the product, and which website for websites. */
+function renewalKey(item: SubscriptionRenewal): string {
+  return `${item.productId}:${item.slot}`
+}
+
+/** The product's name, and the website's for a website. */
+function renewalName(item: SubscriptionRenewal): string {
+  return item.site ? `${item.name} · web-${item.site.name}` : item.name
+}
+
+/** Checkout search for extending this website, if it is one. */
+function slotSearch(item: SubscriptionRenewal): { slot?: number } {
+  return item.slot ? { slot: item.slot } : {}
+}
+
 function SubscriptionRow({
   item,
   hasCard,
@@ -410,7 +427,7 @@ function SubscriptionRow({
 }) {
   const { renewal, productId } = item
   const active = renewal?.status === 'active'
-  const switchId = `renew-${productId}`
+  const switchId = `renew-${renewalKey(item)}`
   const trouble = troubleOf(item)
 
   return (
@@ -420,7 +437,7 @@ function SubscriptionRow({
           htmlFor={switchId}
           className="min-w-0 text-sm font-medium break-words"
         >
-          {item.name}
+          {renewalName(item)}
         </label>
         {active || hasCard ? (
           <div className="flex shrink-0 items-center gap-2">
@@ -444,7 +461,10 @@ function SubscriptionRow({
           </div>
         ) : item.price ? (
           <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link to="/checkout" search={{ productId, renew: true }}>
+            <Link
+              to="/checkout"
+              search={{ productId, renew: true, ...slotSearch(item) }}
+            >
               {m.renew_setup()}
             </Link>
           </Button>
@@ -492,7 +512,7 @@ function SubscriptionRow({
           </p>
           {trouble.pay ? (
             <Button asChild size="sm" className="shrink-0">
-              <Link to="/checkout" search={{ productId }}>
+              <Link to="/checkout" search={{ productId, ...slotSearch(item) }}>
                 {m.renew_pay_now()}
               </Link>
             </Button>
@@ -505,7 +525,7 @@ function SubscriptionRow({
           {active ? (
             <>
               <label
-                htmlFor={`renew-variant-${productId}`}
+                htmlFor={`renew-variant-${renewalKey(item)}`}
                 className="text-xs text-[var(--muted)]"
               >
                 {m.renew_next_variant()}
@@ -519,7 +539,7 @@ function SubscriptionRow({
                 }
               >
                 <SelectTrigger
-                  id={`renew-variant-${productId}`}
+                  id={`renew-variant-${renewalKey(item)}`}
                   className="h-8 w-full sm:w-72"
                 >
                   <SelectValue />
@@ -546,7 +566,7 @@ function SubscriptionRow({
             size="sm"
             className={active ? 'max-sm:-ml-3' : '-ml-3'}
           >
-            <Link to="/checkout" search={{ productId }}>
+            <Link to="/checkout" search={{ productId, ...slotSearch(item) }}>
               {m.renew_upgrade_now()}
             </Link>
           </Button>

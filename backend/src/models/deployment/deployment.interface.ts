@@ -2,8 +2,8 @@ import { Types } from "mongoose";
 
 /**
  * Where a customer's deployment of a product stands. "deploying",
- * "stopping", "restarting", "erasing" and "runningCommand" mean a run is
- * in progress.
+ * "stopping", "restarting", "erasing", "runningCommand" and
+ * "applyingTemplate" mean a run is in progress.
  */
 export const DEPLOYMENT_STATES = [
   "notDeployed",
@@ -14,6 +14,7 @@ export const DEPLOYMENT_STATES = [
   "restarting",
   "erasing",
   "runningCommand",
+  "applyingTemplate",
   "failed",
 ] as const;
 export type DeploymentState = (typeof DEPLOYMENT_STATES)[number];
@@ -61,10 +62,31 @@ export interface PushedFingerprint {
   at: Date | null;
 }
 
-/** One customer's deployment of one subscription product. */
+/**
+ * The website template a new website starts with, chosen before its first
+ * deploy, which puts it on the site.
+ */
+export interface DeploymentTemplate {
+  /** The template product. */
+  productId: Types.ObjectId;
+  /** Sent to the site, which takes the template once per id. */
+  applyId: string;
+  /** Null while it is not on the site. */
+  appliedAt: Date | null;
+  /** Why it is not, in the customer's words; null before the first try. */
+  problem: string | null;
+}
+
+/**
+ * One customer's deployment of one subscription product. A website product
+ * can have several per customer, one per `slot`; a deployment of one that
+ * was never deployed and never paid for is a draft.
+ */
 export interface DeploymentInterface {
   userId: Types.ObjectId;
   productId: Types.ObjectId;
+  /** Which of the user's websites this is (see utils/slot); 0 otherwise. */
+  slot: number;
   state: DeploymentState;
   values: DeploymentValue[];
   /** The resolved name in Dokploy, fixed at the first deploy. */
@@ -84,6 +106,8 @@ export interface DeploymentInterface {
   overrides: DeploymentOverrides;
   /** Null until the first push, or until a sync reads it from Dokploy. */
   pushed: PushedFingerprint | null;
+  /** Websites only; null starts with a blank site. */
+  template: DeploymentTemplate | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

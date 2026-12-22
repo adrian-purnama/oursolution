@@ -23,6 +23,7 @@ const paymentItemSchema = new Schema<PaymentItem>(
     applyVariant: { type: String, enum: VARIANT_APPLY_MODES, default: null },
     placement: { type: String, enum: CHECKOUT_PLACEMENTS, default: null },
     autoRenew: { type: Boolean, default: null },
+    slot: { type: Number, default: null },
     amount: { type: Number, required: true, min: 0 },
     providerPriceId: { type: String, default: null },
     periodIds: {

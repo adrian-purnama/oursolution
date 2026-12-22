@@ -16,6 +16,20 @@ export function isDevelopmentBuild(name: string): boolean {
   return /^(development|dev)([-_].+)?$/i.test(name);
 }
 
+/** Where in a Dokploy project a build puts its services. */
+export type DokployStage = "production" | "testing";
+
+/**
+ * Only a production build ("production", "prod" or a suffixed variant) works
+ * in Dokploy's production environment. Every other one, such as development
+ * and uat, works in the testing environment, so an unknown name is harmless.
+ */
+export function dokployStage(buildName: string): DokployStage {
+  return /^(production|prod)([-_].+)?$/i.test(buildName)
+    ? "production"
+    : "testing";
+}
+
 /** The build name, which is also the database name. */
 function build(): string {
   const raw = process.env.BUILD?.trim();
@@ -49,6 +63,12 @@ export function dokployUrl(raw: string | undefined): string | null {
 }
 
 /** A bare domain such as "example.com", or null when unset. */
+/** At least 32 characters, else null: ${SECRET} needs a strong key. */
+export function deploySecretKey(raw: string | undefined): string | null {
+  const key = raw?.trim() ?? "";
+  return key.length >= 32 ? key : null;
+}
+
 export function deployDomain(raw: string | undefined): string | null {
   const value = raw
     ?.trim()
@@ -177,6 +197,8 @@ export const env = {
   port: Number(process.env.PORT) || 8000,
   build: build(),
   isDevelopment: isDevelopmentBuild(build()),
+  /** The only Dokploy environment this build deploys to and changes. */
+  dokployStage: dokployStage(build()),
   mongodbUrl: required("MONGODB_URL"),
   frontendUrl: required("FRONTEND_URL"),
   // This API's public URL, e.g. "https://api.example.com". Used for links
@@ -214,6 +236,17 @@ export const env = {
   // Folders on the Dokploy host that customers' data lives in. A reset
   // only ever empties folders inside these; without it, reset is off.
   deployDataRoots: parseDataRoots(process.env.DEPLOY_DATA_ROOTS),
+  // Seeds ${SECRET}, each deployment's own secret. Changing it changes
+  // every one of them at the next deploy. Shorter than 32 is ignored.
+  deploySecret: deploySecretKey(process.env.DEPLOY_SECRET),
+  // The Owner account of every hosted website (ours). Never mailed by
+  // Fedier; defaults to sites@<DEPLOY_DOMAIN>.
+  siteOwnerEmail: process.env.SITE_OWNER_EMAIL?.trim().toLowerCase() || null,
+  // A private Instatic that turns website templates' ZIPs into demos
+  // (deploy/template-renderer). Optional: without both, there are no demos.
+  templateRendererUrl: backendUrl(process.env.TEMPLATE_RENDERER_URL),
+  templateRendererPassword:
+    process.env.TEMPLATE_RENDERER_PASSWORD?.trim() || null,
   // Uptime Kuma, which checks deployed services. Optional: without all
   // three, deployments work and the dashboard shows no status.
   uptimeKumaUrl:

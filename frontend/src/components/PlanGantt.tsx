@@ -171,12 +171,17 @@ export default function PlanGantt({
       <ul className="space-y-3 sm:space-y-1.5">
         {plan.rows.map((row) => (
           <li
-            key={row.product.id}
+            key={`${row.product.id}:${row.slot}`}
             className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[12rem_1fr] sm:gap-4"
           >
             <div className="flex min-w-0 items-center justify-between gap-2">
               <div className="min-w-0">
                 <ProductBadge product={row.product} />
+                {row.product.website ? (
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
+                    {m.plan_website_number({ number: row.slot + 1 })}
+                  </p>
+                ) : null}
                 <p
                   className={cn(
                     'mt-0.5 truncate text-[11px]',
