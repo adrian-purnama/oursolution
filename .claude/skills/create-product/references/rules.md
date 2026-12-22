@@ -63,6 +63,9 @@ Set for every customer, never define them yourself:
   up to 32 chars (e.g. `janedoe42`).
 - `${EMAIL}`, `${USER_ID}` (24-char hex), `${DOMAIN}` (the platform's deploy
   domain, same for everyone).
+- `${SECRET}`: 64 hex chars, this customer's deployment's own secret, made
+  from the backend's DEPLOY_SECRET. Stable across redeploys. Use it only in
+  `hidden` variables (e.g. a token Fedier itself calls the service with).
 
 Templates (name, subdomains, variable values, compose file) use only
 `${NAME}`. A literal dollar sign is `$$` (bcrypt hashes, shell `$VAR`). Any

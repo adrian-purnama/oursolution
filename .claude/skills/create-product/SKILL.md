@@ -53,7 +53,7 @@ The key ideas, details in `references/rules.md`:
 
 - Every customer gets their own copy, so the compose `name` and each domain
   `subdomain` must include `${USERNAME}` (e.g. `n8n-${USERNAME}`).
-- Built-ins `${USERNAME}`, `${EMAIL}`, `${USER_ID}`, `${DOMAIN}` are always
+- Built-ins `${USERNAME}`, `${EMAIL}`, `${USER_ID}`, `${DOMAIN}`, `${SECRET}` are always
   set; never define them. Write a literal `$` as `$$`.
 - Every other `${X}` in the compose file needs a variable, with a visibility
   chosen for who should see or set it. Secrets the customer must choose (an

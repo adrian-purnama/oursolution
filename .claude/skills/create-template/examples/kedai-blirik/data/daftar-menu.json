@@ -1,0 +1,214 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Daftar menu",
+  "slug": "daftar-menu",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Nama"
+   },
+   {
+    "id": "harga",
+    "type": "text",
+    "label": "Harga"
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Foto"
+   },
+   {
+    "id": "kategori",
+    "type": "select",
+    "label": "Kategori",
+    "options": [
+     {
+      "value": "kopi",
+      "label": "Kopi"
+     },
+     {
+      "value": "bukan_kopi",
+      "label": "Bukan kopi"
+     },
+     {
+      "value": "camilan",
+      "label": "Camilan"
+     },
+     {
+      "value": "makan",
+      "label": "Makan"
+     }
+    ]
+   },
+   {
+    "id": "keterangan",
+    "type": "text",
+    "label": "Keterangan"
+   },
+   {
+    "id": "beranda",
+    "type": "boolean",
+    "label": "Tampil di beranda"
+   },
+   {
+    "id": "urutan",
+    "type": "number",
+    "label": "Urutan"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Kopi tubruk",
+   "harga": "Rp8.000",
+   "kategori": "kopi",
+   "keterangan": "Bubuk kasar, air panas, tanpa saringan",
+   "featuredMedia": "media/menu-kopi-tubruk.webp",
+   "alt": "Cangkir blirik berisi kopi tubruk",
+   "beranda": true,
+   "urutan": 10
+  },
+  {
+   "title": "Kopi susu",
+   "harga": "Rp12.000",
+   "kategori": "kopi",
+   "keterangan": "Susu kental manis di dasar cangkir",
+   "featuredMedia": "media/menu-kopi-susu.webp",
+   "alt": "Cangkir blirik berisi kopi susu",
+   "beranda": false,
+   "urutan": 20
+  },
+  {
+   "title": "Kopi gula aren",
+   "harga": "Rp18.000",
+   "kategori": "kopi",
+   "keterangan": "Susu segar dan gula aren cair",
+   "featuredMedia": "media/menu-kopi-gula-aren.webp",
+   "alt": "Cangkir blirik berisi kopi gula aren",
+   "beranda": true,
+   "urutan": 30
+  },
+  {
+   "title": "Kopi rempah",
+   "harga": "Rp16.000",
+   "kategori": "kopi",
+   "keterangan": "Kayu manis, cengkih, kapulaga",
+   "featuredMedia": "media/menu-kopi-rempah.webp",
+   "alt": "Cangkir blirik berisi kopi rempah",
+   "beranda": false,
+   "urutan": 40
+  },
+  {
+   "title": "Teh melati",
+   "harga": "Rp7.000",
+   "kategori": "bukan_kopi",
+   "keterangan": "Manisnya bisa kamu atur sendiri",
+   "featuredMedia": "media/menu-teh-melati.webp",
+   "alt": "Cangkir blirik berisi teh melati",
+   "beranda": false,
+   "urutan": 50
+  },
+  {
+   "title": "Wedang jahe",
+   "harga": "Rp12.000",
+   "kategori": "bukan_kopi",
+   "keterangan": "Jahe bakar yang digeprek",
+   "featuredMedia": "media/menu-wedang-jahe.webp",
+   "alt": "Cangkir blirik berisi wedang jahe",
+   "beranda": false,
+   "urutan": 60
+  },
+  {
+   "title": "Susu cokelat",
+   "harga": "Rp15.000",
+   "kategori": "bukan_kopi",
+   "keterangan": "Hangat, tanpa kopi",
+   "featuredMedia": "media/menu-susu-cokelat.webp",
+   "alt": "Cangkir blirik berisi susu cokelat",
+   "beranda": false,
+   "urutan": 70
+  },
+  {
+   "title": "Jeruk peras",
+   "harga": "Rp13.000",
+   "kategori": "bukan_kopi",
+   "keterangan": "Diperas saat dipesan",
+   "featuredMedia": "media/menu-jeruk-peras.webp",
+   "alt": "Cangkir blirik berisi jeruk peras",
+   "beranda": false,
+   "urutan": 80
+  },
+  {
+   "title": "Pisang goreng",
+   "harga": "Rp15.000",
+   "kategori": "camilan",
+   "keterangan": "Isi 4, digoreng saat dipesan",
+   "featuredMedia": "media/pisang-goreng.webp",
+   "alt": "Pisang goreng yang baru diangkat, kulitnya renyah kecokelatan",
+   "beranda": true,
+   "urutan": 90
+  },
+  {
+   "title": "Singkong goreng",
+   "harga": "Rp16.000",
+   "kategori": "camilan",
+   "keterangan": "Garing di luar, empuk di dalam",
+   "featuredMedia": "media/menu-singkong-goreng.webp",
+   "alt": "Potongan singkong digoreng di wajan",
+   "beranda": false,
+   "urutan": 100
+  },
+  {
+   "title": "Roti panggang telur",
+   "harga": "Rp17.000",
+   "kategori": "camilan",
+   "keterangan": "Dua potong roti dan telur orak-arik",
+   "featuredMedia": "media/menu-roti-panggang.webp",
+   "alt": "Roti panggang dengan telur orak-arik",
+   "beranda": false,
+   "urutan": 110
+  },
+  {
+   "title": "Nasi goreng kampung",
+   "harga": "Rp25.000",
+   "kategori": "makan",
+   "keterangan": "Telur dadar, mentimun, kerupuk",
+   "featuredMedia": "media/menu-nasi-goreng.webp",
+   "alt": "Nasi goreng dengan telur dadar, mentimun, tomat, dan kerupuk",
+   "beranda": true,
+   "urutan": 120
+  },
+  {
+   "title": "Mi goreng Jawa",
+   "harga": "Rp24.000",
+   "kategori": "makan",
+   "keterangan": "Mi kecap dan sawi hijau",
+   "featuredMedia": "media/menu-mi-goreng.webp",
+   "alt": "Mi goreng dengan sawi hijau di piring putih",
+   "beranda": false,
+   "urutan": 130
+  },
+  {
+   "title": "Nasi ayam tempe",
+   "harga": "Rp27.000",
+   "kategori": "makan",
+   "keterangan": "Ayam goreng, tempe, lalapan, sambal",
+   "featuredMedia": "media/menu-nasi-ayam.webp",
+   "alt": "Nasi putih, ayam goreng, tempe, lalapan, dan sambal",
+   "beranda": false,
+   "urutan": 140
+  },
+  {
+   "title": "Bubur ayam",
+   "harga": "Rp18.000",
+   "kategori": "makan",
+   "keterangan": "Hanya sampai jam 11 pagi",
+   "featuredMedia": "media/menu-bubur-ayam.webp",
+   "alt": "Semangkuk bubur ayam dengan kerupuk dan kecap",
+   "beranda": true,
+   "urutan": 150
+  }
+ ]
+}
