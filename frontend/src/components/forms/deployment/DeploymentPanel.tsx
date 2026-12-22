@@ -39,6 +39,7 @@ import {
   overallCheckState,
 } from '#/components/forms/deployment/ServiceStatus'
 import DeploymentOverridesForm from '#/components/forms/admin/DeploymentOverridesForm'
+import ConfirmTextField from '#/components/forms/shared/ConfirmTextField'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -1292,21 +1293,12 @@ export default function DeploymentPanel({
                   : m.panel_erase_copy()}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor={`erase-${productId}`}>
-                {m.panel_type_confirm_1()}{' '}
-                <span className="font-medium">{deployment.product.name}</span>{' '}
-                {m.panel_type_confirm_2()}
-              </Label>
-              <Input
-                id={`erase-${productId}`}
-                value={eraseName}
-                autoComplete="off"
-                spellCheck={false}
-                className="bg-white"
-                onChange={(event) => setEraseName(event.target.value)}
-              />
-            </div>
+            <ConfirmTextField
+              id={`erase-${productId}`}
+              text={deployment.product.name}
+              value={eraseName}
+              onChange={setEraseName}
+            />
             <DialogFooter>
               <Button
                 type="button"
