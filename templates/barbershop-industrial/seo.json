@@ -1,0 +1,67 @@
+{
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#d3d7d5"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-ikon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Pangkas Baut",
+      "image": "/uploads/<id>-bagikan.jpg",
+      "imageAlt": "Mesin cukur baja dengan bodi bawah oranye di atas pelat seng"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Pangkas Baut: barbershop di Rungkut, Surabaya",
+    "description": "Potong rambut Rp45.000, sekitar 35 menit. Lihat arti nomor mesin cukur, harga, jam sepi, dan cara pesan jam.",
+    "openGraph": {
+      "title": "Pangkas Baut: barbershop di Rungkut, Surabaya",
+      "description": "Potong rambut Rp45.000, sekitar 35 menit. Lihat arti nomor mesin cukur, harga, jam sepi, dan cara pesan jam."
+    }
+  },
+  "harga": {
+    "title": "Harga dan lama pengerjaan | Pangkas Baut",
+    "description": "Potong rambut, jenggot, dan potong anak dengan harga dan menitnya. Bayar tunai, debit, atau QRIS.",
+    "openGraph": {
+      "title": "Harga di Pangkas Baut",
+      "description": "Potong rambut, jenggot, dan potong anak dengan harga dan menitnya. Bayar tunai, debit, atau QRIS."
+    }
+  },
+  "cara-minta": {
+    "title": "Cara minta potongan rambut | Pangkas Baut",
+    "description": "Arti nomor 1 sampai 8 di mesin cukur, bagian kepala yang perlu disebut, dan kalimat yang bisa ditiru.",
+    "openGraph": {
+      "title": "Cara minta potongan rambut pakai nomor",
+      "description": "Arti nomor 1 sampai 8 di mesin cukur, bagian kepala yang perlu disebut, dan kalimat yang bisa ditiru."
+    }
+  },
+  "datang": {
+    "title": "Alamat, jam buka, dan pesan jam | Pangkas Baut",
+    "description": "Jalan Contoh 8, Rungkut, Surabaya. Jam buka, parkir, dan formulir untuk pesan jam.",
+    "openGraph": {
+      "title": "Alamat dan jam buka Pangkas Baut",
+      "description": "Jalan Contoh 8, Rungkut, Surabaya. Jam buka, parkir, dan formulir untuk pesan jam."
+    }
+  },
+  "404": {
+    "title": "Halaman tidak ditemukan | Pangkas Baut",
+    "description": "Halaman ini tidak ada. Kembali ke halaman depan atau lihat harga.",
+    "robots": "noindex"
+  }
+}

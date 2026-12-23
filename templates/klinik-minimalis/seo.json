@@ -1,0 +1,67 @@
+{
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#ffffff"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-ikon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Klinik Gigi Lengkung",
+      "image": "/uploads/<id>-bagikan.jpg",
+      "imageAlt": "Bagan gigi rahang atas dengan satu gigi geraham berwarna merah muda"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Klinik Gigi Lengkung: dokter gigi di Semarang dengan harga terbuka",
+    "description": "Perawatan gigi untuk dewasa dan anak di Jalan Contoh 8, Semarang. Lihat gigi yang dirawat, lamanya, dan biayanya sebelum datang.",
+    "openGraph": {
+      "title": "Klinik Gigi Lengkung: dokter gigi di Semarang dengan harga terbuka",
+      "description": "Perawatan gigi untuk dewasa dan anak di Jalan Contoh 8, Semarang. Lihat gigi yang dirawat, lamanya, dan biayanya sebelum datang."
+    }
+  },
+  "perawatan": {
+    "title": "Perawatan dan harga | Klinik Gigi Lengkung",
+    "description": "Harga dan lama perawatan gigi: periksa, karang gigi, tambal, saluran akar, cabut, behel, dan gigi anak.",
+    "openGraph": {
+      "title": "Perawatan dan harga di Klinik Gigi Lengkung",
+      "description": "Harga dan lama perawatan gigi: periksa, karang gigi, tambal, saluran akar, cabut, behel, dan gigi anak."
+    }
+  },
+  "kunjungan-pertama": {
+    "title": "Kunjungan pertama dan gigi anak | Klinik Gigi Lengkung",
+    "description": "Apa yang dibawa, apa yang terjadi dalam 45 menit pertama, dan kapan gigi susu anak biasanya tumbuh.",
+    "openGraph": {
+      "title": "Kunjungan pertama dan gigi anak di Klinik Gigi Lengkung",
+      "description": "Apa yang dibawa, apa yang terjadi dalam 45 menit pertama, dan kapan gigi susu anak biasanya tumbuh."
+    }
+  },
+  "kontak": {
+    "title": "Alamat, jam buka, dan janji | Klinik Gigi Lengkung",
+    "description": "Jalan Contoh 8, Semarang. Jam buka, nomor darurat, parkir, dan formulir untuk membuat janji.",
+    "openGraph": {
+      "title": "Alamat, jam buka, dan janji di Klinik Gigi Lengkung",
+      "description": "Jalan Contoh 8, Semarang. Jam buka, nomor darurat, parkir, dan formulir untuk membuat janji."
+    }
+  },
+  "404": {
+    "title": "Halaman tidak ditemukan | Klinik Gigi Lengkung",
+    "description": "Halaman ini tidak ada. Lihat harga perawatan atau kembali ke halaman depan.",
+    "robots": "noindex"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#fbfcf7"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-ikon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Hampar Ambu",
+      "image": "/uploads/<id>-bagikan.jpg",
+      "imageAlt": "Ayam goreng kremes dan sambal di piring tanah liat, di atas daun pisang"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Hampar Ambu: makan bareng di atas daun, Bandung",
+    "description": "Satu set masakan Sunda di atas daun pisang untuk 2 sampai 12 orang, mulai Rp58.000 per orang. Lihat isi set dan pesan meja.",
+    "openGraph": {
+      "title": "Hampar Ambu: makan bareng di atas daun, Bandung",
+      "description": "Satu set masakan Sunda di atas daun pisang untuk 2 sampai 12 orang, mulai Rp58.000 per orang. Lihat isi set dan pesan meja."
+    }
+  },
+  "menu": {
+    "title": "Menu dan harga | Hampar Ambu",
+    "description": "Harga set untuk 2, 4, 6, dan 12 orang, serta lauk, sayur, sambal, dan minuman satuan. Sudah termasuk pajak.",
+    "openGraph": {
+      "title": "Menu dan harga | Hampar Ambu",
+      "description": "Harga set untuk 2, 4, 6, dan 12 orang, serta lauk, sayur, sambal, dan minuman satuan. Sudah termasuk pajak."
+    }
+  },
+  "botram": {
+    "title": "Cara botram dan pesan rombongan | Hampar Ambu",
+    "description": "Apa itu botram, urutan makannya, dan pilihan tempat untuk 2 sampai 40 orang.",
+    "openGraph": {
+      "title": "Cara botram dan pesan rombongan | Hampar Ambu",
+      "description": "Apa itu botram, urutan makannya, dan pilihan tempat untuk 2 sampai 40 orang."
+    }
+  },
+  "kunjungi": {
+    "title": "Lokasi, jam buka, dan pesan meja | Hampar Ambu",
+    "description": "Jalan Contoh 8, Bandung. Jam buka, parkir, musala, dan formulir untuk memesan meja.",
+    "openGraph": {
+      "title": "Lokasi, jam buka, dan pesan meja | Hampar Ambu",
+      "description": "Jalan Contoh 8, Bandung. Jam buka, parkir, musala, dan formulir untuk memesan meja."
+    }
+  },
+  "404": {
+    "title": "Halaman tidak ditemukan | Hampar Ambu",
+    "description": "Halaman ini tidak ada. Lihat menu atau kembali ke halaman depan.",
+    "robots": "noindex"
+  }
+}
