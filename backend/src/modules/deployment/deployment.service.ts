@@ -1283,6 +1283,20 @@ export class DeploymentService {
     return { cancelledInvoices };
   }
 
+  /** A website that is running: its record's id and its Manager API. */
+  async websiteSite(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<{ deploymentId: Types.ObjectId; site: InstaticSite }> {
+    const { deployment, site } = await this.runningWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    return { deploymentId: deployment._id, site };
+  }
+
   /** A customer's website that is running, and how to reach it. */
   private async runningWebsite(userId: string, productId: string, slot: Slot) {
     const product = await this.loadProduct(productId);

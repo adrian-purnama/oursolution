@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Settings,
 } from 'lucide-react'
+import SitePlugins from '#/components/forms/website/SitePlugins'
 import WebsiteTemplates, {
   FailedTemplateNotice,
 } from '#/components/forms/website/WebsiteTemplates'
@@ -69,7 +70,7 @@ const TABS: { tab: WebsiteTab; icon: ReactNode; label: () => string }[] = [
  * the website is paid, on and has its password, then the service card
  * with its editor and live site. Settings: everything to manage it, its
  * password and its activity, in one column. Templates: use one in a branch.
- * Domains and plugins say what is coming for now.
+ * Plugins: add ours and set them up. Domains say what is coming for now.
  */
 export default function WebsiteDashboard({
   productId,
@@ -177,9 +178,13 @@ export default function WebsiteDashboard({
               <h2 className="text-base font-medium">
                 {m.website_plugins_title()}
               </h2>
-              <p className={`text-sm ${hintClassName}`}>
-                {m.website_plugins_soon()}
-              </p>
+              {live ? (
+                <SitePlugins productId={productId} slot={slot} />
+              ) : deployment ? (
+                <p className={`text-sm ${hintClassName}`}>
+                  {m.website_plugins_not_on()}
+                </p>
+              ) : null}
             </section>
           ) : null}
 

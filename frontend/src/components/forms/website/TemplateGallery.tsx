@@ -171,21 +171,23 @@ export default function TemplateGallery({
           </Button>
         </div>
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2">
-          {!filtering && first ? <li className="flex">{first}</li> : null}
-          {found.map((template) => (
-            <li key={template.id} className="flex">
-              <TemplateCard
-                template={template}
-                categories={template.categoryIds.flatMap(
-                  (id) => names.get(id) ?? [],
-                )}
-                selected={selectedId === template.id}
-                action={action(template)}
-              />
-            </li>
-          ))}
-        </ul>
+        <div className="@container">
+          <ul className="grid gap-4 sm:grid-cols-2 @3xl:grid-cols-3">
+            {!filtering && first ? <li className="flex">{first}</li> : null}
+            {found.map((template) => (
+              <li key={template.id} className="flex">
+                <TemplateCard
+                  template={template}
+                  categories={template.categoryIds.flatMap(
+                    (id) => names.get(id) ?? [],
+                  )}
+                  selected={selectedId === template.id}
+                  action={action(template)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {!loading && templates.length === 0 ? (
         <p className={`text-sm ${hintClassName}`}>{m.template_none()}</p>

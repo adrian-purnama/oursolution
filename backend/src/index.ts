@@ -39,6 +39,7 @@ import { startExpiryReminderSweep } from "./modules/userProduct/expiryReminder.s
 import { startAutoRenewalSweep } from "./modules/autoRenewal/autoRenewal.scheduler";
 import ticketRoutes from "./modules/ticket/ticket.route";
 import userProductRoutes from "./modules/userProduct/userProduct.route";
+import { startWebsitePluginSweep } from "./modules/websitePlugin/websitePlugin.scheduler";
 import autoRenewalRoutes from "./modules/autoRenewal/autoRenewal.route";
 
 function createApp(): Express {
@@ -132,6 +133,8 @@ async function bootstrap() {
   startPaymentSweep();
   // Auto-renewals charge the saved card a few days before time runs out.
   startAutoRenewalSweep();
+  // Websites that missed a plugin change (off, or not answering) get it.
+  startWebsitePluginSweep();
 
   const httpServer = http.createServer(app);
 

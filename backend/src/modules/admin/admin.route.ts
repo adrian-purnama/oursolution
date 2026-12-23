@@ -6,6 +6,7 @@ import {
   uploadSingleImage,
 } from "../../middleware/uploadImage";
 import { MAX_TEMPLATE_FILE_BYTES } from "../../models/product/product.interface";
+import { MAX_PLUGIN_FILE_BYTES } from "../../models/websitePlugin/websitePlugin.interface";
 import { AutoRenewalController } from "../autoRenewal/autoRenewal.controller";
 import { BroadcastController } from "../broadcast/broadcast.controller";
 import { CustomAppController } from "../customApp/customApp.controller";
@@ -18,6 +19,7 @@ import { RedeemCodeController } from "../redeemCode/redeemCode.controller";
 import { TemplateCategoryController } from "../templateCategory/templateCategory.controller";
 import { TicketController } from "../ticket/ticket.controller";
 import { UserProductController } from "../userProduct/userProduct.controller";
+import { WebsitePluginController } from "../websitePlugin/websitePlugin.controller";
 import { MAX_TICKET_IMAGE_BYTES } from "../../utils/ticketImage";
 import { AdminController } from "./admin.controller";
 
@@ -35,6 +37,8 @@ const broadcastController = new BroadcastController();
 const autoRenewalController = new AutoRenewalController();
 const customAppController = new CustomAppController();
 const templateCategoryController = new TemplateCategoryController();
+const websitePluginController = new WebsitePluginController("admin");
+const uploadPlugin = uploadSingleFile("file", MAX_PLUGIN_FILE_BYTES, "The ZIP");
 
 // Everything under /admin is admin-only.
 router.use(requireUser, requireAdmin);
@@ -83,6 +87,19 @@ router.post("/template-categories", templateCategoryController.create);
 router.patch("/template-categories/:id", templateCategoryController.update);
 router.delete("/template-categories/:id", templateCategoryController.remove);
 
+router.get("/plugins", websitePluginController.list);
+router.post("/plugins", uploadPlugin, websitePluginController.upload);
+router.post("/plugins/check", uploadPlugin, websitePluginController.check);
+router.patch("/plugins/:id", websitePluginController.update);
+router.delete("/plugins/:id", websitePluginController.remove);
+router.post("/plugins/:id/roll-out", websitePluginController.rollOut);
+router.post(
+  "/plugins/:id/image",
+  uploadSingleImage("file"),
+  websitePluginController.setImage,
+);
+router.delete("/plugins/:id/image", websitePluginController.removeImage);
+
 router.get("/dokploy/projects", dokployController.listProjects);
 router.get("/dokploy/projects/:projectId", dokployController.getProject);
 
@@ -127,6 +144,18 @@ router.post(
 router.post(
   "/users/:id/deployments/:productId/website-owner-link",
   deploymentController.websiteOwnerLink,
+);
+
+// The plugins on one website, asked of the website itself.
+const sitePlugins = "/users/:id/deployments/:productId/plugins";
+router.get(sitePlugins, websitePluginController.onSite);
+router.post(sitePlugins, websitePluginController.install);
+router.patch(`${sitePlugins}/:key`, websitePluginController.setEnabled);
+router.delete(`${sitePlugins}/:key`, websitePluginController.uninstall);
+router.get(`${sitePlugins}/:key/settings`, websitePluginController.settings);
+router.put(
+  `${sitePlugins}/:key/settings`,
+  websitePluginController.saveSettings,
 );
 
 router.get("/tickets", ticketController.listAll);

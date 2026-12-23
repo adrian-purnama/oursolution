@@ -12,9 +12,9 @@ websites; each is paid for on its own.
    `openssl rand -hex 32`). It makes each site's Manager API token
    (`${SECRET}`). Optionally set `SITE_OWNER_EMAIL` (default
    `sites@<DEPLOY_DOMAIN>`).
-2. The image is `ghcr.io/adrian-purnama/instatic:1.0.0-fedier.5`, built from
-   fork commit `952074eb` plus the website template import (not committed
-   yet) and pinned by digest in `docker-compose.yml` and
+2. The image is `ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8`, built from
+   fork commit `708eaa82` plus the website template import and plugin
+   control (not committed yet) and pinned by digest in `docker-compose.yml` and
    `product.json`. A new fork image means a new tag and digest in both.
 3. Create the product from `product.json`: send it as the body of
    `POST /admin/products`, or copy its fields into admin → Products → New

@@ -268,7 +268,11 @@ export default function WebsiteWizard({
   return (
     <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
       <Stepper current={step} />
-      <section aria-labelledby="website-step-title" className="min-w-0">
+      {/* The template gallery uses the whole width; the rest reads better narrow. */}
+      <section
+        aria-labelledby="website-step-title"
+        className={cn('min-w-0', step !== 'template' && 'max-w-[38rem]')}
+      >
         {website.site ? (
           <p className={`mb-3 font-mono text-[13px] ${hintClassName}`}>
             {m.website_wizard_address({

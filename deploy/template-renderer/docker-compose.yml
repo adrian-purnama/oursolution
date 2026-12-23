@@ -4,12 +4,12 @@
 # after every restart.
 #
 #   docker compose -f deploy/template-renderer/docker-compose.yml up -d
-name: fedier-template-renderer
+name: oursolution-template-renderer
 
 services:
   template-renderer:
     # The same image as customers' websites (deploy/instatic).
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.5@sha256:dd4a5412f29193c125e9017d42f1d102b33958bf58cf66da478d10f65a10d53d
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8
     restart: unless-stopped
     entrypoint:
       - sh

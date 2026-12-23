@@ -40,7 +40,7 @@ services:
     # Fork commit 952074eb (Manager API bootstrap, customer status and
     # password reset links) plus website templates, not committed yet,
     # pinned by digest.
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.5@sha256:dd4a5412f29193c125e9017d42f1d102b33958bf58cf66da478d10f65a10d53d
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8
     restart: unless-stopped
     entrypoint:
       - sh

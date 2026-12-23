@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { deploymentRateLimit, otpRateLimit } from "../../middleware/rateLimit";
 import { requireUser } from "../../middleware/requireUser";
+import { WebsitePluginController } from "../websitePlugin/websitePlugin.controller";
 import { DeploymentController } from "./deployment.controller";
 
 const router = Router();
 const deploymentController = new DeploymentController("customer");
+const websitePluginController = new WebsitePluginController("customer");
 
 // The signed-in user's own deployments. Admin access lives under /admin.
 router.use(requireUser);
@@ -62,6 +64,32 @@ router.post(
   "/:productId/template-uses",
   deploymentRateLimit,
   deploymentController.useTemplate,
+);
+// Plugins from our catalog on a running website.
+router.get("/:productId/plugins", websitePluginController.onSite);
+router.post(
+  "/:productId/plugins",
+  deploymentRateLimit,
+  websitePluginController.install,
+);
+router.patch(
+  "/:productId/plugins/:key",
+  deploymentRateLimit,
+  websitePluginController.setEnabled,
+);
+router.delete(
+  "/:productId/plugins/:key",
+  deploymentRateLimit,
+  websitePluginController.uninstall,
+);
+router.get(
+  "/:productId/plugins/:key/settings",
+  websitePluginController.settings,
+);
+router.put(
+  "/:productId/plugins/:key/settings",
+  deploymentRateLimit,
+  websitePluginController.saveSettings,
 );
 // A website still being set up, and its unpaid invoices.
 router.delete(

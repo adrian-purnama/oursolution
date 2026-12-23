@@ -45,7 +45,7 @@ function WebsiteWizardPage() {
   // productId stays in links from the shop; the wizard finds the product.
   const { variantId, slot, paymentId, step } = Route.useSearch()
   return (
-    <main className="mx-auto mt-0 mb-8 w-full sm:mb-12 max-w-4xl px-4 py-6 text-[var(--ink)] sm:mt-12 sm:px-6 sm:py-10">
+    <main className="mx-auto mt-0 mb-8 w-full sm:mb-12 max-w-6xl px-4 py-6 text-[var(--ink)] sm:mt-12 sm:px-6 sm:py-10">
       <h1 className="mb-8 text-2xl font-medium tracking-tight">
         {m.website_wizard_title()}
       </h1>

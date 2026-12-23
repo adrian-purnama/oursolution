@@ -1,3 +1,14 @@
+import type {
+  PluginSettingsDto,
+  PluginSettingValue,
+  SitePluginDto,
+} from "../../dto/websitePlugin.dto";
+import {
+  toChangedPlugin,
+  toPluginSettings,
+  toSitePlugins,
+} from "./instaticPlugins";
+
 /**
  * Talks to one Instatic website's Manager API (`/_instatic/manager/v1`,
  * our fork's `server/manager/bootstrap.ts`) on its public address, with
@@ -162,10 +173,29 @@ const TEMPLATE_RETRY: RetryOptions = {
   timeoutMs: 180_000,
 };
 
+/** An admin waits for it; installing unpacks and starts the plugin. */
+const PLUGIN_TRY: RetryOptions = {
+  attempts: 1,
+  pauseMs: 0,
+  timeoutMs: 90_000,
+};
+
+type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
 interface SendOptions {
+  method?: Method;
   retry: RetryOptions;
   /** The site is known to answer, so 404 means it is too old for the call. */
   mustExist?: boolean;
+}
+
+interface Content {
+  type: string;
+  body: string | Uint8Array<ArrayBuffer>;
+}
+
+function jsonContent(payload: unknown): Content {
+  return { type: "application/json", body: JSON.stringify(payload) };
 }
 
 export class InstaticSite {
@@ -255,22 +285,92 @@ export class InstaticSite {
     return body;
   }
 
+  // ------------------------------------------------------------------ plugins
+  // Sites older than these calls are refused with "unsupported".
+
+  async plugins(): Promise<SitePluginDto[]> {
+    return toSitePlugins(await this.plugin("GET", ""));
+  }
+
+  /**
+   * Installs a plugin ZIP, or updates to it. The site refuses one that asks
+   * for anything but `permissions`, and one that is older than what it has.
+   */
+  async installPlugin(
+    zip: Buffer,
+    permissions: string[],
+  ): Promise<SitePluginDto> {
+    const form = new FormData();
+    form.set(
+      "file",
+      new Blob([new Uint8Array(zip)], { type: "application/zip" }),
+      "plugin.zip",
+    );
+    form.set("grantedPermissions", JSON.stringify(permissions));
+    // As bytes: the site's fetch sends only those.
+    const encoded = new Response(form);
+    return toChangedPlugin(
+      await this.plugin("POST", "", {
+        type: encoded.headers.get("content-type") ?? "",
+        body: new Uint8Array(await encoded.arrayBuffer()),
+      }),
+    );
+  }
+
+  async setPluginEnabled(
+    key: string,
+    enabled: boolean,
+  ): Promise<SitePluginDto> {
+    return toChangedPlugin(
+      await this.plugin("PATCH", `/${key}`, jsonContent({ enabled })),
+    );
+  }
+
+  async pluginSettings(key: string): Promise<PluginSettingsDto> {
+    return toPluginSettings(await this.plugin("GET", `/${key}/settings`));
+  }
+
+  /** Replaces them all. A secret sent as "***" stays as it is. */
+  async savePluginSettings(
+    key: string,
+    settings: Record<string, PluginSettingValue>,
+  ): Promise<void> {
+    await this.plugin("PUT", `/${key}/settings`, jsonContent({ settings }));
+  }
+
+  /**
+   * Removes the plugin and its data from the site. `force` skips the
+   * plugin's own cleanup, for when that is what fails.
+   */
+  async removePlugin(key: string, force = false): Promise<void> {
+    await this.plugin("DELETE", `/${key}${force ? "?force=true" : ""}`);
+  }
+
+  private plugin(
+    method: Method,
+    path: string,
+    content: Content | null = null,
+  ): Promise<unknown> {
+    return this.send(`/plugins${path}`, content, {
+      method,
+      retry: PLUGIN_TRY,
+      mustExist: true,
+    });
+  }
+
   private post(
     path: string,
     payload: unknown,
     retry: RetryOptions = this.retry,
   ): Promise<unknown> {
-    const content =
-      payload === undefined
-        ? null
-        : { type: "application/json", body: JSON.stringify(payload) };
+    const content = payload === undefined ? null : jsonContent(payload);
     return this.send(path, content, { retry });
   }
 
   private async send(
     path: string,
-    content: { type: string; body: string | Uint8Array<ArrayBuffer> } | null,
-    { retry, mustExist = false }: SendOptions,
+    content: Content | null,
+    { method = "POST", retry, mustExist = false }: SendOptions,
   ): Promise<unknown> {
     let lastProblem = "no answer";
     for (let attempt = 1; attempt <= retry.attempts; attempt += 1) {
@@ -278,7 +378,7 @@ export class InstaticSite {
       let response: Response;
       try {
         response = await this.fetchImpl(`${this.baseUrl}${API}${path}`, {
-          method: "POST",
+          method,
           headers: {
             authorization: `Bearer ${this.token}`,
             ...(content ? { "content-type": content.type } : {}),
@@ -297,6 +397,14 @@ export class InstaticSite {
       // A wrong token, or an address that does not reach the site yet.
       if (response.status === 404) {
         if (mustExist) {
+          const answer: unknown = await response.json().catch(() => null);
+          if (isRecord(answer) && answer.error === "unknown-plugin") {
+            throw new InstaticRefusal(
+              "unknown-plugin",
+              "This plugin is not on the website any more",
+              404,
+            );
+          }
           throw new InstaticRefusal(
             "unsupported",
             "The site answers 404 to this call: its Instatic image is older than it. Redeploy it with the current one",
