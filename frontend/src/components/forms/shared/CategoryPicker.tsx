@@ -19,8 +19,16 @@ import { TEMPLATE_CATEGORY_KINDS } from '#/lib/template'
 import type { GalleryCategory, TemplateCategoryKind } from '#/lib/template'
 import { m } from '#/paraglide/messages'
 
+/** Few styles, so all are in sight; the many lines of business scroll. */
+const GROUP_CLASSES: Record<TemplateCategoryKind, string> = {
+  style:
+    'border-b border-input p-2 [&_[cmdk-group-items]]:flex [&_[cmdk-group-items]]:flex-wrap [&_[cmdk-group-items]]:gap-1.5 [&_[cmdk-group-items]]:px-1 [&_[cmdk-group-items]]:pb-1',
+  business:
+    'p-2 [&_[cmdk-group-items]]:grid [&_[cmdk-group-items]]:max-h-56 [&_[cmdk-group-items]]:overflow-y-auto sm:[&_[cmdk-group-items]]:grid-cols-2',
+}
+
 /**
- * Search template categories, styles beside lines of business, and tick
+ * Search template categories, styles above lines of business, and tick
  * several; ticked ones show as chips.
  */
 export default function CategoryPicker({
@@ -115,13 +123,12 @@ export default function CategoryPicker({
               ) : (
                 <>
                   <CommandEmpty>{texts.empty}</CommandEmpty>
-                  {/* Each kind scrolls by itself, so both are in sight. */}
-                  <div className="grid sm:auto-cols-fr sm:grid-flow-col">
+                  <div>
                     {groups.map(({ kind, items }) => (
                       <CommandGroup
                         key={kind}
                         heading={texts.kinds[kind]}
-                        className="[&_[cmdk-group-items]]:max-h-40 [&_[cmdk-group-items]]:overflow-y-auto sm:[&_[cmdk-group-items]]:max-h-72"
+                        className={GROUP_CLASSES[kind]}
                       >
                         {items.map((category) => (
                           <CommandItem
@@ -130,16 +137,23 @@ export default function CategoryPicker({
                             keywords={[category.name]}
                             aria-checked={value.includes(category.id)}
                             onSelect={() => toggle(category.id)}
+                            className={
+                              kind === 'style'
+                                ? 'rounded-full border border-input px-3 py-1 aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground data-[selected=true]:aria-checked:bg-primary/90 data-[selected=true]:aria-checked:text-primary-foreground'
+                                : undefined
+                            }
                           >
-                            <Checkbox
-                              checked={value.includes(category.id)}
-                              tabIndex={-1}
-                              aria-hidden
-                              className="pointer-events-none [&_svg]:text-primary-foreground!"
-                            />
+                            {kind === 'business' ? (
+                              <Checkbox
+                                checked={value.includes(category.id)}
+                                tabIndex={-1}
+                                aria-hidden
+                                className="pointer-events-none [&_svg]:text-primary-foreground!"
+                              />
+                            ) : null}
                             <span className="truncate">{category.name}</span>
                             {category.note ? (
-                              <span className="ml-auto text-xs text-[var(--muted)]">
+                              <span className="ml-auto text-xs opacity-70">
                                 {category.note}
                               </span>
                             ) : null}

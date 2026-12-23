@@ -256,7 +256,12 @@ export default function WebsiteTemplates({ deployment, onChanged }: Props) {
               {m.website_template_use()}
             </Button>
           ) : (
-            <Button asChild size="sm" variant="outline">
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="border-input"
+            >
               <Link
                 to="/checkout"
                 search={{ productId: item.id }}

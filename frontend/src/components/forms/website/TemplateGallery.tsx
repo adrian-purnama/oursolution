@@ -211,7 +211,7 @@ export function GalleryCard({
       className={cn(
         'flex w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white',
         selected
-          ? 'border-[var(--ink)] ring-1 ring-[var(--ink)]'
+          ? 'border-primary ring-1 ring-primary'
           : 'border-[var(--line)]',
       )}
     >

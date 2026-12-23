@@ -119,6 +119,7 @@ export default function WebsiteTemplateStep({
         type="button"
         size="sm"
         variant={selected ? 'default' : 'outline'}
+        className={selected ? undefined : 'border-input'}
         aria-pressed={selected}
         aria-label={
           selected

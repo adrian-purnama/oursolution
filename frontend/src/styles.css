@@ -191,10 +191,16 @@ body {
     color: inherit;
   }
 
-  /* Thin, sleek scrollbars (Firefox + WebKit) */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: rgb(0 0 0 / 0.28) transparent;
+  /*
+   * Thin, sleek scrollbars. The standard properties are only for browsers
+   * without ::-webkit-scrollbar: where both work they win, and Chrome on
+   * Windows then draws its own bar with arrows.
+   */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: rgb(0 0 0 / 0.28) transparent;
+    }
   }
 
   *::-webkit-scrollbar {
