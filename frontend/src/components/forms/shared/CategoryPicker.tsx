@@ -15,9 +15,14 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '#/components/ui/popover'
+import { TEMPLATE_CATEGORY_KINDS } from '#/lib/template'
+import type { GalleryCategory, TemplateCategoryKind } from '#/lib/template'
 import { m } from '#/paraglide/messages'
 
-/** Search template categories and tick several; ticked ones show as chips. */
+/**
+ * Search template categories, styles beside lines of business, and tick
+ * several; ticked ones show as chips.
+ */
 export default function CategoryPicker({
   id,
   categories,
@@ -29,7 +34,7 @@ export default function CategoryPicker({
 }: {
   id?: string
   /** `note` is a quiet remark beside the name. */
-  categories: { id: string; name: string; note?: string }[]
+  categories: (GalleryCategory & { note?: string })[]
   value: string[]
   onChange: (ids: string[]) => void
   /** Shows a filter icon; the button text is then only read aloud. */
@@ -42,11 +47,16 @@ export default function CategoryPicker({
     empty: string
     clear: string
     remove: (name: string) => string
+    kinds: Record<TemplateCategoryKind, string>
   }
 }) {
   const [open, setOpen] = useState(false)
   // A long list takes a moment to draw: open first, then fill it in.
   const drawn = useDeferredValue(open) || !open
+  const groups = TEMPLATE_CATEGORY_KINDS.map((kind) => ({
+    kind,
+    items: categories.filter((category) => category.kind === kind),
+  })).filter(({ items }) => items.length > 0)
   const ticked = categories.filter((category) => value.includes(category.id))
 
   function toggle(categoryId: string) {
@@ -89,11 +99,11 @@ export default function CategoryPicker({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-64 animate-none! border-input p-0 [&_[data-slot=command-input-wrapper]]:border-input"
+          className="w-[min(30rem,calc(100vw-2rem))] animate-none! border-input p-0 [&_[data-slot=command-input-wrapper]]:border-input"
         >
           <Command>
             <CommandInput placeholder={texts.search} />
-            <CommandList>
+            <CommandList className="max-h-none">
               {loading || !drawn ? (
                 <div role="status" className="flex justify-center py-6">
                   <LoaderCircle
@@ -105,30 +115,39 @@ export default function CategoryPicker({
               ) : (
                 <>
                   <CommandEmpty>{texts.empty}</CommandEmpty>
-                  <CommandGroup>
-                    {categories.map((category) => (
-                      <CommandItem
-                        key={category.id}
-                        value={category.id}
-                        keywords={[category.name]}
-                        aria-checked={value.includes(category.id)}
-                        onSelect={() => toggle(category.id)}
+                  {/* Each kind scrolls by itself, so both are in sight. */}
+                  <div className="grid sm:auto-cols-fr sm:grid-flow-col">
+                    {groups.map(({ kind, items }) => (
+                      <CommandGroup
+                        key={kind}
+                        heading={texts.kinds[kind]}
+                        className="[&_[cmdk-group-items]]:max-h-40 [&_[cmdk-group-items]]:overflow-y-auto sm:[&_[cmdk-group-items]]:max-h-72"
                       >
-                        <Checkbox
-                          checked={value.includes(category.id)}
-                          tabIndex={-1}
-                          aria-hidden
-                          className="pointer-events-none [&_svg]:text-primary-foreground!"
-                        />
-                        <span className="truncate">{category.name}</span>
-                        {category.note ? (
-                          <span className="ml-auto text-xs text-[var(--muted)]">
-                            {category.note}
-                          </span>
-                        ) : null}
-                      </CommandItem>
+                        {items.map((category) => (
+                          <CommandItem
+                            key={category.id}
+                            value={category.id}
+                            keywords={[category.name]}
+                            aria-checked={value.includes(category.id)}
+                            onSelect={() => toggle(category.id)}
+                          >
+                            <Checkbox
+                              checked={value.includes(category.id)}
+                              tabIndex={-1}
+                              aria-hidden
+                              className="pointer-events-none [&_svg]:text-primary-foreground!"
+                            />
+                            <span className="truncate">{category.name}</span>
+                            {category.note ? (
+                              <span className="ml-auto text-xs text-[var(--muted)]">
+                                {category.note}
+                              </span>
+                            ) : null}
+                          </CommandItem>
+                        ))}
+                      </CommandGroup>
                     ))}
-                  </CommandGroup>
+                  </div>
                 </>
               )}
             </CommandList>

@@ -5,17 +5,31 @@ import { withSlot } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
 import type { ProductImage } from '#/lib/product'
 
+/** How a template looks, or who it is for; in the order they are shown. */
+export const TEMPLATE_CATEGORY_KINDS = ['style', 'business'] as const
+export type TemplateCategoryKind = (typeof TEMPLATE_CATEGORY_KINDS)[number]
+
+/** For admins; customers read theirs from the messages. */
+export const TEMPLATE_CATEGORY_KIND_LABELS: Record<
+  TemplateCategoryKind,
+  string
+> = {
+  style: 'Style',
+  business: 'Line of business',
+}
+
 /** A template category, for admins. */
 export type TemplateCategory = {
   id: string
   name: string
+  kind: TemplateCategoryKind
   /** Customers only see active ones. */
   isActive: boolean
   templateCount: number
 }
 
 /** A category as customers filter by it. */
-export type GalleryCategory = Pick<TemplateCategory, 'id' | 'name'>
+export type GalleryCategory = Pick<TemplateCategory, 'id' | 'name' | 'kind'>
 
 /** A website template as customers see it. */
 export type GalleryTemplate = {
@@ -141,19 +155,23 @@ function wordScore(typed: string, word: string): number {
 /**
  * The templates that fit a search, best first. Every typed word has to be in
  * the name or the description, give or take a typo; the name counts more.
- * With categories ticked, a template needs at least one of them.
+ * With categories ticked, a template needs at least one of each kind that has
+ * any: "Modern" and "Coffee Shop" finds modern coffee shops.
  */
 export function findTemplates(
   templates: GalleryTemplate[],
   query: string,
-  categoryIds: string[],
+  ticked: GalleryCategory[],
 ): GalleryTemplate[] {
+  const wanted = TEMPLATE_CATEGORY_KINDS.map((kind) =>
+    ticked.filter((category) => category.kind === kind).map(({ id }) => id),
+  ).filter((ids) => ids.length > 0)
   const typed = wordsOf(query)
   return templates
-    .filter(
-      (template) =>
-        categoryIds.length === 0 ||
-        template.categoryIds.some((id) => categoryIds.includes(id)),
+    .filter((template) =>
+      wanted.every((ids) =>
+        template.categoryIds.some((id) => ids.includes(id)),
+      ),
     )
     .map((template) => {
       const name = wordsOf(template.name)

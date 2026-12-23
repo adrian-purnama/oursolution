@@ -28,6 +28,7 @@ import { Textarea } from '#/components/ui/textarea'
 import { apiFetch, apiUpload } from '#/lib/api'
 import { countText, formatDateTime } from '#/lib/product'
 import type { Product } from '#/lib/product'
+import { TEMPLATE_CATEGORY_KIND_LABELS } from '#/lib/template'
 import type { TemplateCategory } from '#/lib/template'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 
@@ -405,9 +406,10 @@ export default function TemplateEditorForm({
             <Label htmlFor="template-categories">Categories</Label>
             <CategoryPicker
               id="template-categories"
-              categories={categories.map(({ id, name, isActive }) => ({
+              categories={categories.map(({ id, name, kind, isActive }) => ({
                 id,
                 name,
+                kind,
                 note: isActive ? undefined : 'Hidden',
               }))}
               value={draft.categoryIds}
@@ -418,12 +420,13 @@ export default function TemplateEditorForm({
                 empty: 'No category matches.',
                 clear: 'Clear',
                 remove: (name) => `Remove ${name}`,
+                kinds: TEMPLATE_CATEGORY_KIND_LABELS,
               }}
             />
             <p className={`text-xs ${hintClassName}`}>
               {categories.length === 0
                 ? 'None yet. Add them under Templates, Template category.'
-                : 'As many as fit. Customers filter by them.'}
+                : 'Pick its styles and its lines of business. Customers filter by both.'}
             </p>
           </div>
 

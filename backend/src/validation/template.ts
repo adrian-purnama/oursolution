@@ -11,6 +11,10 @@ import {
   TEMPLATE_TARGETS,
   type TemplateTarget,
 } from "../models/deploymentRun/deploymentRun.interface";
+import {
+  TEMPLATE_CATEGORY_KINDS,
+  type TemplateCategoryKind,
+} from "../models/templateCategory/templateCategory.interface";
 
 const MAX_NAME_LENGTH = 40;
 
@@ -31,6 +35,13 @@ function parseName(value: unknown): string {
   return name;
 }
 
+function parseKind(value: unknown): TemplateCategoryKind {
+  if (!TEMPLATE_CATEGORY_KINDS.includes(value as TemplateCategoryKind)) {
+    throw new Error("Choose style or line of business");
+  }
+  return value as TemplateCategoryKind;
+}
+
 function parseIsActive(value: unknown): boolean {
   if (typeof value !== "boolean") {
     throw new Error("isActive must be true or false");
@@ -38,24 +49,26 @@ function parseIsActive(value: unknown): boolean {
   return value;
 }
 
-/** Body: `{ name, isActive? }`; active unless said otherwise. */
+/** Body: `{ name, kind, isActive? }`; active unless said otherwise. */
 export function parseCreateTemplateCategoryDto(
   body: unknown,
 ): CreateTemplateCategoryDto {
   const raw = asRecord(body);
   return {
     name: parseName(raw.name),
+    kind: parseKind(raw.kind),
     isActive: raw.isActive === undefined ? true : parseIsActive(raw.isActive),
   };
 }
 
-/** Body: any of `{ name, isActive }`. */
+/** Body: any of `{ name, kind, isActive }`. */
 export function parseUpdateTemplateCategoryDto(
   body: unknown,
 ): UpdateTemplateCategoryDto {
   const raw = asRecord(body);
   const patch: UpdateTemplateCategoryDto = {};
   if ("name" in raw) patch.name = parseName(raw.name);
+  if ("kind" in raw) patch.kind = parseKind(raw.kind);
   if ("isActive" in raw) patch.isActive = parseIsActive(raw.isActive);
   if (Object.keys(patch).length === 0) throw new Error("Nothing to change");
   return patch;

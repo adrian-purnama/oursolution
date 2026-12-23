@@ -16,10 +16,45 @@ import { Label } from '#/components/ui/label'
 import { Switch } from '#/components/ui/switch'
 import { apiFetch } from '#/lib/api'
 import { countText } from '#/lib/product'
-import type { TemplateCategory } from '#/lib/template'
+import {
+  TEMPLATE_CATEGORY_KINDS,
+  TEMPLATE_CATEGORY_KIND_LABELS,
+} from '#/lib/template'
+import type { TemplateCategory, TemplateCategoryKind } from '#/lib/template'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 
 const PATH = '/admin/template-categories'
+
+/** Whether a category is a style or a line of business; one of the two. */
+function KindChoice({
+  name,
+  value,
+  onChange,
+}: {
+  /** Of the radio group; unique on the page. */
+  name: string
+  value: TemplateCategoryKind
+  onChange: (kind: TemplateCategoryKind) => void
+}) {
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium">Type</legend>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {TEMPLATE_CATEGORY_KINDS.map((kind) => (
+          <label key={kind} className="flex items-center gap-2 text-sm">
+            <input
+              type="radio"
+              name={name}
+              checked={value === kind}
+              onChange={() => onChange(kind)}
+            />
+            {TEMPLATE_CATEGORY_KIND_LABELS[kind]}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
 
 /** Admin: the categories customers filter templates by. */
 export default function TemplateCategoriesForm() {
@@ -28,8 +63,10 @@ export default function TemplateCategoriesForm() {
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [name, setName] = useState('')
-  const [renaming, setRenaming] = useState<TemplateCategory | null>(null)
+  const [kind, setKind] = useState<TemplateCategoryKind>('style')
+  const [editing, setEditing] = useState<TemplateCategory | null>(null)
   const [newName, setNewName] = useState('')
+  const [newKind, setNewKind] = useState<TemplateCategoryKind>('style')
   const [removing, setRemoving] = useState<TemplateCategory | null>(null)
 
   async function load() {
@@ -77,15 +114,17 @@ export default function TemplateCategoriesForm() {
   async function handleAdd(event: FormEvent) {
     event.preventDefault()
     if (!name.trim()) return
-    if (await send(PATH, 'POST', { name })) setName('')
+    if (await send(PATH, 'POST', { name, kind })) setName('')
   }
 
-  async function handleRename(event: FormEvent) {
+  async function handleEdit(event: FormEvent) {
     event.preventDefault()
-    if (!renaming || !newName.trim()) return
-    if (await send(`${PATH}/${renaming.id}`, 'PATCH', { name: newName })) {
-      setRenaming(null)
-    }
+    if (!editing || !newName.trim()) return
+    const saved = await send(`${PATH}/${editing.id}`, 'PATCH', {
+      name: newName,
+      kind: newKind,
+    })
+    if (saved) setEditing(null)
   }
 
   if (loading) {
@@ -117,96 +156,126 @@ export default function TemplateCategoriesForm() {
     )
   }
 
+  const groups = TEMPLATE_CATEGORY_KINDS.map((group) => ({
+    kind: group,
+    items: categories.filter((category) => category.kind === group),
+  }))
+
   return (
     <div className="space-y-4">
       <p className={`max-w-xl text-sm ${hintClassName}`}>
-        Customers filter templates by these. One that is off is hidden from
-        them, but its templates keep it.
+        Customers filter templates by style and line of business together. One
+        that is off is hidden from them, but its templates keep it.
       </p>
 
       <form
-        className="flex max-w-md gap-2"
+        className="max-w-md space-y-3"
         onSubmit={(event) => void handleAdd(event)}
       >
-        <Input
-          value={name}
-          maxLength={40}
-          aria-label="New category"
-          placeholder="Restaurant"
-          onChange={(event) => setName(event.target.value)}
-        />
-        <Button type="submit" disabled={busy || !name.trim()}>
-          <Plus aria-hidden />
-          Add
-        </Button>
+        <KindChoice name="new-category-kind" value={kind} onChange={setKind} />
+        <div className="flex gap-2">
+          <Input
+            value={name}
+            maxLength={40}
+            aria-label="New category"
+            placeholder={kind === 'style' ? 'Modern' : 'Coffee Shop'}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <Button type="submit" disabled={busy || !name.trim()}>
+            <Plus aria-hidden />
+            Add
+          </Button>
+        </div>
       </form>
 
       {categories.length === 0 ? (
         <p className={`py-4 text-sm ${hintClassName}`}>No categories yet.</p>
       ) : (
-        <ul
-          className={`${cardClassName} divide-y divide-[var(--line)] overflow-hidden`}
-        >
-          {categories.map((category) => (
-            <li key={category.id} className="flex items-center gap-3 px-4 py-2">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{category.name}</p>
-                <p className={`text-xs ${hintClassName}`}>
-                  {countText(category.templateCount, 'template')}
-                  {category.isActive ? '' : ' · hidden from customers'}
-                </p>
-              </div>
-              <Switch
-                checked={category.isActive}
-                disabled={busy}
-                aria-label={`${category.name} is active`}
-                onCheckedChange={(isActive) =>
-                  void send(`${PATH}/${category.id}`, 'PATCH', { isActive })
-                }
-              />
-              <div className="flex">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Rename ${category.name}`}
-                  onClick={() => {
-                    setNewName(category.name)
-                    setRenaming(category)
-                  }}
-                >
-                  <Pencil aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={`Delete ${category.name}`}
-                  onClick={() => setRemoving(category)}
-                >
-                  <Trash2 aria-hidden />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        groups.map(({ kind: group, items }) => (
+          <section key={group} className="space-y-2">
+            <h2 className="text-sm font-semibold">
+              {TEMPLATE_CATEGORY_KIND_LABELS[group]}{' '}
+              <span className={`font-normal tabular-nums ${hintClassName}`}>
+                {items.length}
+              </span>
+            </h2>
+            {items.length === 0 ? (
+              <p className={`text-sm ${hintClassName}`}>None yet.</p>
+            ) : (
+              <ul
+                className={`${cardClassName} divide-y divide-[var(--line)] overflow-hidden`}
+              >
+                {items.map((category) => (
+                  <li
+                    key={category.id}
+                    className="flex items-center gap-3 px-4 py-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">
+                        {category.name}
+                      </p>
+                      <p className={`text-xs ${hintClassName}`}>
+                        {countText(category.templateCount, 'template')}
+                        {category.isActive ? '' : ' · hidden from customers'}
+                      </p>
+                    </div>
+                    <Switch
+                      checked={category.isActive}
+                      disabled={busy}
+                      aria-label={`${category.name} is active`}
+                      onCheckedChange={(isActive) =>
+                        void send(`${PATH}/${category.id}`, 'PATCH', {
+                          isActive,
+                        })
+                      }
+                    />
+                    <div className="flex">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Edit ${category.name}`}
+                        onClick={() => {
+                          setNewName(category.name)
+                          setNewKind(category.kind)
+                          setEditing(category)
+                        }}
+                      >
+                        <Pencil aria-hidden />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Delete ${category.name}`}
+                        onClick={() => setRemoving(category)}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))
       )}
 
       <Dialog
-        open={renaming !== null}
+        open={editing !== null}
         onOpenChange={(open) => {
-          if (!open) setRenaming(null)
+          if (!open) setEditing(null)
         }}
       >
         <DialogContent>
           <form
             className="space-y-4"
-            onSubmit={(event) => void handleRename(event)}
+            onSubmit={(event) => void handleEdit(event)}
           >
             <DialogHeader>
-              <DialogTitle>Rename category</DialogTitle>
+              <DialogTitle>Edit category</DialogTitle>
               <DialogDescription>
-                Every template in it shows the new name.
+                Every template in it follows the change.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-1.5">
@@ -218,11 +287,16 @@ export default function TemplateCategoriesForm() {
                 onChange={(event) => setNewName(event.target.value)}
               />
             </div>
+            <KindChoice
+              name="category-kind"
+              value={newKind}
+              onChange={setNewKind}
+            />
             <DialogFooter>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => setRenaming(null)}
+                onClick={() => setEditing(null)}
               >
                 Cancel
               </Button>

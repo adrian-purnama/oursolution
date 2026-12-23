@@ -1249,6 +1249,8 @@
   "template_categories_none": "Tidak ada kategori yang cocok.",
   "template_categories_clear": "Hapus",
   "template_categories_remove": "Hapus {name}",
+  "template_categories_style": "Gaya",
+  "template_categories_business": "Bidang usaha",
   "template_loading": "Memuat template…",
   "template_load_failed": "Template tidak dapat dimuat.",
   "template_none": "Belum ada template.",

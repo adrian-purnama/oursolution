@@ -1249,6 +1249,8 @@
   "template_categories_none": "No category matches.",
   "template_categories_clear": "Clear",
   "template_categories_remove": "Remove {name}",
+  "template_categories_style": "Style",
+  "template_categories_business": "Line of business",
   "template_loading": "Loading templates…",
   "template_load_failed": "The templates could not be loaded.",
   "template_none": "No templates yet.",

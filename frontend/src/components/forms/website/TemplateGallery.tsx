@@ -7,7 +7,11 @@ import { Input } from '#/components/ui/input'
 import { toAbsoluteMediaUrl } from '#/lib/api'
 import { formatMoney } from '#/lib/billing'
 import { fetchTemplateGallery, findTemplates, plainText } from '#/lib/template'
-import type { GalleryTemplate, TemplateGalleryData } from '#/lib/template'
+import type {
+  GalleryCategory,
+  GalleryTemplate,
+  TemplateGalleryData,
+} from '#/lib/template'
 import { hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
@@ -16,6 +20,8 @@ type State =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; gallery: TemplateGalleryData }
+
+const NO_CATEGORIES: GalleryCategory[] = []
 
 function priceText(template: GalleryTemplate): string {
   if (template.owned) return m.template_owned()
@@ -68,14 +74,17 @@ export default function TemplateGallery({
     void load()
   }, [load])
 
-  const all = state.status === 'ready' ? state.gallery.templates : null
+  const gallery = state.status === 'ready' ? state.gallery : null
+  const all = gallery?.templates
+  const categories = gallery?.categories ?? NO_CATEGORIES
   const found = useMemo(() => {
     if (onlyId) return (all ?? []).filter(({ id }) => id === onlyId)
-    const matches = findTemplates(all ?? [], query, categoryIds)
+    const ticked = categories.filter(({ id }) => categoryIds.includes(id))
+    const matches = findTemplates(all ?? [], query, ticked)
     return ownedFirst && !query.trim()
       ? [...matches].sort((a, b) => Number(b.owned) - Number(a.owned))
       : matches
-  }, [all, query, categoryIds, ownedFirst, onlyId])
+  }, [all, categories, query, categoryIds, ownedFirst, onlyId])
 
   if (state.status === 'error') {
     return (
@@ -89,9 +98,7 @@ export default function TemplateGallery({
   }
 
   const loading = state.status === 'loading'
-  const { categories, templates } = loading
-    ? { categories: [], templates: [] }
-    : state.gallery
+  const templates = all ?? []
   const filtering = query.trim() !== '' || categoryIds.length > 0
   const names = new Map(categories.map(({ id, name }) => [id, name]))
 
@@ -126,6 +133,10 @@ export default function TemplateGallery({
                 empty: m.template_categories_none(),
                 clear: m.template_categories_clear(),
                 remove: (name) => m.template_categories_remove({ name }),
+                kinds: {
+                  style: m.template_categories_style(),
+                  business: m.template_categories_business(),
+                },
               }}
             />
           ) : null}

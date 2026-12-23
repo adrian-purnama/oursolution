@@ -1,10 +1,12 @@
 import type { PaymentCurrency } from "../models/payment/payment.interface";
+import type { TemplateCategoryKind } from "../models/templateCategory/templateCategory.interface";
 import type { ProductImageOutDto } from "./product.dto";
 
 /** A template category, for admins. */
 export interface TemplateCategoryOutDto {
   id: string;
   name: string;
+  kind: TemplateCategoryKind;
   /** Customers only see active ones. */
   isActive: boolean;
   /** Templates in it, deleted ones left out. */
@@ -13,6 +15,7 @@ export interface TemplateCategoryOutDto {
 
 export interface CreateTemplateCategoryDto {
   name: string;
+  kind: TemplateCategoryKind;
   isActive: boolean;
 }
 
@@ -44,6 +47,6 @@ export interface GalleryTemplateOutDto {
 
 export interface TemplateGalleryOutDto {
   /** Every active one, by name, whether or not a template is in it. */
-  categories: { id: string; name: string }[];
+  categories: { id: string; name: string; kind: TemplateCategoryKind }[];
   templates: GalleryTemplateOutDto[];
 }

@@ -24,6 +24,7 @@ export class TemplateCategoryService {
     return {
       id: category.id as string,
       name: category.name,
+      kind: category.kind,
       isActive: category.isActive,
       templateCount: await ProductModel.countDocuments({
         "template.categoryIds": category._id,

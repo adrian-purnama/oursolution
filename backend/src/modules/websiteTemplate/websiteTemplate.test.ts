@@ -21,6 +21,10 @@ import { UserProductPeriodModel } from "../../models/userProductPeriod/userProdu
 import { HIDDEN_FROM_SEARCH, readSiteBundle } from "../../utils/siteBundle";
 import { siteBundle, siteManifest } from "../../utils/siteBundle.fixture";
 import { parseCreateProductDto } from "../../validation/product";
+import {
+  parseCreateTemplateCategoryDto,
+  parseUpdateTemplateCategoryDto,
+} from "../../validation/template";
 import { deploymentService } from "../deployment/deployment.service";
 import { cloudflareService } from "../cloudflare/cloudflare.service";
 import { dokployService } from "../dokploy/dokploy.service";
@@ -189,9 +193,17 @@ async function finished(userId: string, productId: string) {
 
 describe("template categories", () => {
   it("have one name each, whatever the case", async () => {
-    await templateCategoryService.create({ name: "Food", isActive: true });
+    await templateCategoryService.create({
+      name: "Food",
+      kind: "business",
+      isActive: true,
+    });
     await assert.rejects(
-      templateCategoryService.create({ name: "food", isActive: true }),
+      templateCategoryService.create({
+        name: "food",
+        kind: "business",
+        isActive: true,
+      }),
       /already exists/,
     );
   });
@@ -199,10 +211,12 @@ describe("template categories", () => {
   it("leave every template when deleted", async () => {
     const food = await templateCategoryService.create({
       name: "Food",
+      kind: "business",
       isActive: true,
     });
     const shop = await templateCategoryService.create({
       name: "Shop",
+      kind: "business",
       isActive: true,
     });
     const id = await template("Kedai", { categoryIds: [food.id, shop.id] });
@@ -223,18 +237,52 @@ describe("template categories", () => {
   });
 });
 
+describe("the kind of a template category", () => {
+  it("has to be a style or a line of business", () => {
+    assert.throws(
+      () => parseCreateTemplateCategoryDto({ name: "Modern" }),
+      /style or line of business/,
+    );
+    assert.throws(
+      () => parseUpdateTemplateCategoryDto({ kind: "color" }),
+      /style or line of business/,
+    );
+    assert.deepEqual(
+      parseCreateTemplateCategoryDto({ name: "Modern", kind: "style" }),
+      { name: "Modern", kind: "style", isActive: true },
+    );
+  });
+
+  it("can be changed", async () => {
+    const modern = await templateCategoryService.create({
+      name: "Modern",
+      kind: "business",
+      isActive: true,
+    });
+    const saved = await templateCategoryService.update(
+      modern.id,
+      parseUpdateTemplateCategoryDto({ kind: "style" }),
+    );
+    assert.equal(saved.kind, "style");
+    assert.equal(saved.name, "Modern");
+  });
+});
+
 describe("the template gallery", () => {
   it("shows what is on sale, and every active category", async () => {
     const food = await templateCategoryService.create({
       name: "Food",
+      kind: "business",
       isActive: true,
     });
     const old = await templateCategoryService.create({
       name: "Old",
+      kind: "business",
       isActive: false,
     });
     const unused = await templateCategoryService.create({
       name: "Unused",
+      kind: "style",
       isActive: true,
     });
     const id = await template("Kedai", { categoryIds: [food.id, old.id] });
@@ -242,8 +290,8 @@ describe("the template gallery", () => {
 
     const gallery = await websiteTemplateService.gallery(null, "ID");
     assert.deepEqual(gallery.categories, [
-      { id: food.id, name: "Food" },
-      { id: unused.id, name: "Unused" },
+      { id: food.id, name: "Food", kind: "business" },
+      { id: unused.id, name: "Unused", kind: "style" },
     ]);
     assert.deepEqual(
       gallery.templates.map((item) => [

@@ -64,6 +64,7 @@ export class WebsiteTemplateService {
       categories: categories.map((category) => ({
         id: String(category._id),
         name: category.name,
+        kind: category.kind,
       })),
       templates,
     };
