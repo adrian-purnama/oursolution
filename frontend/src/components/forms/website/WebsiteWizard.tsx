@@ -365,37 +365,69 @@ export default function WebsiteWizard({
   )
 }
 
+/**
+ * The steps as one connected path, filled in up to where the customer is.
+ * On a phone only the dots show: the step's title is right below them.
+ */
 function Stepper({ current }: { current: WebsiteStep }) {
   const at = WEBSITE_STEPS.indexOf(current)
   return (
     <nav aria-label={m.website_steps_aria()} className="min-w-0">
-      <ol className="flex gap-1 overflow-x-auto md:flex-col md:gap-0.5">
+      <ol className="flex md:flex-col">
         {WEBSITE_STEPS.map((step, index) => {
           const done = index < at
           const active = index === at
+          const last = index === WEBSITE_STEPS.length - 1
           return (
             <li
               key={step}
               aria-current={active ? 'step' : undefined}
               className={cn(
-                'flex shrink-0 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm',
-                active
-                  ? 'bg-[var(--surface)] font-medium text-[var(--ink)]'
-                  : 'text-[var(--muted)]',
+                'relative flex items-center text-sm md:items-start md:gap-3',
+                !last && 'flex-1 md:pb-7',
               )}
             >
               <span
                 className={cn(
-                  'flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px]',
-                  done
-                    ? 'border-transparent bg-[var(--ink)] text-white'
-                    : 'border-[var(--line)]',
+                  'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors duration-300 motion-reduce:transition-none',
+                  done && 'border-primary bg-primary text-primary-foreground',
+                  active &&
+                    'border-primary bg-white text-primary ring-4 ring-primary/15',
+                  !done &&
+                    !active &&
+                    'border-[var(--line)] bg-white text-[var(--muted)]',
                 )}
                 aria-hidden
               >
-                {done ? <Check className="size-3" /> : index + 1}
+                {done ? <Check className="size-3.5" /> : index + 1}
               </span>
-              {WEBSITE_STEP_LABELS[step]}
+              {last ? null : (
+                <span
+                  className="mx-1.5 h-0.5 flex-1 overflow-hidden rounded-full bg-[var(--line)] md:absolute md:top-8 md:bottom-1 md:left-[13px] md:mx-0 md:h-auto md:w-0.5"
+                  aria-hidden
+                >
+                  <span
+                    className={cn(
+                      'block size-full origin-top-left bg-primary transition-transform duration-500 ease-out motion-reduce:transition-none',
+                      done
+                        ? 'scale-100'
+                        : 'scale-x-0 md:scale-x-100 md:scale-y-0',
+                    )}
+                  />
+                </span>
+              )}
+              <span
+                className={cn(
+                  'sr-only md:not-sr-only md:leading-7',
+                  active
+                    ? 'font-medium text-[var(--ink)]'
+                    : done
+                      ? 'text-[var(--ink)]'
+                      : 'text-[var(--muted)]',
+                )}
+              >
+                {WEBSITE_STEP_LABELS[step]}
+              </span>
             </li>
           )
         })}

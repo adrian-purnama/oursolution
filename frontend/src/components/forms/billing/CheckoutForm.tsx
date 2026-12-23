@@ -353,7 +353,8 @@ export default function CheckoutForm({
     <div className="@container">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-10">
         <section aria-label={m.checkout_products()} className="min-w-0">
-          {direct ? (
+          {/* In a flow of its own (the wizard) the basket is beside the point. */}
+          {direct && !onPaymentCreated ? (
             <p className="mb-4 text-sm text-[var(--muted)]">
               {m.checkout_buying_now()}{' '}
               <Link to="/checkout" className="text-[var(--ink)] underline">
