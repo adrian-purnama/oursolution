@@ -5,9 +5,11 @@ import CareBand from '#/components/services/CareBand'
 import OfferingLink from '#/components/services/OfferingLink'
 import OfferingVisual from '#/components/services/OfferingVisual'
 import ServiceAction from '#/components/services/ServiceAction'
+import VisitorInsights from '#/components/services/VisitorInsights'
 import { OFFERINGS } from '#/lib/offerings'
 import type { Offering } from '#/lib/offerings'
 import { getService } from '#/lib/services'
+import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 
 /** /services/software/<slug>: what one offering does and why it matters. */
@@ -83,42 +85,64 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
             {m.offering_what_title()}
           </h2>
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {offering.what.map(({ icon: ItemIcon, title, body }) => (
-              <li
-                key={title}
-                className="rounded-2xl border border-[var(--line)] border-t-4 border-t-[var(--tint)] bg-white p-6"
-              >
-                <span className="mb-6 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--tint)] text-white shadow-[0_8px_20px_-8px_var(--tint)]">
-                  <ItemIcon className="size-5" aria-hidden />
-                </span>
-                <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
-                <p className="text-sm leading-relaxed text-[var(--muted)]">
-                  {body}
-                </p>
-              </li>
-            ))}
+            {offering.what.map(
+              ({ icon: ItemIcon, logo: Logo, title, body }) => (
+                <li
+                  key={title}
+                  className="rounded-2xl border border-[var(--line)] border-t-4 border-t-[var(--tint)] bg-white p-6"
+                >
+                  {Logo ? (
+                    <span className="mb-6 inline-flex size-11 items-center justify-center rounded-xl border border-[var(--line)] bg-white shadow-[0_8px_20px_-12px_rgba(0,32,96,0.35)]">
+                      <Logo className="size-6" />
+                    </span>
+                  ) : (
+                    <span className="mb-6 inline-flex size-11 items-center justify-center rounded-xl bg-[var(--tint)] text-white shadow-[0_8px_20px_-8px_var(--tint)]">
+                      <ItemIcon className="size-5" aria-hidden />
+                    </span>
+                  )}
+                  <h3 className="mb-1.5 text-base font-semibold">{title}</h3>
+                  <p className="text-sm leading-relaxed text-[var(--muted)]">
+                    {body}
+                  </p>
+                </li>
+              ),
+            )}
           </ul>
         </div>
       </section>
+
+      {offering.insights ? <VisitorInsights /> : null}
 
       <section className="border-b border-[var(--line)]">
         <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
           <h2 className="font-display mb-10 text-3xl sm:text-4xl">
             {m.offering_why_title()}
           </h2>
-          <ol className="grid gap-8 sm:grid-cols-3">
-            {offering.why.map(({ title, body }, index) => (
-              <li key={title} className="border-t-2 border-[var(--tint)] pt-6">
-                <span className="font-display mb-3 block text-5xl text-[var(--tint)]">
-                  {String(index + 1).padStart(2, '0')}
-                </span>
+          <ul
+            className={cn(
+              'grid gap-4',
+              offering.why.length === 4 ? 'sm:grid-cols-2' : 'lg:grid-cols-3',
+            )}
+          >
+            {offering.why.map(({ icon: WhyIcon, title, body }, index) => (
+              <li
+                key={title}
+                className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-6 sm:p-8"
+              >
+                <div className="mb-5 flex items-center justify-between border-b border-[var(--line)] pb-5">
+                  <WhyIcon className="size-6 text-[var(--tint)]" aria-hidden />
+                  <span
+                    className="font-display text-3xl leading-none text-[var(--ink)]/10"
+                    aria-hidden
+                  >
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                </div>
                 <h3 className="font-display mb-2 text-xl">{title}</h3>
-                <p className="text-sm leading-relaxed text-[var(--muted)]">
-                  {body}
-                </p>
+                <p className="leading-relaxed text-[var(--muted)]">{body}</p>
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
       </section>
 
@@ -141,7 +165,7 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
           </div>
 
           <p className="eyebrow mb-4">{software.featuresEyebrow}</p>
-          <ul className="grid gap-4 sm:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2">
             {others.map(({ id, icon: OtherIcon, name }) => (
               <li key={id}>
                 <OfferingLink
