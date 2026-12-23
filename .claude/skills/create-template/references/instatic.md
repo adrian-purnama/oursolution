@@ -20,18 +20,75 @@ does that step in the editor, or reconnects the MCP with "manage custom tables".
 
 Edits are a draft. Visitors keep seeing the old site until `site_publish`.
 
+## On a branch, by import
+
+The quickest way, used for four templates. A person needs to be signed in to
+the admin in the browser pane; work in a tab of your own.
+
+**Branches.** `main` is the live site. Start each template from an empty branch
+(`clean`: no pages but an empty home and 404, no CSS, tokens, scripts or SEO),
+never from `main`, or the old template comes along.
+
+- Open one with `<site>/admin/site?branch=<name>`.
+- The `site_*` editing tools act on the branch open in the Site editor, one
+  editor at a time. **`get_context`, `site_list_documents`,
+  `site_read_styles`, `site_list_loop_sources`, `content_*`, `data_*` and
+  `media_*` always act on `main`.** Never use `data_*` for branch work.
+- Before every write, check the branch name in the strip at the top, and open
+  a page that exists only there (`site_open_document`).
+- The media library is shared by all branches. Check the export for pictures
+  of other templates.
+- Deleting a branch or table asks for the user's password: theirs to do.
+
+**Import.**
+
+1. `node scripts/pack.mjs <folder> <out.zip>`. Fix what it warns about. When a
+   form or list names a local table, add `daftar-menu=<real id>`.
+2. `<site>/admin/data?branch=<name>`, button "Import site", `find`
+   `type="file"`, `file_upload` the ZIP (10 MB at most).
+3. Review: "Can't import" is 0 and the counts look right. Conflicts:
+   "Overwrite all" for the home page and for the font tokens; the default,
+   Rename, leaves a second home page. Import; wait for "Import complete".
+4. Open the Site editor on the branch. Page ids:
+   `fetch('/admin/api/cms/data/tables/pages/rows', {headers: {'X-Instatic-Branch': '<name>'}})`
+   in the page.
+5. Delete the empty layout and 404 (`site_delete_page`), then
+   `site_set_page_template` on `tata-letak` (`everywhere`) and
+   `tidak-ditemukan` (`notFound`).
+6. "Share preview" in the strip gives a link. Check every page:
+   `PREVIEW=<link> node scripts/shots.mjs <site> <out> / /menu`.
+   A branch has one link: making a new one stops the old. If the strip already
+   says "Preview link active", ask for that link first.
+
+The import keeps alt text, `loading`, SEO, `data-*`, fonts, colour tokens and
+all CSS rules, so the warnings about those below are for the MCP route only.
+What it does change:
+
+- An `<input>` type Instatic does not know (`range`, `color`, `month`, `week`)
+  becomes a text box. Set `type` again in `app.js`, and find the input by its
+  class, not by `[type="range"]`.
+- The script runs only on the imported pages. A page added later needs it
+  turned on.
+
+In a preview: a wrong address shows the 404 of `main`, forms cannot send
+(`/_instatic/form/challenge` gives 404), and the Translation plugin shows its
+button and the translations of `main`. None of these is a fault in the
+template.
+
 ## Markup rules
 
 Write the local pages this way from the start.
 
+- An inline `<svg>` is kept whole, with its `data-*`, as one piece the customer
+  cannot edit inside. Draw it out in full: `<use>` is replaced by a copy.
 - `<script>`, `on*` attributes, `<link>`, `<meta>` and `<title>` are dropped.
   Behaviour goes in one code asset, fonts in font tokens, titles in SEO.
 - **`alt` in the HTML is dropped.** Alt text lives on the picture: give it in
   `media_upload` as `altText`, or later with `media_update` (new).
 - `width` and `height` on `<img>` are dropped, so size pictures in CSS
   (`aspect-ratio`, or a fixed height with `object-fit`).
-- Every picture arrives as `loading="lazy"`. Set the first picture on each
-  page to load at once with `site_update_node_props`.
+- Every picture arrives as `loading="lazy"`. Set the header logo and the first
+  picture on each page to load at once with `site_update_node_props`.
   Do the same for every picture hidden behind `clip-path` or a picker: a
   lazy one only downloads when it is revealed, so the first click shows
   nothing.
@@ -39,6 +96,9 @@ Write the local pages this way from the start.
   with their own `action` and `method`.
 - One bare class per rule (`.card {}`) makes a class the customer can edit.
   Anything longer still works, but sits apart from it.
+- The Translation plugin's language button goes in the header next to the
+  menu button, outside the link list. Links starting with `#` are not pages:
+  leave them out when marking the current one.
 - Use tokens for every colour and font. Customers rebrand by changing tokens.
 - Inside `@media`, repeat selectors exactly as they are outside it, one rule
   each. Do not make a new long grouped selector there.
@@ -111,14 +171,23 @@ Write the local pages this way from the start.
      `file_upload` per picture. Then give the alt text with `media_update`.
    - Always include `favicon.svg`, a 180x180 PNG for phones, and a 1200x630
      JPG for shared links.
-4. **CSS.** `site_apply_css` with `merge`, in two or three calls.
+4. **CSS.** `site_apply_css` with `merge`, in two or three calls. Instatic drops some
+   rules without a warning: a rule such as `.top[data-open] .logo` or
+   `.hero .acts` whose last class has no plain rule (`.logo { }`) earlier in
+   the **same call** is saved as a class no element uses, and publishing
+   leaves it out. So send each plain rule together with its longer ones; when
+   adding later, repeat one line of the plain rule first. A wrong one has to
+   be deleted and sent again. After publishing, check that every selector is
+   in the live `/_instatic/css/style-*.css`, and look at the open phone menu.
 5. **Layout.** `site_replace_node_html` on the root of the "everywhere"
    template, with `<main id="..."><instatic-outlet data-tag="div"></instatic-outlet></main>`
    between header and footer.
 6. **Pages.** Home and 404: `site_replace_node_html` on the root node. Others:
    `site_add_page`, then `site_insert_html` with the `rootNodeId` it returns.
    Rename the old home and 404 with `site_rename_page`.
-7. **Script.** `site_write_code_asset`, at `src/scripts/<template>.js`. Delete
+7. **Script.** `site_write_code_asset`, at `src/scripts/<template>.js`, with
+   `dependencies` from `packages.json` (`{"gsap": "3.15.1"}`) when it imports
+   packages. Never a CDN address: the site blocks it. Delete
    an old one with `site_delete_code_asset` (new). Then `site_set_settings`
    (new): `language` (`id`) and `faviconUrl`.
 8. **SEO.** `site_set_page_seo` replaces everything it held, so send it whole.
@@ -157,8 +226,12 @@ Then reload the owner's editor tab, or it can put the old settings back.
 ## What a person has to do
 
 - Sign in to the admin.
-- Export. The ZIP carries the published version, which is what goes live on
-  the customer's site, so publish first, then Data, Export site. Only the
+- Export: Data, Export site. From a branch, as it is: Fedier publishes the
+  drafts when the ZIP is uploaded, list entries included, so delete the ones
+  that should not show. From `main`, publish first: the ZIP carries the
+  published version, which is what goes live on the customer's site. The
+  ZIP takes the whole media library, pictures of other templates included;
+  Fedier drops the ones nothing in the ZIP mentions. Only the
   404 page may say `noindex`; Fedier warns about any other. Check that the ZIP
   holds the font files.
 - The ZIP also carries every older version of each page. Make a template to

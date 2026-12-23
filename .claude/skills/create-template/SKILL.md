@@ -18,7 +18,7 @@ each owns one job:
 | --- | --- | --- |
 | **Taste** (Leonxlnx) | Direction: subject, layout, type, colour, pictures, words | [direction.md](references/direction.md), before designing |
 | **Impeccable** (Paul Bakaus) | The floor: contrast, spacing, states, clichés to refuse | [floor.md](references/floor.md), before writing CSS and again at review |
-| **Emil Kowalski** | Motion: whether it moves, how fast, what never moves | [motion.md](references/motion.md), before any transition or script |
+| **Emil Kowalski**, with GSAP | Motion: the opening, what happens on scroll, how fast | [motion.md](references/motion.md), before any transition or script |
 
 When two rules collide, the higher one wins:
 
@@ -26,16 +26,26 @@ When two rules collide, the higher one wins:
 2. What the customer can edit in Instatic ([instatic.md](references/instatic.md)).
 3. The floor: accessibility and the outright bans.
 4. Direction.
-5. Motion. Emil's rules can remove or shorten any motion, never add some.
+5. Motion.
 
 Known collisions, already settled:
 
 | Taste or Impeccable says | Emil says | Do |
 | --- | --- | --- |
 | Blur, masks and shadows may move | Only `transform` and `opacity` | `transform`, `opacity` and `clip-path`; blur under 4px, only to bridge a crossfade |
-| One authored moment per page | Stagger groups | One moment per page. Stagger only inside it, 30-150ms, uneven gaps |
-| Carry the subject between sections | Motion needs a purpose | Do it with layout. No scroll-triggered fades on sections |
+| One authored moment per page | Motion needs a purpose | One signature scene, plus an opening and arrivals on scroll, as in `motion.md`. Never the same fade on every section |
 | At least eight home sections | - | Six to eight. Each answers a new question a visitor has |
+
+## Always
+
+- **The logo is in the footer**, picture and name, linked to the home page.
+  Same mark as in the header. On every template, no exceptions.
+- **Phones get a menu button.** One row in the header: logo left, burger right,
+  sticky. It opens the links over the whole screen, large, with the main
+  action (WhatsApp, booking) at the bottom. Never links wrapped onto a second
+  row. Rules in `floor.md`.
+- **It moves.** An opening, arrivals on scroll and one signature scene, with
+  GSAP (`motion.md`).
 
 ## Steps
 
@@ -52,7 +62,8 @@ Read `direction.md`. Write these down before any HTML, in a few lines:
 
 - **Subject:** one real thing from this trade that leads the site.
 - **Colour, type:** taken from that thing, with the reason.
-- **The moment:** the one piece of motion, and what it explains.
+- **Motion:** how the subject arrives, the signature scene and what it
+  explains, and which arrival each section gets.
 - **Sections:** each with the visitor's question it answers.
 - **Not doing:** the first look everyone would expect for this trade.
 
@@ -62,12 +73,15 @@ done.
 ### 3. Build locally
 
 One folder outside the temp directory if the template will be kept
-([kedai-blirik](examples/kedai-blirik) is a finished one): `styles.css`, `app.js`, `layout.html` (header,
-`<!--outlet-->`, footer) and one HTML fragment per page. Local first,
+([kedai-blirik](examples/kedai-blirik) is a finished one): `styles.css`, `app.js`,
+`packages.json` (GSAP), `layout.html` (header,
+`<!--outlet-->`, footer), `seo.json`, `fonts/` (`.woff2`, with `@font-face` in
+`styles.css`), `media/` and one HTML fragment per page. Local first,
 because it renders in a second and the live editor does not. Follow the
 markup rules in `instatic.md` from the start, or the import loses things.
 
-`node scripts/build.mjs <folder>` joins them into `<folder>/out/*.html`.
+`node scripts/build.mjs <folder> [out folder]` joins them into
+`<folder>/out/*.html`.
 
 ### 4. Look, then fix
 
@@ -75,22 +89,34 @@ markup rules in `instatic.md` from the start, or the import loses things.
 node <skill>/scripts/shots.mjs <url-or-file> <out-folder> [paths...]
 ```
 
-It captures each page at 390, 768 and 1440 and lists sideways scrolling,
-small tap targets, low contrast, broken images and script errors. Open
-**every** picture. Fix in this order: what is broken, what is unclear, what is dull.
+It captures each page at 390, 768, 1366 and 1440 and lists sideways scrolling,
+small tap targets, low contrast, broken images, script errors, a missing phone
+menu or footer logo, and anything that stays hidden after scrolling. It also
+pictures the open phone menu (`-menu`) and the first page while scrolling
+(`-gerak-`). Open **every** picture. Fix in this order: what is broken, what is unclear, what is dull.
 Then find the weakest section and redo it. At least two rounds.
+
+The script cannot see: text lying on a picture, sections that overlap, and
+anything between those widths (look once near 1000). It reads a see-through
+header over a dark section as bad contrast. Judge these by eye.
 
 ### 5. Put it on the site
 
-Follow `instatic.md`: clear the site, tokens, media, layout, pages, script,
-SEO, publish. Clearing deletes everything on it, so first check
-`get_context` names the site the user meant, and that they said it may be
-wiped.
+Follow `instatic.md`. Work on a branch when the site has them ("On a branch,
+by import"): the live site stays as it is, several templates fit on one site,
+and one ZIP brings everything over. Otherwise go piece by piece ("Order"),
+which first clears the site: check that `get_context` names the site the user
+meant, and that they said it may be wiped.
 
-### 6. Review the published site
+Publish only when the user asks.
 
-Run `shots.mjs` on the public address, all pages. Also try by hand: the main
-action, the menu on a phone, keyboard focus, the moment with reduced motion.
+### 6. Review it on Instatic
+
+Run `shots.mjs` on every page: on the public address, or for a branch with its
+preview link in `PREVIEW`. Compare with the local pictures: the import can
+change a page without a warning. Also try by hand: the main
+action, the menu on a phone, keyboard focus, scrolling slowly and fast, and
+the same with reduced motion.
 Run both checklists at the end of `floor.md` and `motion.md`. Report what
 was not checked.
 

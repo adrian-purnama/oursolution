@@ -1,5 +1,29 @@
 // Kedai Blirik. Everything on the page works without this file, except the
 // cup picker and today's opening hours.
+import { gsap } from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger.js'
+
+// The phone menu: the button opens the links over the whole screen.
+const head = document.querySelector('.top')
+const burger = document.querySelector('.burger')
+if (head && burger) {
+  const setMenu = (open) => {
+    head.toggleAttribute('data-open', open)
+    burger.setAttribute('aria-expanded', String(open))
+    document.documentElement.style.overflow = open ? 'hidden' : ''
+    for (const rest of document.querySelectorAll('main, footer')) rest.inert = open
+  }
+  burger.addEventListener('click', () => setMenu(!head.hasAttribute('data-open')))
+  head.addEventListener('click', (event) => {
+    if (event.target.closest('a')) setMenu(false)
+  })
+  addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !head.hasAttribute('data-open')) return
+    setMenu(false)
+    burger.focus()
+  })
+  matchMedia('(min-width: 861px)').addEventListener('change', () => setMenu(false))
+}
 
 // The cup: the drink spreads over what is already in it.
 const OPEN = 'ellipse(33% 17% at 40.5% 31%)'
@@ -30,7 +54,7 @@ for (const button of document.querySelectorAll('[data-pilih]')) {
 }
 
 // The menu link of the page being read.
-for (const link of document.querySelectorAll('.links a')) {
+for (const link of document.querySelectorAll('.links a:not([href^="#"])')) {
   if (new URL(link.href).pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '')) {
     link.setAttribute('aria-current', 'page')
   }
@@ -123,3 +147,103 @@ const details = document.createElement('script')
 details.type = 'application/ld+json'
 details.textContent = JSON.stringify(shop)
 document.head.append(details)
+
+// Motion while scrolling. Whole elements only: a heading split into words
+// could no longer be translated or edited. Nothing is hidden in the CSS, and
+// what is already on screen is left alone, so nothing flashes or gets lost.
+gsap.registerPlugin(ScrollTrigger)
+
+// The cup is put down by the stylesheet. GSAP copies the position an element
+// has when it takes over, so it waits until the cup stands still.
+const landed = (el) => Promise.allSettled(el.getAnimations().map((move) => move.finished))
+
+gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', (motion) => {
+  const all = (selector) => gsap.utils.toArray(selector)
+  const below = (selector) => all(selector).filter((el) => el.getBoundingClientRect().top > innerHeight * 0.9)
+
+  // Headings come up from behind an edge.
+  for (const title of below('section h2')) {
+    gsap.fromTo(title, { clipPath: 'inset(0% 0% 100% 0%)', y: 48 }, {
+      clipPath: 'inset(-20% -5% -20% -5%)', y: 0, duration: 0.9, ease: 'expo.out', clearProps: 'clipPath,transform',
+      scrollTrigger: { trigger: title, start: 'top 88%', once: true },
+    })
+  }
+
+  // Rows and blocks follow one after another.
+  const rows = below('.dish, .facts > div, .faq-list details, .hours tr, .big, .note, .prose p, .plate, section:not(.hero, .page-top) .lead')
+    .filter((el) => !el.parentElement.closest('.plate'))
+  gsap.set(rows, { opacity: 0, y: 36 })
+  ScrollTrigger.batch(rows, {
+    start: 'top 92%',
+    once: true,
+    onEnter: (group) => gsap.to(group, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out', stagger: 0.07, clearProps: 'opacity,transform' }),
+  })
+
+  // Photos open like a curtain and drift a little inside their frame.
+  for (const frame of below('.fav-pic, .bean-pic')) {
+    gsap.fromTo(frame, { clipPath: 'inset(45% 0% 0% 0%)' }, {
+      clipPath: 'inset(0% 0% 0% 0%)', duration: 1.1, ease: 'expo.out', clearProps: 'clipPath',
+      scrollTrigger: { trigger: frame, start: 'top 90%', once: true },
+    })
+  }
+  for (const photo of all('.fav-pic img, .bean-pic img, .farm img')) {
+    gsap.fromTo(photo, { yPercent: -7, scale: 1.16 }, {
+      yPercent: 7, scale: 1.16, ease: 'none',
+      scrollTrigger: { trigger: photo.parentElement, start: 'top bottom', end: 'bottom top', scrub: true },
+    })
+  }
+
+  // The cup tips forward as the opening scrolls away.
+  for (const cup of all('.cup, .page-cup')) {
+    landed(cup).then(() => calm.matches || motion.add(() => {
+      gsap.fromTo(cup, { yPercent: 0, rotation: 0 }, {
+        yPercent: 12, rotation: 9, ease: 'none',
+        scrollTrigger: { trigger: cup.closest('section'), start: 'top top', end: 'bottom top', scrub: 0.5 },
+      })
+    }))
+  }
+
+  // Five minutes: the line runs as long as each step takes.
+  for (const time of below('.time')) {
+    const line = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: time, start: 'top 82%', end: 'bottom 55%', scrub: 0.5 } })
+    for (const step of time.children) {
+      const length = step.classList.contains('long') ? 2.6 : 1
+      line.fromTo(step, { '--p': 0 }, { '--p': 1, duration: length })
+      line.from(step.children, { opacity: 0.25, duration: 0.5 }, '<')
+    }
+  }
+
+  // The yellow band widens to the edges.
+  for (const band of below('.place')) {
+    gsap.fromTo(band, { clipPath: 'inset(0% 6% 0% 6% round 48px)' }, {
+      clipPath: 'inset(0% 0% 0% 0% round 0px)', ease: 'none',
+      scrollTrigger: { trigger: band, start: 'top bottom', end: 'top 35%', scrub: true },
+    })
+  }
+
+  // Translations, fonts and pictures change heights after the page has loaded.
+  const measure = gsap.delayedCall(0.2, () => ScrollTrigger.refresh()).pause()
+  const watcher = new ResizeObserver(() => measure.restart(true))
+  watcher.observe(document.body)
+  return () => watcher.disconnect()
+})
+
+// With a mouse, the cup leans towards it.
+gsap.matchMedia().add('(prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine)', (motion) => {
+  const cup = document.querySelector('.cup')
+  if (!cup) return
+  let turnX, turnY
+  landed(cup).then(() => calm.matches || motion.add(() => {
+    gsap.set(cup, { transformPerspective: 1000 })
+    turnX = gsap.quickTo(cup, 'rotationX', { duration: 0.8, ease: 'power3.out' })
+    turnY = gsap.quickTo(cup, 'rotationY', { duration: 0.8, ease: 'power3.out' })
+  }))
+  const lean = (event) => {
+    if (!turnX) return
+    turnY((event.clientX / innerWidth - 0.5) * 16)
+    turnX((0.5 - event.clientY / innerHeight) * 12)
+  }
+  const hero = cup.closest('section')
+  hero.addEventListener('pointermove', lean)
+  return () => hero.removeEventListener('pointermove', lean)
+})

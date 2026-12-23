@@ -46,7 +46,10 @@ black with one neon; purple gradients; centred heading over three cards.
   reads the same without it, remove it.
 - One picture leads. Others come in clearly different sizes.
 - Crop for the subject with `object-position`; crop again for phones.
-- Match the light and colour across a set.
+- Match the light and colour across a set. When no free photos match, make
+  the set: cut objects out of CC0 photos onto one drawn ground, or model them
+  and render in headless Chrome (`render/` in the example; `ANGLE=vulkan`
+  when it picks a slow graphics card). Keep the scripts in `render/`.
 - A library photo stands for a material or a method. Never caption it as
   the shop's own room, food or staff.
 

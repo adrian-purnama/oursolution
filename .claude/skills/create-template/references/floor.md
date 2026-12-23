@@ -12,10 +12,20 @@ github.com/pbakaus/impeccable), adapted to Fedier templates.
 - **Type:** lines of 45-75 characters, display text at most 6rem on
   ordinary pages, tracking no tighter than -0.04em, headings balanced.
 - **Tap targets:** 44px high or more.
+- **Phone menu:** a real `<button>` with `aria-expanded` and `aria-controls`,
+  48px, that turns into a cross. One set of links, restyled, not a second copy
+  for phones. Escape, a link and turning the phone all close it; while it is
+  open the page behind neither scrolls nor takes focus. The current page is
+  marked. With `@media (scripting: none)` the links simply show.
+- **Footer:** logo picture and name, linked to the home page.
 - **States:** hover, focus, pressed, empty, error and success, all styled.
 - **Browser parts:** text selection, focus ring, underline offset and
   tabular numbers come from the palette too.
 - **Works without its script:** content visible, links and forms usable.
+- **Sections do not overlap.** One whose last item has a negative margin needs
+  `display: flow-root`, or it slides under the next on phones.
+- **Text on a picture** stays clear of its light parts at every width. The
+  checker cannot see this.
 - **Pictures:** width and height set, alt text says what is visible.
 
 ## Banned

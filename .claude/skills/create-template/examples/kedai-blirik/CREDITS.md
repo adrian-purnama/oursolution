@@ -18,4 +18,5 @@ made up.
 | `biji-ceri.webp` | rawpixel, image 733103, found through Openverse | CC0 |
 | `biji-jemur.webp` | StockSnap 418RUBKWQR | CC0 |
 | `petik.webp` | rawpixel, Flickr 52764846202, found through Openverse | CC0 |
+| GSAP and ScrollTrigger 3.15.1 | https://gsap.com/standard-license | Free on commercial websites |
 | Bagel Fat One, Plus Jakarta Sans | Google Fonts | OFL |
