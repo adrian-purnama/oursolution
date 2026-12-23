@@ -55,8 +55,8 @@
     "semantic_hash": ""
   },
   "backend/src/index.ts": {
-    "mtime": 1797929876.4190712,
-    "ast_hash": "e19ed3a069cdb20b3bb641c909f94bb8",
+    "mtime": 1797955437.519422,
+    "ast_hash": "9222378eaba0b02741fd6ef0c780cd0e",
     "semantic_hash": ""
   },
   "backend/src/logger/logger.ts": {
@@ -110,8 +110,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.route.ts": {
-    "mtime": 1797930785.0657272,
-    "ast_hash": "ca9f4c49ba129464962ef211aaee9987",
+    "mtime": 1797955437.3113914,
+    "ast_hash": "0a8ce8b65c78642dbc67c006cbe2efe2",
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.service.ts": {
@@ -235,8 +235,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/Header.tsx": {
-    "mtime": 1797843302.0764093,
-    "ast_hash": "0853b6b4e101ba32633e86d27f8e757e",
+    "mtime": 1797988724.2500086,
+    "ast_hash": "9e79eaf6f40c5f6ee10fb50123e256c3",
     "semantic_hash": ""
   },
   "frontend/src/components/home/FinalCta.tsx": {
@@ -345,8 +345,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routes/index.tsx": {
-    "mtime": 1797840992.3240654,
-    "ast_hash": "3ca1c90cd536cdd2e8eaa0ffac71f4c8",
+    "mtime": 1797989778.351879,
+    "ast_hash": "8e7c78424434095941c6760d791aea64",
     "semantic_hash": ""
   },
   "frontend/src/start.ts": {
@@ -605,7 +605,7 @@
     "semantic_hash": ""
   },
   ".claude/launch.json": {
-    "mtime": 1797885766.5350566,
+    "mtime": 1797955797.8090537,
     "ast_hash": "4550e7adf3248f2e6809570e08237509",
     "semantic_hash": ""
   },
@@ -740,8 +740,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/product/product.service.ts": {
-    "mtime": 1797931299.421536,
-    "ast_hash": "7d3f3dd47d15fbc04d0d03215b149008",
+    "mtime": 1798010218.2015913,
+    "ast_hash": "48ee10b519df7d2ab331670a09ba5763",
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.controller.ts": {
@@ -925,8 +925,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.route.ts": {
-    "mtime": 1797934365.5938969,
-    "ast_hash": "7384b1385da0173bfcbc978612f55b3e",
+    "mtime": 1797955438.9062984,
+    "ast_hash": "88b06f562516340a05a1ea00e5c351b5",
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.rules.test.ts": {
@@ -945,8 +945,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.service.ts": {
-    "mtime": 1797934363.4380615,
-    "ast_hash": "c17950870140270c8f6b383eed83cf4a",
+    "mtime": 1797955437.3103788,
+    "ast_hash": "2f6c9f6fecbaa142efe7b00127738507",
     "semantic_hash": ""
   },
   "backend/src/modules/dokploy/dokploy.controller.ts": {
@@ -1015,8 +1015,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/deployment/DeploymentPanel.tsx": {
-    "mtime": 1797931304.9427378,
-    "ast_hash": "fb2cc81f3ad1afe28e6501cb4f14f63b",
+    "mtime": 1797937997.3581362,
+    "ast_hash": "ff6355c031f40a319c08a8be35cd64d2",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/command.tsx": {
@@ -1440,8 +1440,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/home/HeroVisual.tsx": {
-    "mtime": 1796196419.4995396,
-    "ast_hash": "e90c91be96326951c938808b03051f93",
+    "mtime": 1797989566.191424,
+    "ast_hash": "44002ce3ace48944c261e46f9217dc50",
     "semantic_hash": ""
   },
   "frontend/src/components/home/RevealScope.tsx": {
@@ -1450,8 +1450,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/home/ServicesOverview.tsx": {
-    "mtime": 1796196419.503584,
-    "ast_hash": "d9281cba38ceafd86fc477a8d2d9cf61",
+    "mtime": 1797990426.1534345,
+    "ast_hash": "2833b9239bdfd29cc51e919016201036",
     "semantic_hash": ""
   },
   "frontend/src/components/services/ServiceAction.tsx": {
@@ -1515,8 +1515,8 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/services.ts": {
-    "mtime": 1797886469.267082,
-    "ast_hash": "34bcb182aefacbfa26b1049f3c166a54",
+    "mtime": 1797988563.4251454,
+    "ast_hash": "32cf3fe40113b90193f064891022a08a",
     "semantic_hash": ""
   },
   "frontend/src/lib/ticket.ts": {
@@ -1575,8 +1575,8 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1797933376.9782822,
-    "ast_hash": "7ce049398e7395e5a89d8ea5864120ed",
+    "mtime": 1797991728.4655373,
+    "ast_hash": "68e8d47097d92c67b4ed9334f642f68e",
     "semantic_hash": ""
   },
   "backend/assets/email-logo.png": {
@@ -1965,8 +1965,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/BulkDeploymentActions.tsx": {
-    "mtime": 1797911239.8786006,
-    "ast_hash": "13aaf08be36b2a4b9def10c929fdcf45",
+    "mtime": 1797938001.3639276,
+    "ast_hash": "cb15fb20e5b1a41b3e8ee6afcb9803d6",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/CreateRedeemCodesDialog.tsx": {
@@ -2195,13 +2195,13 @@
     "semantic_hash": ""
   },
   "frontend/messages/en.json": {
-    "mtime": 1797934508.219479,
-    "ast_hash": "56a7c390919f9ca3f0b0f3c199fa0792",
+    "mtime": 1797997339.3871303,
+    "ast_hash": "00fa85ea7402739da166ccaa97fe8024",
     "semantic_hash": ""
   },
   "frontend/messages/id.json": {
-    "mtime": 1797934508.2289877,
-    "ast_hash": "3fbeb4faf894b0fb86a1401a2ea996f5",
+    "mtime": 1797997339.3881373,
+    "ast_hash": "f149951f133e4e0d2b3f97c705c5d400",
     "semantic_hash": ""
   },
   "frontend/project.inlang/settings.json": {
@@ -2430,8 +2430,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/home/HeavyLifting.tsx": {
-    "mtime": 1797840992.3170638,
-    "ast_hash": "bd9a9996d75a24995baab447fcd35ec5",
+    "mtime": 1797989778.351879,
+    "ast_hash": "d48773a33e083f441b138c604e76ee0f",
     "semantic_hash": ""
   },
   "frontend/src/lib/customApp.ts": {
@@ -2480,8 +2480,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/siteSetup/instaticSite.ts": {
-    "mtime": 1797930908.7390337,
-    "ast_hash": "89e61ea82b8cc2412bbed3d848cfd1dd",
+    "mtime": 1797955437.309379,
+    "ast_hash": "36d3c97f45b92bfda05c2f6ad4e6abf7",
     "semantic_hash": ""
   },
   "backend/src/validation/personalDetails.test.ts": {
@@ -2495,13 +2495,13 @@
     "semantic_hash": ""
   },
   "deploy/instatic/product.json": {
-    "mtime": 1797933376.9782822,
-    "ast_hash": "e77fae3c5105312823fd38955c14eaae",
+    "mtime": 1797991271.8782518,
+    "ast_hash": "673c756035f67624c91860e801259bc7",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/WebsiteDashboard.tsx": {
-    "mtime": 1797931652.4789653,
-    "ast_hash": "baa50807b0338e89f60929b33c0ccc83",
+    "mtime": 1797955583.0916085,
+    "ast_hash": "07ba1e358bd2ea7828cffa73091c7d2d",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/WebsiteOwnerButton.tsx": {
@@ -2510,7 +2510,7 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/WebsiteWizard.tsx": {
-    "mtime": 1797934787.2004123,
+    "mtime": 1797955583.0916085,
     "ast_hash": "66bd79653e03855f399914590e7acb34",
     "semantic_hash": ""
   },
@@ -2520,8 +2520,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/services/OfferingDetail.tsx": {
-    "mtime": 1797886469.3102992,
-    "ast_hash": "b67cb3e709eb8952acb0115ea75094fa",
+    "mtime": 1797989120.1216547,
+    "ast_hash": "91955d1bbd45c9bc450d7b14c1758554",
     "semantic_hash": ""
   },
   "frontend/src/components/services/OfferingLink.tsx": {
@@ -2530,13 +2530,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/services/OfferingVisual.tsx": {
-    "mtime": 1797844676.220483,
-    "ast_hash": "4b95b7e4f1850ad86162ee0ea58951d2",
+    "mtime": 1797988565.2380881,
+    "ast_hash": "8eb814c5ffced91f2c94b08e17669727",
     "semantic_hash": ""
   },
   "frontend/src/lib/offerings.ts": {
-    "mtime": 1797886469.285484,
-    "ast_hash": "8ce0aa91afeae95d6b8a67d33fd8a588",
+    "mtime": 1797989121.3725367,
+    "ast_hash": "035fb3c05e5fd4f90b40ada8242c1edb",
     "semantic_hash": ""
   },
   "frontend/src/lib/website.ts": {
@@ -2560,13 +2560,13 @@
     "semantic_hash": ""
   },
   "deploy/instatic/README.md": {
-    "mtime": 1797933376.9792035,
-    "ast_hash": "dfb78fc00e154665cda58ee2ddcd4441",
+    "mtime": 1797991271.8782518,
+    "ast_hash": "98a33ebdab647ee99dbebd390e3755b7",
     "semantic_hash": ""
   },
   "deploy/instatic/docker-compose.yml": {
-    "mtime": 1797933376.9761927,
-    "ast_hash": "42f9c5466e356ed42f2cbb12a60fe7dd",
+    "mtime": 1797991743.021607,
+    "ast_hash": "e44238cda7ec9c515be4d37929d23d6e",
     "semantic_hash": ""
   },
   "backend/src/modules/siteSetup/publicFetch.test.ts": {
@@ -2620,28 +2620,28 @@
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/app.js": {
-    "mtime": 1797928095.9240193,
-    "ast_hash": "bc97929bbcd3a91a73a81046f8fba7cc",
+    "mtime": 1798004876.3176665,
+    "ast_hash": "6133b73dd0268ee98a01341bbe530c19",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/render/run.mjs": {
-    "mtime": 1797921612.6337152,
-    "ast_hash": "5bb5c058325d1614cec074709be91cb9",
+    "mtime": 1798009317.2784035,
+    "ast_hash": "14205a0e7ad5dba10df406525df7cc39",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/seo.json": {
-    "mtime": 1797928409.4633248,
-    "ast_hash": "2e521221481d6e9ff5c3f96e86442fdf",
+    "mtime": 1797935719.5266614,
+    "ast_hash": "65ef00073a56456cc988cf7c534f4028",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/scripts/build.mjs": {
-    "mtime": 1797920856.38991,
-    "ast_hash": "f6dada9e62188e52bcd3f3061118524a",
+    "mtime": 1798009317.277404,
+    "ast_hash": "ddad7b5b7ee140b033b03e92d486d861",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/scripts/shots.mjs": {
-    "mtime": 1797921333.944255,
-    "ast_hash": "373d9e7db1250e811461560c75aef429",
+    "mtime": 1798009416.573495,
+    "ast_hash": "5875678af53fcb7deec6ffc785284c46",
     "semantic_hash": ""
   },
   "backend/src/buckets/templateBucket.ts": {
@@ -2650,28 +2650,28 @@
     "semantic_hash": ""
   },
   "backend/src/modules/product/product.templates.test.ts": {
-    "mtime": 1797930785.07024,
-    "ast_hash": "b085e61a541e9aeae766eedffe098de8",
+    "mtime": 1798010029.5685856,
+    "ast_hash": "a55dbbd38c4d307dd93c3ed6cd9ed3b6",
     "semantic_hash": ""
   },
   "backend/src/utils/siteBundle.fixture.ts": {
-    "mtime": 1797928575.3020835,
-    "ast_hash": "1c74c09d1579a6bdd5c438f8e66889a3",
+    "mtime": 1798010247.909286,
+    "ast_hash": "50d3e4d90b573b5455731e9940b9e2ef",
     "semantic_hash": ""
   },
   "backend/src/utils/siteBundle.test.ts": {
-    "mtime": 1797928575.2621825,
-    "ast_hash": "545556660b9dc9d699e4dc53d8c0d71d",
+    "mtime": 1798010246.1434748,
+    "ast_hash": "962c907d2eadbfd07693916134819a38",
     "semantic_hash": ""
   },
   "backend/src/utils/siteBundle.ts": {
-    "mtime": 1797930785.0657272,
-    "ast_hash": "93c2a7126e8fe467f3f5e6cb503c5f47",
+    "mtime": 1798010220.178776,
+    "ast_hash": "7e7b81462b63f00c4d840532f3ed3b8e",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/TemplateEditorForm.tsx": {
-    "mtime": 1797931259.399591,
-    "ast_hash": "c7623c32759e54d7c4c13ea216247f1a",
+    "mtime": 1797997339.3855758,
+    "ast_hash": "7c6ee9be639fb720d412a3de60b31b8c",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/TemplatesAdminForm.tsx": {
@@ -2680,8 +2680,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routes/admin/websites/index.tsx": {
-    "mtime": 1797931259.3774974,
-    "ast_hash": "3cf92fb6708d79b70e5ffa023bb2fa57",
+    "mtime": 1797950408.5171611,
+    "ast_hash": "006d7cf308869cc6ab303c49228bd2cd",
     "semantic_hash": ""
   },
   "frontend/src/routes/admin/websites/templates/$templateId.tsx": {
@@ -2695,13 +2695,13 @@
     "semantic_hash": ""
   },
   ".claude/skills/create-template/SKILL.md": {
-    "mtime": 1797928409.462324,
-    "ast_hash": "669397b5627356bc561dd153a44e4f38",
+    "mtime": 1798009345.2850447,
+    "ast_hash": "f6d4f42e66d4214375ec4a728e2ba06f",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/CREDITS.md": {
-    "mtime": 1797928409.462324,
-    "ast_hash": "772fc7e071f177c087def5ae0088eac2",
+    "mtime": 1797997215.3269145,
+    "ast_hash": "0eecc76028a6fb9eb74231abd3d71bbe",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/head.html": {
@@ -2710,33 +2710,33 @@
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/layout.html": {
-    "mtime": 1797928095.9240193,
-    "ast_hash": "0c4f7156c71c15ae5b10ff7729a17612",
+    "mtime": 1797997136.9957492,
+    "ast_hash": "f3a7617491eef9c1d6072de71247eb26",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/pages/404.html": {
-    "mtime": 1797921612.3562112,
+    "mtime": 1797936894.5677676,
     "ast_hash": "37193b35525866ce37c5a1f78a7e0915",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/pages/cerita.html": {
-    "mtime": 1797921612.3552115,
+    "mtime": 1797936894.5703232,
     "ast_hash": "3c3be595a0e92087e69f4267b0ff5a1a",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/pages/index.html": {
-    "mtime": 1797921612.3562112,
-    "ast_hash": "ee613d3d1971eaa0e308ae61ee31915b",
+    "mtime": 1797937062.096797,
+    "ast_hash": "da02bb614ee44a6cc4eae02acdbd0830",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/pages/kunjungi.html": {
-    "mtime": 1797921612.3542106,
-    "ast_hash": "2cf03ae50d3c28853b77f48425fb914d",
+    "mtime": 1797937062.1144292,
+    "ast_hash": "959de03631f513ebf08f995a871c372f",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/pages/menu.html": {
-    "mtime": 1797921612.3552115,
-    "ast_hash": "30a61148d1f190225494e03b7b62dd41",
+    "mtime": 1797936894.787201,
+    "ast_hash": "01fca0650c8091a1f4e4b2eb1cb2fede",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/render/conv.html": {
@@ -2745,28 +2745,28 @@
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/render/mug.html": {
-    "mtime": 1797921612.5953739,
-    "ast_hash": "bbaef972f835015d5c48507f972bd64a",
+    "mtime": 1797935610.4588177,
+    "ast_hash": "6917c3e35f5f55b88d152be758ea9b1d",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/references/direction.md": {
-    "mtime": 1797920856.3213627,
-    "ast_hash": "6a2350302a208b585d986b52d718edcb",
+    "mtime": 1798009345.2899747,
+    "ast_hash": "d166990df47e43f5301205d339c05978",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/references/floor.md": {
-    "mtime": 1797920856.3445735,
-    "ast_hash": "d12c9cb377785a5af66d5c3af3fdf224",
+    "mtime": 1798009345.2889621,
+    "ast_hash": "ce3bfb64bceb22d4e3fba3cde3f0e346",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/references/instatic.md": {
-    "mtime": 1797929894.2532039,
-    "ast_hash": "06b1aa72b8cd7f448923d41b492039ef",
+    "mtime": 1798010286.109797,
+    "ast_hash": "4aa668fe4d8e9d888fcea776d06efcaa",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/references/motion.md": {
-    "mtime": 1797920856.3668125,
-    "ast_hash": "c4568eefd40058314d92ae705e4c66cd",
+    "mtime": 1798009345.2880719,
+    "ast_hash": "7a2e0803ca7314f92b12c0f48a80660e",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/cover.png": {
@@ -2860,13 +2860,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/templateDemo/siteRenderer.test.ts": {
-    "mtime": 1797929675.826859,
-    "ast_hash": "11082d8fc2445a2b7a02521b7f9c2595",
+    "mtime": 1798010029.5685856,
+    "ast_hash": "4b76d5b856cbb27cf9dbad1863edf8b9",
     "semantic_hash": ""
   },
   "backend/src/modules/templateDemo/siteRenderer.ts": {
-    "mtime": 1797929601.1579883,
-    "ast_hash": "491ab85ba9b12812209099982fd0f011",
+    "mtime": 1798009995.9871073,
+    "ast_hash": "c60354679f9aecefdeca8886274285de",
     "semantic_hash": ""
   },
   "backend/src/modules/templateDemo/templateDemo.route.ts": {
@@ -2875,8 +2875,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/templateDemo/templateDemo.service.ts": {
-    "mtime": 1797929601.237558,
-    "ast_hash": "7de4d4b4fad23cbe733c8fd441475640",
+    "mtime": 1798009995.9871073,
+    "ast_hash": "62afc0d59169b6e5aa709ce901cbacfa",
     "semantic_hash": ""
   },
   "frontend/src/components/TemplateDemo.tsx": {
@@ -2890,28 +2890,28 @@
     "semantic_hash": ""
   },
   "deploy/template-renderer/README.md": {
-    "mtime": 1797929675.5321083,
-    "ast_hash": "ee89b11318550f21db069616b3ad36a8",
+    "mtime": 1798010286.1088066,
+    "ast_hash": "4c0abcabf4f4d9de6892e418b825426b",
     "semantic_hash": ""
   },
   "deploy/template-renderer/docker-compose.yml": {
-    "mtime": 1797933376.9772656,
-    "ast_hash": "6f5387241be1b4fabd1d26435f5c50ec",
+    "mtime": 1798005462.783697,
+    "ast_hash": "aab3993abe2a2f258f94ccfacf239ee8",
     "semantic_hash": ""
   },
   "backend/src/dto/template.dto.ts": {
-    "mtime": 1797930687.0679414,
-    "ast_hash": "7171747ec0a1e2182e1ac3f15375fb22",
+    "mtime": 1797997339.3773408,
+    "ast_hash": "16d8e69b6ef3f25e763dad57cf0aaa66",
     "semantic_hash": ""
   },
   "backend/src/models/templateCategory/templateCategory.interface.ts": {
-    "mtime": 1797930687.0194917,
-    "ast_hash": "74a26948f0a98e02df025bfcad8ea9d0",
+    "mtime": 1797997339.372869,
+    "ast_hash": "e6896a0ba2e5ebd55f6b52d09086c3b5",
     "semantic_hash": ""
   },
   "backend/src/models/templateCategory/templateCategory.model.ts": {
-    "mtime": 1797930687.044108,
-    "ast_hash": "abd872d8f83c6ba991cbd57a461c75a2",
+    "mtime": 1797997339.372869,
+    "ast_hash": "3021ecd98604fbd37bd68b099278edf9",
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.stage.test.ts": {
@@ -2930,8 +2930,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/templateCategory/templateCategory.service.ts": {
-    "mtime": 1797930911.2494144,
-    "ast_hash": "b0f026aab6303d52ebe35a4801308da8",
+    "mtime": 1797997339.380341,
+    "ast_hash": "1da5a25570785d1767b6377f60cae067",
     "semantic_hash": ""
   },
   "backend/src/modules/websiteTemplate/websiteTemplate.controller.ts": {
@@ -2940,33 +2940,33 @@
     "semantic_hash": ""
   },
   "backend/src/modules/websiteTemplate/websiteTemplate.service.ts": {
-    "mtime": 1797930687.1623006,
-    "ast_hash": "f405753f431d7d29b5e852053057fedc",
+    "mtime": 1797997339.380341,
+    "ast_hash": "371933f07b8258f6475961c66542593d",
     "semantic_hash": ""
   },
   "backend/src/modules/websiteTemplate/websiteTemplate.test.ts": {
-    "mtime": 1797934363.3515482,
-    "ast_hash": "21b05eed3ceb0515aba822b9ac7875ff",
+    "mtime": 1797997343.2972994,
+    "ast_hash": "410608990eb6786a9fe2d9e972699902",
     "semantic_hash": ""
   },
   "backend/src/validation/template.ts": {
-    "mtime": 1797930687.09171,
-    "ast_hash": "9323d828e1fb0ade3f87b8f7538c19cf",
+    "mtime": 1797997339.3793404,
+    "ast_hash": "62e6d1d60ad0a2b465ea385c19020ed6",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/TemplateCategoriesForm.tsx": {
-    "mtime": 1797931259.114317,
-    "ast_hash": "e9a0695c6fed0bdf05d167cb8db9f595",
+    "mtime": 1797997395.529245,
+    "ast_hash": "05af4201852b5865197c5b93ae743170",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/shared/CategoryPicker.tsx": {
-    "mtime": 1797931480.4242852,
-    "ast_hash": "ec0820e6a4069d15b846335d5fd57253",
+    "mtime": 1797997341.169873,
+    "ast_hash": "fe40db240096edec450fe0534ff69ee6",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/TemplateGallery.tsx": {
-    "mtime": 1797934508.20726,
-    "ast_hash": "10fed2de10a6e9f1935382afadc060cf",
+    "mtime": 1797997339.3855758,
+    "ast_hash": "fcfdff0d6ab256a03e99f93b38924298",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/WebsiteTemplateStep.tsx": {
@@ -2980,8 +2980,8 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/template.ts": {
-    "mtime": 1797934508.1791308,
-    "ast_hash": "c2d7263cf5af9bd53b614ac4bbaaaa70",
+    "mtime": 1797997339.383576,
+    "ast_hash": "8d50120419759ca29ec49c85ff197de9",
     "semantic_hash": ""
   },
   "backend/src/modules/websiteTemplate/websitePayment.test.ts": {
@@ -2992,6 +2992,941 @@
   "frontend/src/components/forms/website/WebsitePaid.tsx": {
     "mtime": 1797934508.20726,
     "ast_hash": "e3850c9c73420a600e858abd88bbbc86",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/data/daftar-menu.json": {
+    "mtime": 1797936894.845866,
+    "ast_hash": "9f6413c28a9d6adf72b204277bbf890d",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/data/pesan-masuk.json": {
+    "mtime": 1797936912.5807629,
+    "ast_hash": "2eddd26d796e605358d7f9cf6e7b5ced",
+    "semantic_hash": ""
+  },
+  "backend/src/buckets/pluginBucket.ts": {
+    "mtime": 1797950231.3486068,
+    "ast_hash": "e3c1da32cf3909fb9055627d7ce9517d",
+    "semantic_hash": ""
+  },
+  "backend/src/dto/websitePlugin.dto.ts": {
+    "mtime": 1797955437.2802372,
+    "ast_hash": "99da74bc85f547c83b7e4e03eb7d23f4",
+    "semantic_hash": ""
+  },
+  "backend/src/models/websitePlugin/websitePlugin.interface.ts": {
+    "mtime": 1797955437.2792354,
+    "ast_hash": "f6d2ee89786118cf1e85453e7298b5dc",
+    "semantic_hash": ""
+  },
+  "backend/src/models/websitePlugin/websitePlugin.model.ts": {
+    "mtime": 1797955437.2792354,
+    "ast_hash": "841b9cacff25dc6afd56703fa594cd40",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/siteSetup/instaticPlugins.ts": {
+    "mtime": 1797955437.2802372,
+    "ast_hash": "eb26f509a6c272266d25c664c3547f49",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/websitePlugin.controller.ts": {
+    "mtime": 1797955437.5204246,
+    "ast_hash": "5802f8d2706a71aff0ac2b66e0b289fe",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/websitePlugin.service.ts": {
+    "mtime": 1797955478.3603415,
+    "ast_hash": "365983956b0a0cbf51f835693f8c4abc",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/websitePlugin.test.ts": {
+    "mtime": 1797955478.3603415,
+    "ast_hash": "a7b578df177736cbddf56c1fd5586265",
+    "semantic_hash": ""
+  },
+  "backend/src/utils/zip.ts": {
+    "mtime": 1797950235.5551949,
+    "ast_hash": "9340f1ec9af71558aa80fef5f72a122f",
+    "semantic_hash": ""
+  },
+  "backend/src/validation/websitePlugin.ts": {
+    "mtime": 1797955437.3103788,
+    "ast_hash": "9e1fad37b6de33f437f6e8b1db2d4953",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/PluginsAdminForm.tsx": {
+    "mtime": 1797955583.296908,
+    "ast_hash": "c80a5d36d4a2a9a6740f961f29958cdb",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/WebsitePluginsForm.tsx": {
+    "mtime": 1797955583.0925395,
+    "ast_hash": "724ace5c4cb92922257e32cb1f35c7a6",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/shared/ConfirmTextField.tsx": {
+    "mtime": 1797938053.5424984,
+    "ast_hash": "de33aa0c3e21c1259793cfaf3dd467cd",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/websitePlugin.ts": {
+    "mtime": 1797955583.089578,
+    "ast_hash": "c57272704834fa21e375aaa9afbd2018",
+    "semantic_hash": ""
+  },
+  "deploy/instatic/PLUGINS.md": {
+    "mtime": 1797991271.8797596,
+    "ast_hash": "c201a0aa09f2ef48d3efd41d150249d5",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-bubur-ayam.webp": {
+    "mtime": 1797936305.844,
+    "ast_hash": "c064473642a546d87d9771c1b3e44c4d",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-jeruk-peras.webp": {
+    "mtime": 1797935666.0919535,
+    "ast_hash": "c48fdbd584b556d0af29cfdbcd84b902",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-kopi-gula-aren.webp": {
+    "mtime": 1797935641.809554,
+    "ast_hash": "56f8301c1818079c8e4e89835667744b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-kopi-rempah.webp": {
+    "mtime": 1797935646.678736,
+    "ast_hash": "76cae7e43a6bebbdfe945144122743df",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-kopi-susu.webp": {
+    "mtime": 1797935636.910066,
+    "ast_hash": "5e070373af1faad39a11da6a02fce510",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-kopi-tubruk.webp": {
+    "mtime": 1797935632.2147682,
+    "ast_hash": "3d5d773c02ccb8a20e2d9dd99efde02e",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-mi-goreng.webp": {
+    "mtime": 1797936305.64,
+    "ast_hash": "c7940e0bb8e9bbb059c544beaf93d38b",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-nasi-ayam.webp": {
+    "mtime": 1797936305.728,
+    "ast_hash": "a1ab00895e12f4d26e43638951fd37f7",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-nasi-goreng.webp": {
+    "mtime": 1797936306.21,
+    "ast_hash": "0bc42e5b25c5b03a90dc24232efba50a",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-roti-panggang.webp": {
+    "mtime": 1797936306.057,
+    "ast_hash": "87a34ac0ccaa5816f0f9d7a0beb54b4f",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-singkong-goreng.webp": {
+    "mtime": 1797936305.935,
+    "ast_hash": "ad508c20e538dd9d73c3336fc59cee42",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-susu-cokelat.webp": {
+    "mtime": 1797935661.216729,
+    "ast_hash": "966f6a3b4468af55957f1d76893c8f68",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-teh-melati.webp": {
+    "mtime": 1797935651.52369,
+    "ast_hash": "c4d021ef28e22441df139a5e5eb8fb05",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/media/menu-wedang-jahe.webp": {
+    "mtime": 1797935656.3606207,
+    "ast_hash": "76e85ba8ebe4bdcbeeff18992e324484",
+    "semantic_hash": ""
+  },
+  "backend/src/models/websitePluginState/websitePluginState.interface.ts": {
+    "mtime": 1797955437.1277463,
+    "ast_hash": "a52c50616903bbab15fbdbefed0acc12",
+    "semantic_hash": ""
+  },
+  "backend/src/models/websitePluginState/websitePluginState.model.ts": {
+    "mtime": 1797955437.1502793,
+    "ast_hash": "2cd989e04bfb7aa7fcbc1ae6b93c0d01",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/pluginVersion.ts": {
+    "mtime": 1797955437.5761726,
+    "ast_hash": "390770b1f50dc29c6a4ae81b3f4a0201",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/websitePlugin.scheduler.ts": {
+    "mtime": 1797955437.5509949,
+    "ast_hash": "86f03d54480bdda8255844aae229a133",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/websitePlugin/websitePlugin.sync.ts": {
+    "mtime": 1797955437.6002307,
+    "ast_hash": "e086c7fd19d8eb9e7a116a4342e8a0d4",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/PluginEditDialog.tsx": {
+    "mtime": 1797955584.759952,
+    "ast_hash": "2b29e9f278e468d09ce0a5d2f69aeee7",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/website/PluginImage.tsx": {
+    "mtime": 1797955583.133133,
+    "ast_hash": "da98d8bac795a8bff4dddeb79e5149e4",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/website/PluginSettingsDialog.tsx": {
+    "mtime": 1797955583.0905466,
+    "ast_hash": "ceb17c4d0ba20d23477215d38da6c853",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/website/SitePlugins.tsx": {
+    "mtime": 1797955584.8838751,
+    "ast_hash": "38fba1940f6e1830b8659eba8f879674",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/examples/kedai-blirik/packages.json": {
+    "mtime": 1797997136.8776343,
+    "ast_hash": "0096b3f3d26660902878dfe8d25ed696",
+    "semantic_hash": ""
+  },
+  "backend/src/scripts/migrateCategoryKinds.ts": {
+    "mtime": 1797997339.3825753,
+    "ast_hash": "6189b0379c5336ef0b8c1f806033ca0f",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/BrandMarks.tsx": {
+    "mtime": 1797988963.873442,
+    "ast_hash": "c5939dc9a44267db3e75567894c35b93",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/home/HeroScenes.tsx": {
+    "mtime": 1797989825.950513,
+    "ast_hash": "1f2eca335e409f15637add336d2ad4d0",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/services/OfferingMenuContent.tsx": {
+    "mtime": 1797988563.4271235,
+    "ast_hash": "12f9e92c64bfa1ed87a836e41d569456",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/services/VisitorInsights.tsx": {
+    "mtime": 1797989001.3100927,
+    "ast_hash": "4b58aad669a9ffc80a5e5d7a73f5ff1c",
+    "semantic_hash": ""
+  },
+  ".claude/skills/create-template/scripts/pack.mjs": {
+    "mtime": 1798009317.0591745,
+    "ast_hash": "c4926afcdd464d5f8966e33e3f24de08",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/app.js": {
+    "mtime": 1798007607.967306,
+    "ast_hash": "f02259ee50508c5eb2147563817b6fcd",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/packages.json": {
+    "mtime": 1798007112.641337,
+    "ast_hash": "0096b3f3d26660902878dfe8d25ed696",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/render/run.mjs": {
+    "mtime": 1798006896.170511,
+    "ast_hash": "209b5d59e275cb9519bb024141e4f474",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/render/simpan.py": {
+    "mtime": 1798007607.9708138,
+    "ast_hash": "6c5e1e0ddfa4081eac910723f6c9a551",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/seo.json": {
+    "mtime": 1798007112.668447,
+    "ast_hash": "bfcb15145a7776075d851f238fcb1895",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/app.js": {
+    "mtime": 1798007678.2867727,
+    "ast_hash": "0c4eb868ba085c95951f60ed59e837f1",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/packages.json": {
+    "mtime": 1798007185.874296,
+    "ast_hash": "0096b3f3d26660902878dfe8d25ed696",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/render/flora.js": {
+    "mtime": 1798007631.2698605,
+    "ast_hash": "e80656723cf22f32e649fc3ac7df4ab5",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/render/render.mjs": {
+    "mtime": 1798006629.4122362,
+    "ast_hash": "bea7e5aac23d9a8c15fc932af6659ac3",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/render/scenes.js": {
+    "mtime": 1798007748.417039,
+    "ast_hash": "473570bd5f8b9e8a03a4d9392438c317",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/seo.json": {
+    "mtime": 1798007806.950838,
+    "ast_hash": "d0d2010ff5da878fa244733f7d720a93",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/app.js": {
+    "mtime": 1798008595.7876985,
+    "ast_hash": "ec3a44f5a9aff25e883d8636dea7ab80",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/packages.json": {
+    "mtime": 1798006668.8226614,
+    "ast_hash": "0096b3f3d26660902878dfe8d25ed696",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/render/bagan.mjs": {
+    "mtime": 1798007125.5453236,
+    "ast_hash": "9343c81e255e3e74e6eb0f599cf4be72",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/seo.json": {
+    "mtime": 1798007207.8432674,
+    "ast_hash": "f2eeee1787ff5734004de80c5fc21f0d",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/app.js": {
+    "mtime": 1798007553.1485472,
+    "ast_hash": "81911beca39eebb6739bd7c25415c158",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/packages.json": {
+    "mtime": 1798007176.672701,
+    "ast_hash": "0096b3f3d26660902878dfe8d25ed696",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/cut.py": {
+    "mtime": 1798007675.428079,
+    "ast_hash": "ea70d783bf636486e37062862d2ec6c6",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/cut2.py": {
+    "mtime": 1798007771.0196545,
+    "ast_hash": "d0bbd9c7559c51f726a9eae0a1e8ccd8",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/final.py": {
+    "mtime": 1798007771.0219986,
+    "ast_hash": "103de436904cd26d94b8a8e13a864cd1",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/get.py": {
+    "mtime": 1798007675.412631,
+    "ast_hash": "186989da330558e234eeaeea73241175",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/leaf.py": {
+    "mtime": 1798007675.4569533,
+    "ast_hash": "7d7a2602516ae8244133c9e8e0711b8d",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/render/plates.py": {
+    "mtime": 1798007771.0206625,
+    "ast_hash": "2664b7c548747d4186b861d4fab4e12b",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/seo.json": {
+    "mtime": 1798007625.948309,
+    "ast_hash": "bee427ea3c01c718d32c9a9569211279",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/CREDITS.md": {
+    "mtime": 1798007607.9693103,
+    "ast_hash": "060200aaffb6589910351467d8518fb2",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/head.html": {
+    "mtime": 1798007112.641337,
+    "ast_hash": "ba07d3c4dff236171aa6f732fd66e050",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/layout.html": {
+    "mtime": 1798007112.6443424,
+    "ast_hash": "1b2a23c32aa7a79c2f747560ab7d4774",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/pages/404.html": {
+    "mtime": 1798007112.6473353,
+    "ast_hash": "0203ea578eb988674e33dcc3f0c82512",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/pages/cara-minta.html": {
+    "mtime": 1798007607.968306,
+    "ast_hash": "ee37d52f049ccc47b545acd51f2223a7",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/pages/datang.html": {
+    "mtime": 1798007607.968306,
+    "ast_hash": "95ecbad17dd0945b080337b16ddcd2d0",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/pages/harga.html": {
+    "mtime": 1798007607.9693103,
+    "ast_hash": "2cdfdcb7c8d31037cba67cb08e7a5186",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/pages/index.html": {
+    "mtime": 1798007607.9693103,
+    "ast_hash": "db8aaf1b6d256445149a54abc3abe756",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/render/alat.html": {
+    "mtime": 1798007471.6236725,
+    "ast_hash": "3cb07b299d44da5ff706ce05c6a95258",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/CREDITS.md": {
+    "mtime": 1798007806.9913068,
+    "ast_hash": "b7194807fe18bc33bcdf4e259c2cc952",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/head.html": {
+    "mtime": 1798007185.9118092,
+    "ast_hash": "f0181e39bd28cbc4700c2ac8701f0512",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/layout.html": {
+    "mtime": 1798007185.892406,
+    "ast_hash": "c24cca358c299bde602aa6bbd5b0f5f5",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/pages/404.html": {
+    "mtime": 1798007631.2708597,
+    "ast_hash": "3d65d3f6cd963abc054c5d7061ee56f9",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/pages/index.html": {
+    "mtime": 1798007631.2698605,
+    "ast_hash": "e76afbf427044125ccaf3cf4beaf439e",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/pages/kontak.html": {
+    "mtime": 1798007186.0726764,
+    "ast_hash": "df20cc2cc7cd1b24ccc7600e4428d9f3",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/pages/musim.html": {
+    "mtime": 1798007806.6199954,
+    "ast_hash": "cf12ed4d67d087b8964f6aafe7d375dd",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/pages/rangkaian.html": {
+    "mtime": 1798007748.417039,
+    "ast_hash": "c9867806eb5cbcbaa8528ac22fe90c7c",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/render/bagikan.html": {
+    "mtime": 1798007750.65411,
+    "ast_hash": "e8e7ffb85aeec1d5ac8e4371df289b72",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/CREDITS.md": {
+    "mtime": 1798007207.8432674,
+    "ast_hash": "f67f0d6a1d92264d86e1b245d4a81227",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/fonts/OFL.txt": {
+    "mtime": 1798007207.8775299,
+    "ast_hash": "8fb6a35e1929536b061899c8e8e5de32",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/head.html": {
+    "mtime": 1798006668.8457994,
+    "ast_hash": "fa0e3b068737787f49ff2608a8ca9c10",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/layout.html": {
+    "mtime": 1798006668.8876328,
+    "ast_hash": "2364753ae3d0bfb08e3df3b150aa7c9b",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/pages/404.html": {
+    "mtime": 1798007125.6134858,
+    "ast_hash": "923b75fe47a2c7b692686f8537843b99",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/pages/index.html": {
+    "mtime": 1798007304.7245493,
+    "ast_hash": "301c5c3d0ee4a5090646a0baa488b360",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/pages/kontak.html": {
+    "mtime": 1798006668.9666095,
+    "ast_hash": "757a55ae737877833f4a111eda5a13ce",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/pages/kunjungan-pertama.html": {
+    "mtime": 1798007125.6134858,
+    "ast_hash": "d9d93c5b8d41d3fcf5690daa9ae682d2",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/pages/perawatan.html": {
+    "mtime": 1798007074.8720543,
+    "ast_hash": "e67942a24f168d6c02d917f959ef7e74",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/CREDITS.md": {
+    "mtime": 1798007675.4893348,
+    "ast_hash": "8402b7da4183c10a3dac16f166125485",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/head.html": {
+    "mtime": 1798007176.672701,
+    "ast_hash": "157ba4dc906e112cf5bc136ae7be756d",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/layout.html": {
+    "mtime": 1798007176.7139351,
+    "ast_hash": "ddb7630ded0c61fb896d4406145f82ae",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/pages/404.html": {
+    "mtime": 1798007176.817276,
+    "ast_hash": "3f3db29288a6cc849e872550d112f836",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/pages/botram.html": {
+    "mtime": 1798007730.8389053,
+    "ast_hash": "fcce0ebfde8188dd0c9d0ad3ede8a335",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/pages/index.html": {
+    "mtime": 1798007730.8675666,
+    "ast_hash": "51b68b3e0ec8e59aaabf1cb844dae03a",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/pages/kunjungi.html": {
+    "mtime": 1798007625.9140751,
+    "ast_hash": "1daa7e23090ab48bc0c0027d29264884",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/pages/menu.html": {
+    "mtime": 1798007553.1505394,
+    "ast_hash": "6011d5235dacbc09fb7b1f331d9e9980",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/alat-samping.webp": {
+    "mtime": 1798007610.875046,
+    "ast_hash": "ab7540facebb5bd0ddf30f035f562f34",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/alat.webp": {
+    "mtime": 1798007609.2287424,
+    "ast_hash": "d861781bbd2f442cf30389e1dfe4e355",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/bagikan.jpg": {
+    "mtime": 1798007630.8467014,
+    "ast_hash": "4d74fe297cb94dc70974467e7db8d347",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/favicon.svg": {
+    "mtime": 1798007274.4690008,
+    "ast_hash": "d3d079ac746ad928c72ba3cc2df0c2e2",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/gigi.webp": {
+    "mtime": 1798007609.799718,
+    "ast_hash": "2863c56f3a9ee8739a766da29b526894",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/ikon-180.png": {
+    "mtime": 1798007275.1706562,
+    "ast_hash": "f7543ffb4e66955072de22de0fb8488c",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/kepala.webp": {
+    "mtime": 1798007610.236049,
+    "ast_hash": "8dcf900fa85607e6b31869b0ecdda522",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/meja.webp": {
+    "mtime": 1798007630.486201,
+    "ast_hash": "d924ee97717def61d9673fa081f8700a",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/rambut.webp": {
+    "mtime": 1798007629.8926146,
+    "ast_hash": "09244e5fb6ff96787acef788925a44ec",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-1.webp": {
+    "mtime": 1798007610.9295864,
+    "ast_hash": "7e63e46c70a00bcf3b2e2ccd6efae4e9",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-2.webp": {
+    "mtime": 1798007611.1775615,
+    "ast_hash": "2aca5cf09e09e0ad48d808fead8e9901",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-3.webp": {
+    "mtime": 1798007611.4272566,
+    "ast_hash": "d03955bc029409792856df10029ed675",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-4.webp": {
+    "mtime": 1798007611.6757052,
+    "ast_hash": "62f3ab4649dd92efabe217e3fc47dca0",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-5.webp": {
+    "mtime": 1798007611.93266,
+    "ast_hash": "f9f669824377eb28be4b0162a7f1ed08",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-6.webp": {
+    "mtime": 1798007612.1993911,
+    "ast_hash": "0b5788e0dd361799ee47f56115a1eb01",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-7.webp": {
+    "mtime": 1798007612.47211,
+    "ast_hash": "d91167ada85aa7dba66bb8a63e29e4fa",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/samping-8.webp": {
+    "mtime": 1798007612.744067,
+    "ast_hash": "06ea47880835fa0fd9b60b8a3260f7b1",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/seng.webp": {
+    "mtime": 1798007629.6671648,
+    "ast_hash": "7409856797f87db23ded32bd4237031f",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sikat.webp": {
+    "mtime": 1798007630.7699203,
+    "ast_hash": "ba8e80e74f1758ad362798f2d6e343c6",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-1.webp": {
+    "mtime": 1798007611.1245115,
+    "ast_hash": "c765ab0cccf0793b973c477c46ec4dbf",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-2.webp": {
+    "mtime": 1798007611.3850026,
+    "ast_hash": "9087463e722190dece8d965c540b63de",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-3.webp": {
+    "mtime": 1798007611.6263173,
+    "ast_hash": "4f404e058ed49fe520c84b07e386471d",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-4.webp": {
+    "mtime": 1798007611.8863184,
+    "ast_hash": "849eff0190fc9418e16da7babb8dfe53",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-5.webp": {
+    "mtime": 1798007612.1460497,
+    "ast_hash": "35e04675be174461266c63388a5eb33f",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-6.webp": {
+    "mtime": 1798007612.4151204,
+    "ast_hash": "f4ea68d73c21ba551b4c98f18f9026d6",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-7.webp": {
+    "mtime": 1798007612.6916468,
+    "ast_hash": "f8c74e2d6a2926f076426f9c377334a6",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-8.webp": {
+    "mtime": 1798007612.9640093,
+    "ast_hash": "3496fbca638fbdbb7bd6dbdffa0683ae",
+    "semantic_hash": ""
+  },
+  "templates/barbershop-industrial/media/sisir-kosong.webp": {
+    "mtime": 1798007610.7010877,
+    "ast_hash": "cda4b8e80287a45c669184430cdf5638",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/bagikan.jpg": {
+    "mtime": 1798007752.1446066,
+    "ast_hash": "b28a0de186b8a118bc50dc658fc0602a",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/batang-kuncup.webp": {
+    "mtime": 1798007649.1807764,
+    "ast_hash": "4b8180f79beec953a59bb449fd4e2bfa",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/batang.webp": {
+    "mtime": 1798007644.526834,
+    "ast_hash": "31ffc089fe8ec08373e5dc8280285b72",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-anggrek.webp": {
+    "mtime": 1798007437.7309093,
+    "ast_hash": "27b5d3efe9428916e506e0dd02279b2b",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-cempaka.webp": {
+    "mtime": 1798007443.8273888,
+    "ast_hash": "4ed3ef21c033c40a70721372623412fd",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-daun.webp": {
+    "mtime": 1798007526.070115,
+    "ast_hash": "cca0474bebb033b75924edeb9ebdb24a",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-ikat.webp": {
+    "mtime": 1798007446.1781013,
+    "ast_hash": "2f992a546a48eef209e7d8cbf5be3e97",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-kecil.webp": {
+    "mtime": 1798007456.1522493,
+    "ast_hash": "f9a63f5f468af362fcfab6a177f8bd9d",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-melati.webp": {
+    "mtime": 1798007440.9051828,
+    "ast_hash": "9e33fb843f3c9fee3fa8127671c86eab",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-sedapmalam.webp": {
+    "mtime": 1798007434.4291477,
+    "ast_hash": "a858c374c7d3cbd02ecb9fc5258ca15e",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/buket-utuh.webp": {
+    "mtime": 1798007531.2843306,
+    "ast_hash": "62a03aa50398e29af2f9b0f6de1330da",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/favicon.svg": {
+    "mtime": 1798007185.8674397,
+    "ast_hash": "38f1e28b6a5a6aaaecffd99a8f801d52",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/ikat-pasar.webp": {
+    "mtime": 1798007185.6554155,
+    "ast_hash": "c2b5961f1a911a29f5c798b354abbd91",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/ikon-180.png": {
+    "mtime": 1798007806.942329,
+    "ast_hash": "e5b4e29ea744f967636f6f072d8493aa",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/kebun.webp": {
+    "mtime": 1798007185.3479147,
+    "ast_hash": "7ce9442cfc8279bab6a4f7539dbf412f",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/potret-anggrek.webp": {
+    "mtime": 1798007471.1172082,
+    "ast_hash": "2173d1abded4c5230f3d3ce6587ca5d5",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/potret-cempaka.webp": {
+    "mtime": 1798007474.2228458,
+    "ast_hash": "0b6c8b4569532ac84c82af9ba88979ab",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/potret-melati.webp": {
+    "mtime": 1798007468.4817193,
+    "ast_hash": "ac38f0e028563c69ce80c3d6036010a4",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/potret-pakis.webp": {
+    "mtime": 1798007477.7891316,
+    "ast_hash": "f286393ed2697f24236ea880f5661c67",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/potret-sedap-malam.webp": {
+    "mtime": 1798007750.5883298,
+    "ast_hash": "61064f149c9485e6e0ea4ee475af4fdf",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/ronce-kanan.webp": {
+    "mtime": 1798007465.8730223,
+    "ast_hash": "bdde04da1f47c228f5593dcc1200d454",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/ronce-kiri.webp": {
+    "mtime": 1798007460.6216412,
+    "ast_hash": "dd1f08dcfdede3887a954cf3b3656124",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-1-kuncup.webp": {
+    "mtime": 1798007643.324705,
+    "ast_hash": "dee4cfbc38a25c94f96af820cfcbc85a",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-1-mekar.webp": {
+    "mtime": 1798007643.442528,
+    "ast_hash": "de7edae5351574f81310799805e25920",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-1-separuh.webp": {
+    "mtime": 1798007643.382018,
+    "ast_hash": "331ee784aaef7d73c474e670cb18a755",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-2-kuncup.webp": {
+    "mtime": 1798007643.560112,
+    "ast_hash": "309fdbd03fb9d65af8a1174e7542ace2",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-2-mekar.webp": {
+    "mtime": 1798007643.689759,
+    "ast_hash": "eea8dc2bc5e1b7812103608aefae1e1b",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-2-separuh.webp": {
+    "mtime": 1798007643.6226475,
+    "ast_hash": "319f3fa70dbc4d851335f40b03648844",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-3-kuncup.webp": {
+    "mtime": 1798007643.8163807,
+    "ast_hash": "e6d94cd574476b75b1f414c76a6d6a7b",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-3-mekar.webp": {
+    "mtime": 1798007643.9288182,
+    "ast_hash": "01420822557624ee920c11c3771a8344",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-3-separuh.webp": {
+    "mtime": 1798007643.8726401,
+    "ast_hash": "ded6aef109d99e30de6ab42e80f36f01",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-4-kuncup.webp": {
+    "mtime": 1798007644.0538764,
+    "ast_hash": "d9726e3e7dd110944c669783704146b1",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-4-mekar.webp": {
+    "mtime": 1798007644.1891243,
+    "ast_hash": "58c9107cb7fa6269a2e0eac3d68370fe",
+    "semantic_hash": ""
+  },
+  "templates/florist-elegan/media/tingkat-4-separuh.webp": {
+    "mtime": 1798007644.1212585,
+    "ast_hash": "c65402490cfbdebb23a54a30d273523a",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/cover.png": {
+    "mtime": 1798007343.5608375,
+    "ast_hash": "33c0c41bcbe803f292a68800442ff746",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/media/bagikan.jpg": {
+    "mtime": 1798007212.5607736,
+    "ast_hash": "03c6c60b00aa8db4e6d16a4cb7f4bca2",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/media/favicon.svg": {
+    "mtime": 1798006668.8654683,
+    "ast_hash": "6cbc6279b92797a1500c3b37e3a2b06d",
+    "semantic_hash": ""
+  },
+  "templates/klinik-minimalis/media/ikon-180.png": {
+    "mtime": 1798007212.5738103,
+    "ast_hash": "dbf5540c0ae6e973c579318e77b60d34",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/bagikan.jpg": {
+    "mtime": 1798007770.9728749,
+    "ast_hash": "eb37d23d9e12efac54333cc5c2359c67",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/daun-dekat.webp": {
+    "mtime": 1798007763.147951,
+    "ast_hash": "dc471c20feb8dcde12d739242cfea181",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/daun-panjang.webp": {
+    "mtime": 1798007766.9156852,
+    "ast_hash": "819d81564878c730f0e3b47c405fa1d7",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/daun-tegak.webp": {
+    "mtime": 1798007770.8106382,
+    "ast_hash": "79b3134a53fda165499bc04b23ceb3a2",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/favicon.svg": {
+    "mtime": 1798007176.6922712,
+    "ast_hash": "dca0f7aa7377210cd747b008f8d67054",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/ikon-180.png": {
+    "mtime": 1798007675.3353088,
+    "ast_hash": "b3365972383e6722c952e24b5f09ccaf",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-ayam-besar.webp": {
+    "mtime": 1798007742.7762396,
+    "ast_hash": "cffafc51f4cd598f442b911699e3e654",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-ayam.webp": {
+    "mtime": 1798007744.8392453,
+    "ast_hash": "8a9fdc9d2ee5eebeed2ff16571530e19",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-kosong.webp": {
+    "mtime": 1798007760.9426644,
+    "ast_hash": "801edc2625e782e01359ae237483b9df",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-lalapan.webp": {
+    "mtime": 1798007755.656929,
+    "ast_hash": "311266697cd51a726a49833bdf2eda44",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-nasi.webp": {
+    "mtime": 1798007746.8085034,
+    "ast_hash": "191dc300c5682a7ce0122b55dc8a4a4c",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-sambal-hijau.webp": {
+    "mtime": 1798007757.4520273,
+    "ast_hash": "0f57768e06880b15b6124728daca5b81",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-sambal.webp": {
+    "mtime": 1798007759.8376937,
+    "ast_hash": "4744d2d15d439e1614428ba97f0a9e0d",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-tahu-tempe.webp": {
+    "mtime": 1798007750.7206645,
+    "ast_hash": "7215a5abfb54d520d9c49750835db9b9",
+    "semantic_hash": ""
+  },
+  "templates/resto-tradisional/media/piring-terong.webp": {
+    "mtime": 1798007752.379148,
+    "ast_hash": "be9b6afd0a38a0eac5f4bce627d526d5",
     "semantic_hash": ""
   }
 }
