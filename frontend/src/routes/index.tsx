@@ -19,8 +19,8 @@ export const Route = createFileRoute('/')({
 })
 
 /**
- * Who we are, the work we take off your hands, the three services, and how to start. A signed-in
- * user goes on to the dashboard, unless they picked the home page from a
+ * Who we are, the three services, the work we take off your hands, and how
+ * to start. A signed-in user goes on to the dashboard, unless they picked the home page from a
  * menu (`showHome` in the history state).
  */
 function HomePage() {
@@ -39,8 +39,8 @@ function HomePage() {
   return (
     <RevealScope className="overflow-x-clip bg-white text-[var(--ink)]">
       <HeroSection />
-      <HeavyLifting />
       <ServicesOverview />
+      <HeavyLifting />
       <FinalCta />
     </RevealScope>
   )

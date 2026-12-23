@@ -57,7 +57,7 @@ const items = (): Array<{ icon: LucideIcon; title: string; body: string }> => [
 ]
 
 /**
- * Right after the hero: what we take care of so the customer only has to
+ * After the services: what we take care of so the customer only has to
  * use what we built.
  */
 export default function HeavyLifting() {
