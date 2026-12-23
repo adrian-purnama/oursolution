@@ -18,6 +18,8 @@ export interface ProductPeriodOutDto {
  */
 export interface UserProductRowOutDto {
   product: ProductSummaryDto;
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean;
   /** Which of the user's websites; 0 for every other product. */
   slot: number;
   /** True when a period covers now. */

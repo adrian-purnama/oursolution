@@ -104,14 +104,9 @@ export default function ProfileForm() {
         aria-labelledby="profile-contact-title"
         className={`${cardClassName} space-y-3 px-4 py-4`}
       >
-        <div>
-          <h2 id="profile-contact-title" className="text-sm font-medium">
-            {m.profile_contact_title()}
-          </h2>
-          <p className={`text-xs ${hintClassName}`}>
-            {m.profile_contact_hint()}
-          </p>
-        </div>
+        <h2 id="profile-contact-title" className="text-sm font-medium">
+          {m.profile_contact_title()}
+        </h2>
         <ContactDetailsForm
           idPrefix="profile"
           submitLabel={m.common_save()}

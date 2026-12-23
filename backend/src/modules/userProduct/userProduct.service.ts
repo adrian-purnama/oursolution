@@ -174,6 +174,20 @@ export class UserProductService {
     return Boolean(found);
   }
 
+  /** True when the user has this subscription in any state, also long ended. */
+  async hasHadPeriod(
+    userId: string,
+    productId: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<boolean> {
+    const found = await UserProductPeriodModel.exists({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    });
+    return Boolean(found);
+  }
+
   /** True while a subscription runs, or once a one-time product is owned. */
   async hasActiveProduct(
     userId: string,
@@ -368,6 +382,7 @@ export class UserProductService {
       if (!product) continue;
       rows.push({
         product: toProductSummary(product),
+        productDeleted: product.deletedAt != null,
         slot: FIRST_SLOT,
         active: true,
         periods: [purchase],
@@ -381,6 +396,7 @@ export class UserProductService {
         .map((doc) => toPeriodOut(doc, now));
       rows.push({
         product: toProductSummary(product),
+        productDeleted: product.deletedAt != null,
         slot: slotOf(periodDocs[0]?.slot),
         active: periods.some((period) => period.isCurrent),
         periods,

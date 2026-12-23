@@ -3561,6 +3561,7 @@ export class DeploymentService {
 
     return {
       product: toProductSummary(product),
+      productDeleted: product.deletedAt != null,
       slot,
       site: isWebsite(product)
         ? {

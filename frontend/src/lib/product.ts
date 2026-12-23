@@ -336,6 +336,8 @@ export type ProductPeriod = {
 /** One subscription's row in a user's plan: its periods, oldest first. */
 export type UserProductRow = {
   product: ProductSummary
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean
   /** Which of the user's websites; 0 for every other product. */
   slot: number
   active: boolean
@@ -364,6 +366,13 @@ export function formatDateTime(iso: string): string {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(iso))
+}
+
+/** The day only, for tight spots; show the time with `formatDateTime`. */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(
+    new Date(iso),
+  )
 }
 
 export function formatDays(days: number): string {

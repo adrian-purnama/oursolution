@@ -54,7 +54,7 @@ A **product** is something a user can have. It has a name, a color, an image
 `/media/:id`), a pricing text (what visitors read), a price in rupiah (what one
 checkout charges) and a "show on pricing page" switch. A listed product is open to checkout for
 anyone. A hidden subscription can still be extended (from the profile) by
-users who have it running or scheduled, but nobody new can buy it; a hidden
+users who have it or had it before, but nobody new can buy it; a hidden
 one-time product cannot be bought at all. Every product has a **kind**, fixed when it is created:
 
 - **Subscription** (hosting): active for a period. It has the number of days one

@@ -111,6 +111,8 @@ export interface DeploymentVariantOutDto {
 
 export interface DeploymentOutDto {
   product: ProductSummaryDto;
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean;
   /** Which of the user's websites (see utils/slot); 0 for other products. */
   slot: number;
   /**

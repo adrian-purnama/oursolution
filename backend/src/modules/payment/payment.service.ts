@@ -230,7 +230,7 @@ type Deps = {
     typeof userProductService,
     | "planAppendFor"
     | "grant"
-    | "hasLivePeriod"
+    | "hasHadPeriod"
     | "planSwitchFor"
     | "switchNow"
     | "latestVariantOf"
@@ -443,7 +443,7 @@ type PricedLine = CheckoutLineOutDto & {
 /**
  * Checkout: a user pays for one or more products at once and gets one
  * invoice. Listed products are open to anyone; a subscription hidden from
- * pricing is open only to its current subscribers, and a custom app to the
+ * pricing is open only to those who have or had it, and a custom app to the
  * customer it was made for.
  *
  * - Each unit of a subscription adds one period of its duration after
@@ -638,7 +638,7 @@ export class PaymentService {
         !(
           product.kind === "subscription" &&
           (customApp ||
-            (await userProducts.hasLivePeriod(userId, productId, now, slot)))
+            (await userProducts.hasHadPeriod(userId, productId, slot)))
         )
       ) {
         problem = "Not available for checkout";

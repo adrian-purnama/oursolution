@@ -2,11 +2,12 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import toast from 'react-hot-toast'
 import { LoaderCircle } from 'lucide-react'
+import PhoneInput from '#/components/forms/shared/PhoneInput'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { useAuth } from '#/context/authContext'
-import { hintClassName } from '#/lib/ui-classes'
+import { joinPhone, toPhoneParts } from '#/lib/phone'
 import { saveContactDetails } from '#/lib/website'
 import { m } from '#/paraglide/messages'
 
@@ -26,7 +27,7 @@ export default function ContactDetailsForm({
 }) {
   const { user, refreshAuth } = useAuth()
   const [fullName, setFullName] = useState(user?.fullName ?? '')
-  const [phone, setPhone] = useState(user?.phone ?? '')
+  const [phone, setPhone] = useState(() => toPhoneParts(user?.phone))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -35,13 +36,16 @@ export default function ContactDetailsForm({
     setSaving(true)
     setError(null)
     try {
-      const response = await saveContactDetails({ fullName, phone })
+      const response = await saveContactDetails({
+        fullName,
+        phone: joinPhone(phone),
+      })
       if (!response.success || !response.data) {
         setError(response.message || m.website_identity_failed())
         return
       }
-      // The server writes the phone in full (+62…): show it that way.
-      setPhone(response.data.phone)
+      // Show it the way it was saved, e.g. without a leading 0.
+      setPhone(toPhoneParts(response.data.phone))
       await refreshAuth()
       onSaved?.()
     } catch {
@@ -69,20 +73,11 @@ export default function ContactDetailsForm({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-phone`}>{m.website_phone()}</Label>
-        <Input
+        <PhoneInput
           id={`${idPrefix}-phone`}
-          type="tel"
-          autoComplete="tel"
-          inputMode="tel"
-          required
-          placeholder="+62 812 3456 7890"
           value={phone}
-          aria-describedby={`${idPrefix}-phone-hint`}
-          onChange={(event) => setPhone(event.target.value)}
+          onChange={setPhone}
         />
-        <p id={`${idPrefix}-phone-hint`} className={`text-xs ${hintClassName}`}>
-          {m.website_phone_hint()}
-        </p>
       </div>
       {error ? (
         <p role="alert" className="text-sm text-red-600">

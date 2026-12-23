@@ -181,6 +181,8 @@ export function deploymentTitle(deployment: Deployment): string {
 
 export type Deployment = {
   product: ProductSummary
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean
   /** Which of the user's websites; 0 for other products. */
   slot: number
   /** Website products only. */

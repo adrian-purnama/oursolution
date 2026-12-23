@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, LoaderCircle } from 'lucide-react'
 import toast from 'react-hot-toast'
+import ExtendLink from '#/components/ExtendLink'
 import { ProductMark } from '#/components/ProductBadge'
 import BulkDeploymentActions, {
   bulkKey,
@@ -126,7 +127,22 @@ function ServiceCard({
 }) {
   const status = deployment.status.at(0)
   const expiry = expiryOf(deployment)
-  return (
+  // Not for an admin, who opens cards with `onSelect`.
+  const extend =
+    expiry && !onSelect && !deployment.productDeleted ? (
+      <ExtendLink
+        productId={deployment.product.id}
+        name={deploymentTitle(deployment)}
+        // One that ended has no variant running: the one it last ran on.
+        variantId={
+          expiry.kind === 'expired'
+            ? deployment.variant.deployed?.id
+            : undefined
+        }
+        slot={deployment.slot}
+      />
+    ) : null
+  const card = (
     <CardShell deployment={deployment} onSelect={onSelect}>
       <div className="flex items-start gap-3">
         <ProductMark
@@ -166,13 +182,19 @@ function ServiceCard({
         </div>
       )}
 
-      <div className="mt-auto flex items-center gap-3 text-xs text-[var(--muted)]">
+      <div
+        className={cn(
+          'mt-auto flex items-center gap-3 text-xs text-[var(--muted)]',
+          // Clear of the Extend button, which lies over this row.
+          extend && 'min-h-6 pl-28',
+        )}
+      >
         {status?.state === 'down' ? (
           <span className="font-medium text-[var(--destructive)]">
             {m.dep_list_down()}
           </span>
         ) : status && status.uptime !== null ? (
-          <span>
+          <span className={cn('min-w-0 truncate', extend && 'max-sm:hidden')}>
             {m.dep_list_uptime({ uptime: formatUptime(status.uptime) })}
             {status.responseMs !== null
               ? m.dep_list_ms({ ms: status.responseMs })
@@ -182,6 +204,7 @@ function ServiceCard({
         <span
           className={cn(
             'ml-auto truncate',
+            expiry && 'shrink-0',
             expiry?.kind === 'expired' &&
               'font-medium text-[var(--destructive)]',
             expiry?.kind === 'expiring' && 'font-medium text-amber-700',
@@ -203,6 +226,16 @@ function ServiceCard({
         />
       </div>
     </CardShell>
+  )
+  if (!extend) return card
+  // Beside the card's link, not inside it: links cannot be nested.
+  return (
+    <div className="relative h-full">
+      {card}
+      <div className="absolute bottom-4 left-4 flex sm:bottom-5 sm:left-5">
+        {extend}
+      </div>
+    </div>
   )
 }
 

@@ -101,6 +101,7 @@ function setup(
     provider?: PaymentProvider | null;
     cannotSchedule?: boolean;
     owned?: boolean;
+    /** Has the subscription, or had it before. */
     subscribed?: boolean;
     /** The hidden product is the user's own custom app. */
     customApp?: boolean;
@@ -237,7 +238,7 @@ function setup(
       }) as never,
     },
     userProducts: {
-      hasLivePeriod: async () => opts.subscribed ?? false,
+      hasHadPeriod: async () => opts.subscribed ?? false,
       latestVariantOf: async () => opts.latestVariant ?? null,
       planSwitchFor: async (_userId, _product, _variantId, days) => {
         if (opts.cannotSchedule) throw new PlanScheduleError("no end");
@@ -620,7 +621,7 @@ describe("PaymentService.checkout", () => {
 
   for (const [label, opts] of [
     [
-      "a hidden subscription to someone who does not have it",
+      "a hidden subscription to someone who never had it",
       {
         products: { [SUB]: { ...subscription, showOnPricingPage: false } },
       },
@@ -628,6 +629,13 @@ describe("PaymentService.checkout", () => {
     [
       "a deleted product",
       { products: { [SUB]: { ...subscription, deletedAt: new Date() } } },
+    ],
+    [
+      "a deleted product to someone who had it",
+      {
+        products: { [SUB]: { ...subscription, deletedAt: new Date() } },
+        subscribed: true,
+      },
     ],
     ["a subscription whose period cannot be added", { cannotSchedule: true }],
   ] as const) {
@@ -645,7 +653,7 @@ describe("PaymentService.checkout", () => {
     });
   }
 
-  it("lets a current subscriber extend a hidden subscription", async () => {
+  it("lets a current or past subscriber extend a hidden subscription", async () => {
     const { service } = setup({
       products: { [SUB]: { ...subscription, showOnPricingPage: false } },
       subscribed: true,
