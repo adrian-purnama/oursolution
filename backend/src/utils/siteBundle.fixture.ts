@@ -18,7 +18,11 @@ export function siteManifest({
     site: { name: "Kedai" },
     tables: [{ id: "pages", slug: "pages" }],
     rows: [
-      { id: "home", tableId: "pages", cells: { title: "Beranda", ...draft } },
+      {
+        id: "home",
+        tableId: "pages",
+        cells: { title: "Beranda", cover: "/uploads/a-mug.webp", ...draft },
+      },
       template("layout", "everywhere"),
       template("missing", "notFound", { robots: "noindex" }),
     ],

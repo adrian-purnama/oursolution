@@ -154,10 +154,7 @@ async function readSite(url: string): Promise<RenderedFile[]> {
   return files;
 }
 
-async function render(
-  zip: Buffer,
-  settings: RendererSettings,
-): Promise<RenderedFile[]> {
+async function open(zip: Buffer, settings: RendererSettings): Promise<Session> {
   const session = new Session(settings);
   await session.signIn();
   const imported = await session.post(
@@ -167,16 +164,63 @@ async function render(
   );
   if (!imported.ok) await refused("open this ZIP", imported);
   await imported.arrayBuffer();
+  return session;
+}
+
+async function render(
+  zip: Buffer,
+  settings: RendererSettings,
+): Promise<RenderedFile[]> {
+  await open(zip, settings);
   return readSite(settings.url);
 }
 
+async function publish(
+  zip: Buffer,
+  entries: string[],
+  settings: RendererSettings,
+): Promise<Buffer> {
+  const session = await open(zip, settings);
+  const published = await session.post("/publish", "{}", IMPORT_TIMEOUT_MS);
+  if (!published.ok) await refused("publish this site", published);
+  await published.arrayBuffer();
+  for (const id of entries) {
+    const entry = await session.post(
+      `/data/rows/${encodeURIComponent(id)}/publish`,
+      "{}",
+    );
+    if (!entry.ok) await refused("publish a list entry", entry);
+    await entry.arrayBuffer();
+  }
+  const exported = await session.post(
+    "/export",
+    JSON.stringify({ includeMedia: true }),
+    IMPORT_TIMEOUT_MS,
+  );
+  if (!exported.ok) await refused("export this site", exported);
+  return Buffer.from(await exported.arrayBuffer());
+}
+
 let last: Promise<unknown> = Promise.resolve();
+
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const next = last.then(work);
+  last = next.catch(() => undefined);
+  return next;
+}
 
 export function renderSite(
   zip: Buffer,
   settings: RendererSettings,
 ): Promise<RenderedFile[]> {
-  const next = last.then(() => render(zip, settings));
-  last = next.catch(() => undefined);
-  return next;
+  return inTurn(() => render(zip, settings));
+}
+
+/** The same export with its pages and these list entries published. */
+export function publishSite(
+  zip: Buffer,
+  entries: string[],
+  settings: RendererSettings,
+): Promise<Buffer> {
+  return inTurn(() => publish(zip, entries, settings));
 }

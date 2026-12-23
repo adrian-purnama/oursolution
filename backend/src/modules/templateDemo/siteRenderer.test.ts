@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { renderSite } from "./siteRenderer";
+import { publishSite, renderSite } from "./siteRenderer";
 
 /** Stands in for Instatic: the same calls, cookies and refusals. */
 const PASSWORD = "a-made-up-password";
@@ -10,6 +10,7 @@ let server: Server;
 let url: string;
 let isSetUp: boolean;
 let imported: string | null;
+let calls: string[];
 let busy: number;
 let mostAtOnce: number;
 
@@ -54,6 +55,16 @@ before(async () => {
         if (req.headers.cookie !== "s=confirmed") {
           return reply(401, { error: "step_up_required" });
         }
+        if (!path.includes("/import/")) {
+          calls.push(path.replace("/admin/api/cms", ""));
+          if (path.endsWith("/export")) {
+            res.writeHead(200, { "content-type": "application/zip" });
+            return res.end(`${imported} ${body}`);
+          }
+          return imported === "broken"
+            ? reply(422, { error: "Script error" })
+            : reply(200, {});
+        }
         if (body === "bad") return reply(400, { error: "Invalid archive" });
         imported = body;
         busy += 1;
@@ -78,6 +89,7 @@ after(() => server.close());
 beforeEach(() => {
   isSetUp = false;
   imported = null;
+  calls = [];
   busy = 0;
   mostAtOnce = 0;
 });
@@ -119,5 +131,28 @@ describe("rendering a site export", () => {
       /does not answer/,
     );
     assert.equal((await render("one")).length, 3);
+  });
+});
+
+describe("publishing a site export", () => {
+  const publish = (zip: string, entries: string[]) =>
+    publishSite(Buffer.from(zip), entries, { url, password: PASSWORD });
+
+  it("publishes the pages, then the entries, and exports with pictures", async () => {
+    const zip = await publish("one", ["tea", "a/b"]);
+    assert.equal(String(zip), 'one {"includeMedia":true}');
+    assert.deepEqual(calls, [
+      "/publish",
+      "/data/rows/tea/publish",
+      "/data/rows/a%2Fb/publish",
+      "/export",
+    ]);
+  });
+
+  it("says why it could not", async () => {
+    await assert.rejects(
+      publish("broken", []),
+      /publish this site: Script error/,
+    );
   });
 });

@@ -55,6 +55,7 @@ after(async () => {
 afterEach(async () => {
   await ProductModel.deleteMany({});
   templateDemoService.render = async () => SITE;
+  templateDemoService.publish = async () => null;
   for (const bucket of ["websiteTemplates", "templateDemos"]) {
     for (const name of ["files", "chunks"]) {
       await mongoose.connection
@@ -200,6 +201,40 @@ describe("a template product", () => {
       ),
       /not a template/,
     );
+  });
+});
+
+describe("an export of a branch", () => {
+  const branch = siteBundle({ ...siteManifest(), publication: undefined });
+
+  it("is published first, and that ZIP is kept", async () => {
+    const { id } = await create();
+    const live = siteBundle(siteManifest());
+    templateDemoService.publish = async (zip) => {
+      assert.deepEqual(zip, branch);
+      return live;
+    };
+    const saved = await productService.setTemplateFile(id, branch, "a.zip");
+    assert.deepEqual(saved.templateFile?.warnings, []);
+    assert.deepEqual(await productService.readTemplateFile(id), live);
+  });
+
+  it("is refused with the reason when that fails", async () => {
+    const { id } = await create();
+    templateDemoService.publish = async () => {
+      throw new Error("Script error");
+    };
+    await assert.rejects(
+      productService.setTemplateFile(id, branch, "a.zip"),
+      /Script error/,
+    );
+    assert.equal(await storedFiles("websiteTemplates"), 0);
+  });
+
+  it("stays as it is, with a warning, without a demo maker", async () => {
+    const { id } = await create();
+    const saved = await productService.setTemplateFile(id, branch, "a.zip");
+    assert.match(saved.templateFile?.warnings.join() ?? "", /never published/);
   });
 });
 

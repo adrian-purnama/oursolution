@@ -12,6 +12,15 @@ The demo maker holds one site at a time and only works during an upload, so
 one is enough for every template. Visitors never reach it, and demos stay up
 when it is off. Demos are always hidden from Google, whatever the ZIP says.
 
+An export of a branch holds only drafts, since Instatic publishes nothing but
+its main branch. The demo maker then publishes its pages and list entries
+first, and Fedier keeps that finished ZIP instead of the uploaded one. An
+export with anything published is kept as it is. Without the demo maker a
+branch's ZIP stays a draft, with a warning.
+
+Fedier also drops pictures and fonts that nothing in the ZIP mentions, since
+an export holds the whole media library. This needs no demo maker.
+
 ## Development
 
     docker compose -f deploy/template-renderer/docker-compose.yml up -d

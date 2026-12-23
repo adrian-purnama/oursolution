@@ -9,7 +9,12 @@ import { logger } from "../../logger/logger";
 import type { ProductTemplateDemo } from "../../models/product/product.interface";
 import { ProductModel } from "../../models/product/product.model";
 import { cleanPath, isAssetPath, kindOf, moveBelow } from "./demoFiles";
-import { NOT_FOUND_PATH, type RenderedFile, renderSite } from "./siteRenderer";
+import {
+  NOT_FOUND_PATH,
+  publishSite,
+  type RenderedFile,
+  renderSite,
+} from "./siteRenderer";
 
 /** Where demos are served, on this API. */
 export const DEMO_PATH = "/demo";
@@ -37,8 +42,21 @@ async function renderWithOurs(zip: Buffer): Promise<RenderedFile[]> {
   return renderSite(zip, { url, password });
 }
 
+/** Null without a demo maker: the ZIP then stays as it is. */
+async function publishWithOurs(
+  zip: Buffer,
+  entries: string[],
+): Promise<Buffer | null> {
+  const { templateRendererUrl: url, templateRendererPassword: password } = env;
+  if (!url || !password) return null;
+  return publishSite(zip, entries, { url, password });
+}
+
 export class TemplateDemoService {
-  constructor(public render = renderWithOurs) {}
+  constructor(
+    public render = renderWithOurs,
+    public publish = publishWithOurs,
+  ) {}
 
   /**
    * Makes the demo of a template's ZIP. A failure is kept on the product for

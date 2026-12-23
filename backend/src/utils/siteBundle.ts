@@ -4,10 +4,14 @@
  * uncompressed; pictures follow under media/.
  */
 
+import { crc32 } from "node:zlib";
+
 const MANIFEST_PATH = ".instatic/site-bundle.json";
 const LOCAL_HEADER = 0x04034b50;
 const END_OF_ZIP = 0x06054b50;
 const END_OF_ZIP_LENGTH = 22;
+const LISTED = 0x02014b50;
+const UTF8_NAMES = 0x0800;
 
 const NOT_AN_EXPORT =
   "This is not a site export. In Instatic open Data, then Export site, and upload that ZIP as it is";
@@ -73,6 +77,162 @@ function hiddenFromSearch(cells: Json): boolean {
   return typeof robots === "string" && /noindex/i.test(robots);
 }
 
+/** Each published row's live version, by row id. */
+function liveVersions(manifest: Json): Map<unknown, Json> {
+  const live = new Map<unknown, Json>();
+  for (const row of records(record(manifest.publication).rows)) {
+    const version = records(row.versions).find(
+      (item) => item.id === row.activeVersionId,
+    );
+    if (version) live.set(row.rowId, record(version.cells));
+  }
+  return live;
+}
+
+/**
+ * An export of a branch has nothing published, since Instatic publishes only
+ * its main branch. Gives the ids of its list entries (posts, a menu), which
+ * have to be published besides the pages. Null for any other export: what is
+ * a draft there was left so on purpose.
+ */
+export function draftEntries(zip: Buffer): string[] | null {
+  const manifest = readManifest(zip);
+  if (liveVersions(manifest).size > 0) return null;
+  const lists = records(manifest.tables)
+    .filter((table) => table.kind === "postType")
+    .map((table) => table.id);
+  return records(manifest.rows)
+    .filter((row) => lists.includes(row.tableId))
+    .map((row) => String(row.id));
+}
+
+interface ZipEntry {
+  name: string;
+  /** Its record in the ZIP's list. */
+  listed: Buffer;
+  /** Its header and content, as they are in the ZIP. */
+  whole: Buffer;
+}
+
+function zipEntries(zip: Buffer): ZipEntry[] {
+  const directory = readDirectory(zip);
+  const found: { name: string; listed: Buffer; start: number }[] = [];
+  for (let at = 0; at < directory.length;) {
+    if (at + 46 > directory.length || directory.readUInt32LE(at) !== LISTED) {
+      throw new Error(CUT_SHORT);
+    }
+    const nameEnd = at + 46 + directory.readUInt16LE(at + 28);
+    const end =
+      nameEnd +
+      directory.readUInt16LE(at + 30) +
+      directory.readUInt16LE(at + 32);
+    found.push({
+      name: directory.toString("utf8", at + 46, nameEnd),
+      listed: directory.subarray(at, end),
+      start: directory.readUInt32LE(at + 42),
+    });
+    at = end;
+  }
+  found.sort((a, b) => a.start - b.start);
+  const filesEnd = zip.readUInt32LE(zip.length - END_OF_ZIP_LENGTH + 16);
+  return found.map(({ name, listed, start }, index) => ({
+    name,
+    listed,
+    whole: zip.subarray(start, found[index + 1]?.start ?? filesEnd),
+  }));
+}
+
+/** The manifest's entry with other content, stored uncompressed. */
+function manifestEntry(old: ZipEntry, manifest: Json): ZipEntry {
+  const name = Buffer.from(MANIFEST_PATH);
+  const content = Buffer.from(JSON.stringify(manifest));
+  const header = Buffer.alloc(30);
+  header.writeUInt32LE(LOCAL_HEADER, 0);
+  header.writeUInt16LE(20, 4);
+  header.writeUInt16LE(name.length, 26);
+  const listed = Buffer.concat([old.listed.subarray(0, 46), name]);
+  listed.writeUInt32LE(0, 30); // no extra field, no comment
+  for (const [record, at] of [
+    [header, 6],
+    [listed, 8],
+  ] as const) {
+    record.writeUInt16LE(UTF8_NAMES, at);
+    record.writeUInt16LE(0, at + 2);
+    record.writeUInt32LE(crc32(content), at + 8);
+    record.writeUInt32LE(content.length, at + 12);
+    record.writeUInt32LE(content.length, at + 16);
+  }
+  return {
+    name: MANIFEST_PATH,
+    listed,
+    whole: Buffer.concat([header, name, content]),
+  };
+}
+
+function writeZip(entries: ZipEntry[]): Buffer {
+  let offset = 0;
+  const directory = entries.map(({ listed, whole }) => {
+    const record = Buffer.from(listed);
+    record.writeUInt32LE(offset, 42);
+    offset += whole.length;
+    return record;
+  });
+  const end = Buffer.alloc(END_OF_ZIP_LENGTH);
+  end.writeUInt32LE(END_OF_ZIP, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(Buffer.concat(directory).length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([
+    ...entries.map((entry) => entry.whole),
+    ...directory,
+    end,
+  ]);
+}
+
+/**
+ * The export without the media files nothing in it mentions. Instatic puts
+ * its whole media library in every export, other templates' pictures and
+ * fonts included. A file stays when any page, style, setting, list, script or
+ * older version names it.
+ */
+export function dropUnusedMedia(zip: Buffer): Buffer {
+  const { media, ...rest } = readManifest(zip);
+  const entries = zipEntries(zip);
+  const manifestAt = entries.findIndex(({ name }) => name === MANIFEST_PATH);
+  const old = entries[manifestAt];
+  if (!old) throw new Error(NOT_AN_EXPORT);
+  const text = [
+    JSON.stringify(rest),
+    ...entries
+      .filter(
+        ({ name }) => name !== MANIFEST_PATH && !name.startsWith("media/"),
+      )
+      .map(({ whole }) => whole.toString("utf8")),
+  ].join("\n");
+
+  const all = records(media);
+  const named = all.filter(({ id, storagePath }) => {
+    if (typeof id !== "string" || typeof storagePath !== "string") return true;
+    // Smaller sizes of a picture have "-w320" before the extension.
+    const stem = storagePath.replace(/\.[^./]+$/, "");
+    return [id, stem, encodeURI(stem)].some((name) => text.includes(name));
+  });
+  const posters = named.map(({ posterPath }) => posterPath);
+  const kept = all.filter(
+    (item) => named.includes(item) || posters.includes(item.storagePath),
+  );
+  if (kept.length === all.length) return zip;
+
+  const dropped = new Set(
+    all
+      .filter((item) => !kept.includes(item))
+      .map(({ storagePath }) => `media/${String(storagePath)}`),
+  );
+  entries[manifestAt] = manifestEntry(old, { ...rest, media: kept });
+  return writeZip(entries.filter(({ name }) => !dropped.has(name)));
+}
+
 export function readSiteBundle(zip: Buffer): SiteBundleSummary {
   const manifest = readManifest(zip);
   if (
@@ -116,13 +276,7 @@ export function readSiteBundle(zip: Buffer): SiteBundleSummary {
 
   // What visitors of a new site get at once is each page's live version;
   // the rows themselves are the draft the customer edits.
-  const live = new Map<unknown, Json>();
-  for (const row of records(record(manifest.publication).rows)) {
-    const version = records(row.versions).find(
-      (item) => item.id === row.activeVersionId,
-    );
-    if (version) live.set(row.rowId, record(version.cells));
-  }
+  const live = liveVersions(manifest);
 
   const warnings: string[] = [];
   const hidden = rows.some((row) => {

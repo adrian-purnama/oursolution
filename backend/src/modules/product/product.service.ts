@@ -35,7 +35,12 @@ import { PurchaseModel } from "../../models/purchase/purchase.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { env } from "../../environment/env";
 import { normalizeImage } from "../../utils/image";
-import { HIDDEN_FROM_SEARCH, readSiteBundle } from "../../utils/siteBundle";
+import {
+  draftEntries,
+  dropUnusedMedia,
+  HIDDEN_FROM_SEARCH,
+  readSiteBundle,
+} from "../../utils/siteBundle";
 import { CustomAppModel } from "../../models/customApp/customApp.model";
 import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { RedeemCodeModel } from "../../models/redeemCode/redeemCode.model";
@@ -673,12 +678,20 @@ export class ProductService {
   /** Upload or replace a template's site export, and make its demo. */
   async setTemplateFile(
     id: string,
-    buffer: Buffer,
+    uploaded: Buffer,
     originalName: string,
   ): Promise<ProductOutDto> {
     const product = await this.get(id);
     if (!product.template) throw new Error("This product is not a template");
-    const summary = readSiteBundle(buffer);
+    let buffer = uploaded;
+    let summary = readSiteBundle(buffer);
+    assertTemplateReady(product, summary);
+    // A branch's export is all drafts, which a new site would not show.
+    const entries = draftEntries(buffer);
+    const published =
+      entries && (await templateDemoService.publish(buffer, entries));
+    buffer = dropUnusedMedia(published || buffer);
+    summary = readSiteBundle(buffer);
     assertTemplateReady(product, summary);
     const name = originalName.slice(-120);
 
