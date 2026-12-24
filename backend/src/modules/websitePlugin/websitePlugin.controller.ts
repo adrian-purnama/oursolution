@@ -10,6 +10,7 @@ import { fail, ok } from "../../utils/respond";
 import { parseSlot } from "../../utils/slot";
 import { parseParam, parseRouteId } from "../../validation/parseParam";
 import {
+  parseAssignPluginInDto,
   parseInstallPluginInDto,
   parsePluginKey,
   parsePluginSettingsInDto,
@@ -150,6 +151,21 @@ export class WebsitePluginController {
       return ok(res, "Plugin installed", null);
     } catch (error) {
       return fail(res, error, "Failed to install the plugin");
+    }
+  };
+
+  /** Admin: whether one website's customer may add a private plugin. */
+  assign = async (req: Request, res: Response) => {
+    try {
+      const { assigned } = parseAssignPluginInDto(req.body);
+      await websitePluginService.assign(
+        siteOf(req, this.view),
+        parsePluginKey(req.params.key),
+        assigned,
+      );
+      return ok(res, "Plugin saved", null);
+    } catch (error) {
+      return fail(res, error, "Failed to assign the plugin");
     }
   };
 

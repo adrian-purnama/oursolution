@@ -89,7 +89,7 @@ export function parseUploadPluginInDto(body: unknown): UploadPluginInDto {
 const MAX_NAME_LENGTH = 60;
 const MAX_DESCRIPTION_LENGTH = 300;
 
-/** Body: any of `{ name, description, isActive }`. */
+/** Body: any of `{ name, description, isActive, isPrivate }`. */
 export function parseUpdatePluginInDto(body: unknown): UpdatePluginInDto {
   if (!isRecord(body)) throw new Error("Invalid request body");
   const patch: UpdatePluginInDto = {};
@@ -113,6 +113,12 @@ export function parseUpdatePluginInDto(body: unknown): UpdatePluginInDto {
       throw new Error("isActive must be true or false");
     }
     patch.isActive = body.isActive;
+  }
+  if ("isPrivate" in body) {
+    if (typeof body.isPrivate !== "boolean") {
+      throw new Error("isPrivate must be true or false");
+    }
+    patch.isPrivate = body.isPrivate;
   }
   if (Object.keys(patch).length === 0) throw new Error("Nothing to change");
   return patch;
@@ -143,6 +149,15 @@ export function parseSetPluginEnabledInDto(body: unknown): {
     throw new Error("enabled must be true or false");
   }
   return { enabled };
+}
+
+/** Body: `{ assigned }`. */
+export function parseAssignPluginInDto(body: unknown): { assigned: boolean } {
+  const assigned = isRecord(body) ? body.assigned : undefined;
+  if (typeof assigned !== "boolean") {
+    throw new Error("assigned must be true or false");
+  }
+  return { assigned };
 }
 
 /** Body: `{ values }`; the website checks them against the plugin. */

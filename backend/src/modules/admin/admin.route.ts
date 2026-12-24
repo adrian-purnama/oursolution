@@ -152,6 +152,7 @@ router.get(sitePlugins, websitePluginController.onSite);
 router.post(sitePlugins, websitePluginController.install);
 router.patch(`${sitePlugins}/:key`, websitePluginController.setEnabled);
 router.delete(`${sitePlugins}/:key`, websitePluginController.uninstall);
+router.put(`${sitePlugins}/:key/assigned`, websitePluginController.assign);
 router.get(`${sitePlugins}/:key/settings`, websitePluginController.settings);
 router.put(
   `${sitePlugins}/:key/settings`,

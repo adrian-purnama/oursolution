@@ -368,10 +368,55 @@ describe("what a customer sees", () => {
     await websitePluginService.update(id, { isActive: false });
     assert.deepEqual((await websitePluginService.onSite(refs[0])).plugins, []);
   });
+
+  it("shows a private plugin only where an admin assigned it", async () => {
+    const { id } = await websitePluginService.upload(
+      plugin(),
+      "a.zip",
+      PERMISSIONS,
+    );
+    const { refs } = await websites(2);
+    const [first, second] = refs.map((ref): SiteRef => ({
+      ...ref,
+      view: "customer",
+    }));
+    const seen = async (ref: SiteRef) =>
+      (await websitePluginService.onSite(ref)).plugins.map(({ key }) => key);
+    const key = "fedier.umami";
+    await assert.rejects(
+      websitePluginService.assign(refs[0], key, true),
+      /not private/,
+    );
+
+    await websitePluginService.update(id, { isPrivate: true });
+    assert.deepEqual(await seen(first), []);
+    await assert.rejects(websitePluginService.install(first, id), /not found/);
+    const [forAdmin] = (await websitePluginService.onSite(refs[0])).plugins;
+    assert.equal(forAdmin.assigned, false);
+
+    await websitePluginService.assign(refs[0], key, true);
+    assert.deepEqual(await seen(first), [key]);
+    assert.deepEqual(await seen(second), []);
+    await assert.rejects(websitePluginService.install(second, id), /not found/);
+    await websitePluginService.install(first, id);
+
+    await websitePluginService.assign(refs[0], key, false);
+    assert.deepEqual(await seen(first), [key], "what it has stays");
+    await websitePluginService.uninstall(first, key);
+    assert.deepEqual(await seen(first), []);
+
+    await websitePluginService.update(id, { isPrivate: false });
+    assert.deepEqual(await seen(second), [key]);
+  });
 });
 
 describe("calls to one website", () => {
-  const ref: SiteRef = { view: "admin", userId: "u", productId: "p", slot: 0 };
+  const ref: SiteRef = {
+    view: "admin",
+    userId: String(new Types.ObjectId()),
+    productId: String(new Types.ObjectId()),
+    slot: 0,
+  };
   const ON_SITE = {
     id: "fedier.umami",
     name: "Website Analytics",

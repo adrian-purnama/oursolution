@@ -17,6 +17,8 @@ export interface WebsitePluginInterface {
   image: Types.ObjectId | null;
   /** Inactive: nobody can add it, and it is off on every website. */
   isActive: boolean;
+  /** Private: customers only see it on websites an admin assigned it to. */
+  isPrivate: boolean;
   /** Websites with an older version are updated to this one. */
   rolledOut: boolean;
   /** The last change websites must follow; null when there was none. */

@@ -22,6 +22,8 @@ export interface WebsitePluginOutDto extends PluginManifestDto {
   id: string;
   imageUrl: string | null;
   isActive: boolean;
+  /** Customers only see it where an admin assigned it. */
+  isPrivate: boolean;
   /** False while a newer version waits to be put on all websites. */
   rolledOut: boolean;
   sizeBytes: number;
@@ -37,6 +39,7 @@ export interface UpdatePluginInDto {
   name?: string;
   description?: string;
   isActive?: boolean;
+  isPrivate?: boolean;
 }
 
 /** A plugin a website has or can have. */
@@ -52,6 +55,8 @@ export interface SitePluginItemOutDto {
   hasSettings: boolean;
   /** False: an admin made it inactive, so it stays off. */
   available: boolean;
+  /** Admin view, private plugins only: whether this website's customer may add it. */
+  assigned?: boolean;
   /** Null when the website does not have it. */
   installed: Omit<SitePluginDto, "key" | "name"> | null;
 }

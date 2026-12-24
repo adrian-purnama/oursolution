@@ -8,6 +8,7 @@ const websitePluginSchema = new Schema<WebsitePluginInterface>(
     description: { type: String, default: "" },
     image: { type: Schema.Types.ObjectId, default: null },
     isActive: { type: Boolean, default: true },
+    isPrivate: { type: Boolean, default: false },
     rolledOut: { type: Boolean, default: true },
     changedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },

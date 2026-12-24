@@ -108,6 +108,8 @@ export interface DeploymentInterface {
   pushed: PushedFingerprint | null;
   /** Websites only; null starts with a blank site. */
   template: DeploymentTemplate | null;
+  /** Websites only: private plugins its customer may add. */
+  assignedPlugins: Types.ObjectId[];
   createdAt?: Date;
   updatedAt?: Date;
 }

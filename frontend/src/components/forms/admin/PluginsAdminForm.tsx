@@ -82,7 +82,7 @@ export default function PluginsAdminForm() {
     )
   }
 
-  /** Makes it active or not, or puts its newest version on all websites. */
+  /** Makes it active or private or not, or puts its newest version on all websites. */
   async function send(
     plugin: WebsitePlugin,
     rest: string,
@@ -107,11 +107,11 @@ export default function PluginsAdminForm() {
     }
   }
 
-  function setActive(plugin: WebsitePlugin, isActive: boolean) {
-    return send(plugin, '', {
-      method: 'PATCH',
-      body: JSON.stringify({ isActive }),
-    })
+  function change(
+    plugin: WebsitePlugin,
+    patch: { isActive: boolean } | { isPrivate: boolean },
+  ) {
+    return send(plugin, '', { method: 'PATCH', body: JSON.stringify(patch) })
   }
 
   async function handleRemove() {
@@ -165,8 +165,9 @@ export default function PluginsAdminForm() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className={`max-w-xl text-sm ${hintClassName}`}>
-          Customers add active plugins from their dashboard. For a new version,
-          upload its ZIP here too. Only add plugins we made or trust.
+          Customers add active plugins from their dashboard. A private one only
+          shows on websites you assign it to, under On websites. For a new
+          version, upload its ZIP here too. Only add plugins we made or trust.
         </p>
         <Button type="button" onClick={() => setUploading(true)}>
           <Upload aria-hidden />
@@ -234,16 +235,31 @@ export default function PluginsAdminForm() {
                 )}
               </div>
               <div className="flex items-center">
-                <Switch
-                  className="mr-2"
-                  checked={plugin.isActive}
-                  disabled={busy}
-                  aria-label={`${plugin.name} is active`}
-                  onCheckedChange={(isActive) => {
-                    if (isActive) void setActive(plugin, true)
-                    else setPausing(plugin)
-                  }}
-                />
+                <div className="mr-2 flex items-center gap-4">
+                  <label className="flex items-center gap-2 text-xs">
+                    Active
+                    <Switch
+                      checked={plugin.isActive}
+                      disabled={busy}
+                      aria-label={`${plugin.name} is active`}
+                      onCheckedChange={(isActive) => {
+                        if (isActive) void change(plugin, { isActive })
+                        else setPausing(plugin)
+                      }}
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs">
+                    Private
+                    <Switch
+                      checked={plugin.isPrivate}
+                      disabled={busy}
+                      aria-label={`${plugin.name} is private`}
+                      onCheckedChange={(isPrivate) =>
+                        void change(plugin, { isPrivate })
+                      }
+                    />
+                  </label>
+                </div>
                 <Button
                   type="button"
                   variant="ghost"
@@ -337,7 +353,7 @@ export default function PluginsAdminForm() {
               type="button"
               disabled={busy}
               onClick={() => {
-                if (pausing) void setActive(pausing, false)
+                if (pausing) void change(pausing, { isActive: false })
               }}
             >
               Make inactive

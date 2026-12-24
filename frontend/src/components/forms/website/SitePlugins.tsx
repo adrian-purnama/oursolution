@@ -96,7 +96,7 @@ export default function SitePlugins({
   async function change(
     key: string,
     url: string,
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     body?: object,
   ): Promise<boolean> {
     setBusyKey(key)
@@ -286,6 +286,26 @@ export default function SitePlugins({
           <ul className="grid gap-3 lg:grid-cols-2">
             {others.map((plugin) => (
               <PluginCard key={plugin.key} plugin={plugin}>
+                {plugin.assigned === undefined ? null : (
+                  <label className="flex items-center gap-2 text-xs">
+                    <Switch
+                      checked={plugin.assigned}
+                      disabled={busy}
+                      aria-label={`${plugin.name} is assigned to this website`}
+                      onCheckedChange={(assigned) =>
+                        void change(
+                          plugin.key,
+                          path(`/${plugin.key}/assigned`),
+                          'PUT',
+                          { assigned },
+                        )
+                      }
+                    />
+                    {plugin.assigned
+                      ? 'Private · customer can add it'
+                      : 'Private · hidden from customer'}
+                  </label>
+                )}
                 <Button
                   type="button"
                   variant="outline"

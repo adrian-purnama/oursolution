@@ -68,8 +68,9 @@ export default function WebsitePluginsForm() {
   return (
     <div className="space-y-4">
       <p className={`max-w-xl text-sm ${hintClassName}`}>
-        Open a website to install, set up or turn off its plugins. Changes are
-        live at once. Only websites that are on are listed.
+        Open a website to install, set up or turn off its plugins, or to assign
+        private ones. Changes are live at once. Only websites that are on are
+        listed.
       </p>
       <Input
         type="search"

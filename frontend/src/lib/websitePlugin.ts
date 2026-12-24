@@ -27,6 +27,8 @@ export type WebsitePlugin = PluginManifest & {
   id: string
   imageUrl: string | null
   isActive: boolean
+  /** Customers only see it where an admin assigned it. */
+  isPrivate: boolean
   /** False while a newer version waits to be put on all websites. */
   rolledOut: boolean
   sizeBytes: number
@@ -50,6 +52,8 @@ export type SitePlugin = {
   hasSettings: boolean
   /** False: we made it inactive, so it stays off. */
   available: boolean
+  /** Admins, private plugins only: whether this website's customer may add it. */
+  assigned?: boolean
   /** Null when the website does not have it. */
   installed: {
     version: string

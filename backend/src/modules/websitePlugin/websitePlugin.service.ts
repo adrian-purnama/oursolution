@@ -17,11 +17,12 @@ import type {
   WebsitePluginOutDto,
 } from "../../dto/websitePlugin.dto";
 import { logger } from "../../logger/logger";
+import { DeploymentModel } from "../../models/deployment/deployment.model";
 import type { WebsitePluginInterface } from "../../models/websitePlugin/websitePlugin.interface";
 import { WebsitePluginModel } from "../../models/websitePlugin/websitePlugin.model";
 import { WebsitePluginStateModel } from "../../models/websitePluginState/websitePluginState.model";
 import { normalizeImage } from "../../utils/image";
-import type { Slot } from "../../utils/slot";
+import { type Slot, slotFilter } from "../../utils/slot";
 import { UserError, userErrorStatus } from "../../utils/userError";
 import { parsePluginZip } from "../../validation/websitePlugin";
 import {
@@ -73,14 +74,23 @@ function siteError(error: unknown, view: DeploymentView): unknown {
     : error;
 }
 
-/** Everything the website has, and everything active it could have. */
+/**
+ * Everything the website has, and everything active it could have. A
+ * customer is not shown a private one that is not `assigned` to it.
+ */
 function itemsOf(
   catalog: PluginDoc[],
   found: SitePluginDto[],
+  view: DeploymentView,
+  assigned: ReadonlySet<string>,
 ): SitePluginItemOutDto[] {
   const byKey = new Map(found.map((item) => [item.key, item]));
   const offered = catalog
-    .filter(({ key, isActive }) => isActive || byKey.has(key))
+    .filter(
+      ({ id, key, isActive, isPrivate }) =>
+        byKey.has(key) ||
+        (isActive && (view === "admin" || !isPrivate || assigned.has(id))),
+    )
     .map((plugin): SitePluginItemOutDto => {
       const onSite = byKey.get(plugin.key);
       byKey.delete(plugin.key);
@@ -93,6 +103,9 @@ function itemsOf(
         latestVersion: plugin.version,
         hasSettings: plugin.hasSettings,
         available: plugin.isActive,
+        ...(view === "admin" && plugin.isPrivate
+          ? { assigned: assigned.has(plugin.id) }
+          : {}),
         installed: onSite
           ? {
               version: onSite.version,
@@ -163,6 +176,7 @@ export class WebsitePluginService {
       hasSettings: plugin.hasSettings,
       imageUrl: publicFileUrl(plugin.image),
       isActive: plugin.isActive,
+      isPrivate: plugin.isPrivate,
       rolledOut: plugin.rolledOut,
       sizeBytes: plugin.file.sizeBytes,
       websites,
@@ -227,6 +241,7 @@ export class WebsitePluginService {
                   description,
                   image: null,
                   isActive: true,
+                  isPrivate: false,
                   rolledOut: true,
                   deletedAt: null,
                 }),
@@ -247,7 +262,7 @@ export class WebsitePluginService {
   /**
    * Rewords it, or makes it active or not. Inactive, it is turned off on
    * every website and cannot be added; active again, it goes back on where
-   * it was on.
+   * it was on. Private, it stays on the websites that have it.
    */
   async update(
     id: string,
@@ -307,6 +322,10 @@ export class WebsitePluginService {
     const now = new Date();
     plugin.set({ deletedAt: now, changedAt: now, image: null });
     await plugin.save();
+    await DeploymentModel.updateMany(
+      { assignedPlugins: plugin._id },
+      { $pull: { assignedPlugins: plugin._id } },
+    ).exec();
     await deletePluginFile(plugin.file.fileId);
     if (image) await deletePublicFile(image);
     websitePluginSync.soon();
@@ -332,9 +351,56 @@ export class WebsitePluginService {
 
   // ------------------------------------------------------------ one website
 
+  /** The private plugins one website's customer may add. */
+  private async assignedTo({
+    userId,
+    productId,
+    slot,
+  }: SiteRef): Promise<ReadonlySet<string>> {
+    const deployment = await DeploymentModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    })
+      .select("assignedPlugins")
+      .exec();
+    return new Set((deployment?.assignedPlugins ?? []).map(String));
+  }
+
+  /**
+   * Admin: lets one website's customer add a private plugin, or no longer.
+   * What the website already has stays.
+   */
+  async assign(
+    { userId, productId, slot }: SiteRef,
+    key: string,
+    assigned: boolean,
+  ): Promise<void> {
+    const plugin = await WebsitePluginModel.findOne({
+      key,
+      deletedAt: null,
+    }).exec();
+    if (!plugin) throw new UserError("Plugin not found", 404);
+    if (assigned && !plugin.isPrivate) {
+      throw new UserError("This plugin is not private: anyone can add it", 409);
+    }
+    const { matchedCount } = await DeploymentModel.updateOne(
+      { userId, productId, ...slotFilter(slot) },
+      assigned
+        ? { $addToSet: { assignedPlugins: plugin._id } }
+        : { $pull: { assignedPlugins: plugin._id } },
+    ).exec();
+    if (matchedCount === 0) throw new UserError("Website not found", 404);
+  }
+
   /** The catalog for one website, with what it has. */
   async onSite(ref: SiteRef): Promise<SitePluginsOutDto> {
-    const catalog = await this.catalog();
+    const [catalog, assigned] = await Promise.all([
+      this.catalog(),
+      this.assignedTo(ref),
+    ]);
+    const items = (found: SitePluginDto[]) =>
+      itemsOf(catalog, found, ref.view, assigned);
     try {
       const found = await this.ask(ref, async (site, deploymentId) => {
         const plugins = await site.plugins();
@@ -346,13 +412,13 @@ export class WebsitePluginService {
         );
         return plugins;
       });
-      return { plugins: itemsOf(catalog, found), problem: null };
+      return { plugins: items(found), problem: null };
     } catch (error) {
       // A server fault's message is not for showing.
       if (!(error instanceof Error) || userErrorStatus(error) === null) {
         throw error;
       }
-      return { plugins: itemsOf(catalog, []), problem: error.message };
+      return { plugins: items([]), problem: error.message };
     }
   }
 
@@ -362,10 +428,15 @@ export class WebsitePluginService {
     if (!plugin.isActive) {
       throw new UserError("This plugin is not available right now", 409);
     }
+    const allowed =
+      ref.view === "admin" ||
+      !plugin.isPrivate ||
+      (await this.assignedTo(ref)).has(plugin.id);
     await this.ask(ref, async (site, deploymentId) => {
       const before = (await site.plugins()).find(
         ({ key }) => key === plugin.key,
       );
+      if (!allowed && !before) throw new UserError("Plugin not found", 404);
       await installOn(site, plugin, before);
       await this.remember(deploymentId, [plugin.key]);
     });
