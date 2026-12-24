@@ -1,0 +1,48 @@
+{
+ "table": {
+  "kind": "data",
+  "name": "Pesanan",
+  "slug": "pesanan",
+  "fields": [
+   {
+    "id": "name",
+    "type": "text",
+    "label": "Nama",
+    "required": true
+   },
+   {
+    "id": "telepon",
+    "type": "text",
+    "label": "WhatsApp",
+    "required": true
+   },
+   {
+    "id": "email",
+    "type": "email",
+    "label": "Email",
+    "required": true
+   },
+   {
+    "id": "paket",
+    "type": "text",
+    "label": "Paket"
+   },
+   {
+    "id": "tambahan",
+    "type": "text",
+    "label": "Tambahan"
+   },
+   {
+    "id": "pembayaran",
+    "type": "text",
+    "label": "Pembayaran"
+   },
+   {
+    "id": "total",
+    "type": "text",
+    "label": "Total"
+   }
+  ]
+ },
+ "rows": []
+}

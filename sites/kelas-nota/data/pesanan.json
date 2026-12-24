@@ -1,0 +1,47 @@
+{
+ "table": {
+  "kind": "data",
+  "name": "Pesanan",
+  "slug": "pesanan",
+  "singularLabel": "Pesanan",
+  "pluralLabel": "Pesanan",
+  "routeBase": "",
+  "primaryFieldId": "name",
+  "fields": [
+   {
+    "id": "name",
+    "type": "text",
+    "label": "Nama",
+    "required": true
+   },
+   {
+    "id": "email",
+    "type": "email",
+    "label": "Email",
+    "required": true
+   },
+   {
+    "id": "telepon",
+    "type": "text",
+    "label": "WhatsApp",
+    "required": true
+   },
+   {
+    "id": "pembayaran",
+    "type": "text",
+    "label": "Cara bayar"
+   },
+   {
+    "id": "isi",
+    "type": "text",
+    "label": "Isi pesanan"
+   },
+   {
+    "id": "total",
+    "type": "number",
+    "label": "Total (rupiah)"
+   }
+  ]
+ },
+ "rows": []
+}
