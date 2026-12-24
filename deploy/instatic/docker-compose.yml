@@ -37,8 +37,8 @@ services:
       - /mnt/nas-sda/instatic/${SITE}:/site
 
   instatic:
-    # Fork commit 6b742f2e.
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.9
+    # Fork commit 88da8ea7.
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.10
     restart: unless-stopped
     entrypoint:
       - sh
