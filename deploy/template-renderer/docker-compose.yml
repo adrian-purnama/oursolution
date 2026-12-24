@@ -9,7 +9,7 @@ name: oursolution-template-renderer
 services:
   template-renderer:
     # The same image as customers' websites (deploy/instatic).
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.9
     restart: unless-stopped
     entrypoint:
       - sh

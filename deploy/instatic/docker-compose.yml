@@ -37,10 +37,8 @@ services:
       - /mnt/nas-sda/instatic/${SITE}:/site
 
   instatic:
-    # Fork commit 952074eb (Manager API bootstrap, customer status and
-    # password reset links) plus website templates, not committed yet,
-    # pinned by digest.
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8
+    # Fork commit 6b742f2e.
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.9
     restart: unless-stopped
     entrypoint:
       - sh

@@ -23,7 +23,7 @@ services:
   # Turns website templates' ZIPs into demos (deploy/template-renderer).
   # Reached by the backend only; keeps nothing between restarts.
   template-renderer:
-    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.8
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.9
     restart: unless-stopped
     entrypoint:
       - sh
