@@ -378,3 +378,11 @@ export function formatDate(iso: string): string {
 export function formatDays(days: number): string {
   return days === 1 ? m.days_one() : m.days_other({ count: days })
 }
+
+/** A file's size, e.g. "3.1 MB". */
+export function sizeText(bytes: number): string {
+  const mb = bytes / 1024 / 1024
+  return mb >= 1
+    ? `${mb.toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
+}

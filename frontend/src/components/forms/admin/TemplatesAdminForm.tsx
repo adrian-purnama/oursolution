@@ -12,7 +12,9 @@ import {
   RotateCcw,
   Trash2,
   TriangleAlert,
+  Upload,
 } from 'lucide-react'
+import TemplateZipDialog from '#/components/forms/admin/TemplateZipDialog'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -98,6 +100,8 @@ export default function TemplatesAdminForm() {
   const [failed, setFailed] = useState(false)
   /** The template being asked about: delete it, or a deleted one for good. */
   const [removing, setRemoving] = useState<Product | null>(null)
+  /** The template getting a ZIP. */
+  const [uploading, setUploading] = useState<Product | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
   async function load() {
@@ -350,6 +354,16 @@ export default function TemplatesAdminForm() {
                         <Pencil aria-hidden />
                       </Link>
                     </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      disabled={busyId === template.id}
+                      aria-label={`${file ? 'Replace' : 'Upload'} the ZIP of ${template.name}`}
+                      onClick={() => setUploading(template)}
+                    >
+                      <Upload aria-hidden />
+                    </Button>
                     {file ? (
                       <Button
                         type="button"
@@ -431,6 +445,14 @@ export default function TemplatesAdminForm() {
             ))}
           </ul>
         </section>
+      ) : null}
+
+      {uploading ? (
+        <TemplateZipDialog
+          template={uploading}
+          onSaved={() => void load()}
+          onClose={() => setUploading(null)}
+        />
       ) : null}
 
       <Dialog

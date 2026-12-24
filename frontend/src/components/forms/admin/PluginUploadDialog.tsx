@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
-import type { DragEvent } from 'react'
+import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { FileArchive, LoaderCircle } from 'lucide-react'
+import { LoaderCircle } from 'lucide-react'
+import ZipDropzone from '#/components/forms/shared/ZipDropzone'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -13,7 +13,6 @@ import {
 } from '#/components/ui/dialog'
 import { apiUpload } from '#/lib/api'
 import { hintClassName } from '#/lib/ui-classes'
-import { cn } from '#/lib/utils'
 import { MAX_PLUGIN_BYTES, PLUGINS_PATH } from '#/lib/websitePlugin'
 import type { PluginCheck } from '#/lib/websitePlugin'
 
@@ -56,32 +55,16 @@ export default function PluginUploadDialog({
   onSaved: () => void
   onClose: () => void
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
   const [picked, setPicked] = useState<{
     file: File
     check: PluginCheck
   } | null>(null)
   const [checking, setChecking] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [dragging, setDragging] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const busy = checking !== null || saving
 
-  async function handlePick(files: FileList | null) {
-    const file = files?.[0]
-    if (!files || !file) return
-    if (files.length > 1) {
-      setError('Add one ZIP at a time')
-      return
-    }
-    if (!file.name.toLowerCase().endsWith('.zip')) {
-      setError('That is not a ZIP file')
-      return
-    }
-    if (file.size > MAX_PLUGIN_BYTES) {
-      setError('The ZIP can be at most 20 MB')
-      return
-    }
+  async function handlePick(file: File) {
     setError(null)
     setChecking(file.name)
     try {
@@ -126,24 +109,6 @@ export default function PluginUploadDialog({
     }
   }
 
-  // The whole dialog takes the file, so a near miss doesn't leave the page.
-  function handleDragOver(event: DragEvent) {
-    event.preventDefault()
-    if (!picked && !busy) setDragging(true)
-  }
-
-  function handleDragLeave(event: DragEvent) {
-    const to = event.relatedTarget
-    if (to instanceof Node && event.currentTarget.contains(to)) return
-    setDragging(false)
-  }
-
-  function handleDrop(event: DragEvent) {
-    event.preventDefault()
-    setDragging(false)
-    if (!picked && !busy) void handlePick(event.dataTransfer.files)
-  }
-
   return (
     <Dialog
       open
@@ -152,9 +117,9 @@ export default function PluginUploadDialog({
       }}
     >
       <DialogContent
-        onDragOver={handleDragOver}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
+        // Once checked, a dropped file must not make the browser open it.
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => event.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>
@@ -179,55 +144,14 @@ export default function PluginUploadDialog({
             />
           </>
         ) : (
-          <>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => inputRef.current?.click()}
-              className={cn(
-                'flex w-full min-w-0 flex-col items-center gap-1 rounded-xl border border-dashed px-6 py-10 text-center transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
-                dragging
-                  ? 'border-[var(--ink)] bg-accent'
-                  : 'border-[var(--line)] enabled:cursor-pointer enabled:hover:bg-accent/50',
-              )}
-            >
-              {checking ? (
-                <LoaderCircle
-                  className="mb-2 size-6 animate-spin text-[var(--muted)]"
-                  aria-hidden
-                />
-              ) : (
-                <FileArchive
-                  className="mb-2 size-6 text-[var(--muted)]"
-                  aria-hidden
-                />
-              )}
-              <span
-                className="max-w-full text-sm font-medium break-all"
-                aria-live="polite"
-              >
-                {checking
-                  ? `Checking ${checking}…`
-                  : dragging
-                    ? 'Drop the ZIP to check it'
-                    : 'Drag the ZIP here, or click to choose it'}
-              </span>
-              <span className={`text-xs ${hintClassName}`}>
-                One ZIP, up to 20 MB
-              </span>
-            </button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".zip,application/zip"
-              aria-label="Plugin ZIP"
-              hidden
-              onChange={(event) => {
-                void handlePick(event.target.files)
-                event.target.value = ''
-              }}
-            />
-          </>
+          <ZipDropzone
+            label="Plugin ZIP"
+            text={checking ? `Checking ${checking}…` : undefined}
+            maxBytes={MAX_PLUGIN_BYTES}
+            busy={busy}
+            onPick={(file) => void handlePick(file)}
+            onProblem={setError}
+          />
         )}
 
         {error ? (

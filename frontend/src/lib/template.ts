@@ -5,6 +5,9 @@ import { withSlot } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
 import type { ProductImage } from '#/lib/product'
 
+/** Matches the server's MAX_TEMPLATE_FILE_BYTES. */
+export const MAX_TEMPLATE_ZIP_BYTES = 50 * 1024 * 1024
+
 /** How a template looks, or who it is for; in the order they are shown. */
 export const TEMPLATE_CATEGORY_KINDS = ['style', 'business'] as const
 export type TemplateCategoryKind = (typeof TEMPLATE_CATEGORY_KINDS)[number]

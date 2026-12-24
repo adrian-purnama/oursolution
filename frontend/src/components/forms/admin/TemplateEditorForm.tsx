@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
@@ -20,20 +20,29 @@ import {
   usdText,
 } from '#/components/forms/admin/ProductVariantsField'
 import CategoryPicker from '#/components/forms/shared/CategoryPicker'
+import ZipDropzone, { zipProblem } from '#/components/forms/shared/ZipDropzone'
 import { Button } from '#/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '#/components/ui/dialog'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { Switch } from '#/components/ui/switch'
 import { Textarea } from '#/components/ui/textarea'
 import { apiFetch, apiUpload } from '#/lib/api'
-import { countText, formatDateTime } from '#/lib/product'
+import { countText, formatDateTime, sizeText } from '#/lib/product'
 import type { Product } from '#/lib/product'
-import { TEMPLATE_CATEGORY_KIND_LABELS } from '#/lib/template'
+import {
+  MAX_TEMPLATE_ZIP_BYTES,
+  TEMPLATE_CATEGORY_KIND_LABELS,
+} from '#/lib/template'
 import type { TemplateCategory } from '#/lib/template'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 
-/** Matches the server's MAX_TEMPLATE_FILE_BYTES. */
-const MAX_ZIP_BYTES = 50 * 1024 * 1024
 /** Shown only where a product has no picture. */
 const BADGE_COLOR = '#126b41'
 
@@ -81,13 +90,6 @@ function problemOf(draft: Draft): string | null {
   return null
 }
 
-function sizeText(bytes: number): string {
-  const mb = bytes / 1024 / 1024
-  return mb >= 1
-    ? `${mb.toFixed(1)} MB`
-    : `${Math.max(1, Math.round(bytes / 1024))} KB`
-}
-
 /** The site export: what is stored now, and a picked one to replace it. */
 function ZipField({
   file,
@@ -98,94 +100,113 @@ function ZipField({
   picked: File | null
   onPick: (file: File | null) => void
 }) {
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  function pick(next: File | undefined) {
-    if (!next) return
-    if (next.size > MAX_ZIP_BYTES) {
-      toast.error(`The ZIP is ${sizeText(next.size)}; the most is 50 MB`)
-      return
-    }
-    onPick(next)
-  }
+  const [choosing, setChoosing] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
 
   return (
-    <section
-      className="space-y-2"
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        event.preventDefault()
-        pick(event.dataTransfer.files[0])
-      }}
-    >
-      <h2 className="text-sm font-medium">Site ZIP</h2>
-      <p className={`text-xs ${hintClassName}`}>
-        Private. In Instatic: Data, then Export site, with everything ticked.
-        Remove noindex and publish first, or customers&apos; sites stay hidden
-        from Google. Up to 50 MB. The demo customers can try is made from it.
-      </p>
-      <div
-        className={`${cardClassName} flex flex-wrap items-center gap-3 px-3 py-3`}
+    <>
+      <section
+        className="space-y-2"
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => {
+          event.preventDefault()
+          const { files } = event.dataTransfer
+          if (files.length === 0) return
+          const wrong = zipProblem(files, MAX_TEMPLATE_ZIP_BYTES)
+          if (wrong) toast.error(wrong)
+          else onPick(files[0])
+        }}
       >
-        <FileArchive
-          className="size-5 shrink-0 text-[var(--muted)]"
-          aria-hidden
-        />
-        <div className="min-w-0 flex-1 basis-48">
-          <p className="truncate text-sm">
-            {picked?.name ?? file?.name ?? 'No ZIP yet'}
-          </p>
-          <p className={`text-xs ${hintClassName}`}>
-            {picked
-              ? `${sizeText(picked.size)} · checked and uploaded when you save`
-              : file
-                ? `${sizeText(file.sizeBytes)} · ${countText(file.pageCount, 'page')}, ${countText(file.pictureCount, 'picture')} · ${formatDateTime(file.uploadedAt)}`
-                : 'Drop it here or choose it'}
-          </p>
-        </div>
-        {picked ? (
+        <h2 className="text-sm font-medium">Site ZIP</h2>
+        <p className={`text-xs ${hintClassName}`}>
+          Private. In Instatic: Data, then Export site, with everything ticked.
+          Remove noindex and publish first, or customers&apos; sites stay hidden
+          from Google. Up to 50 MB. The demo customers can try is made from it.
+        </p>
+        <div
+          className={`${cardClassName} flex flex-wrap items-center gap-3 px-3 py-3`}
+        >
+          <FileArchive
+            className="size-5 shrink-0 text-[var(--muted)]"
+            aria-hidden
+          />
+          <div className="min-w-0 flex-1 basis-48">
+            <p className="truncate text-sm">
+              {picked?.name ?? file?.name ?? 'No ZIP yet'}
+            </p>
+            <p className={`text-xs ${hintClassName}`}>
+              {picked
+                ? `${sizeText(picked.size)} · checked and uploaded when you save`
+                : file
+                  ? `${sizeText(file.sizeBytes)} · ${countText(file.pageCount, 'page')}, ${countText(file.pictureCount, 'picture')} · ${formatDateTime(file.uploadedAt)}`
+                  : 'Drop it here or choose it'}
+            </p>
+          </div>
+          {picked ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => onPick(null)}
+            >
+              Undo
+            </Button>
+          ) : null}
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
-            onClick={() => onPick(null)}
+            onClick={() => {
+              setProblem(null)
+              setChoosing(true)
+            }}
           >
-            Undo
+            <Upload aria-hidden />
+            {file || picked ? 'Replace' : 'Choose ZIP'}
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => inputRef.current?.click()}
-        >
-          <Upload aria-hidden />
-          {file || picked ? 'Replace' : 'Choose ZIP'}
-        </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".zip,application/zip"
-          aria-label="Site ZIP"
-          hidden
-          onChange={(event) => {
-            pick(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
-      </div>
-      {!picked && file
-        ? file.warnings.map((warning) => (
-            <p
-              key={warning}
-              className="flex items-start gap-1.5 text-sm text-amber-800"
-            >
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              {warning}
+        </div>
+        {!picked && file
+          ? file.warnings.map((warning) => (
+              <p
+                key={warning}
+                className="flex items-start gap-1.5 text-sm text-amber-800"
+              >
+                <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                {warning}
+              </p>
+            ))
+          : null}
+      </section>
+
+      {/* Outside the section, which would take its drops too. */}
+      <Dialog open={choosing} onOpenChange={setChoosing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {file ? 'Replace' : 'Choose'} the site ZIP
+            </DialogTitle>
+            <DialogDescription>
+              It is checked and uploaded when you save the template.
+            </DialogDescription>
+          </DialogHeader>
+          <ZipDropzone
+            label="Site ZIP"
+            maxBytes={MAX_TEMPLATE_ZIP_BYTES}
+            busy={false}
+            onPick={(next) => {
+              onPick(next)
+              setChoosing(false)
+            }}
+            onProblem={setProblem}
+          />
+          {problem ? (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
             </p>
-          ))
-        : null}
-    </section>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
