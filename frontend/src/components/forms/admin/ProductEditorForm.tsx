@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
@@ -315,6 +315,7 @@ export default function ProductEditorForm({
 }) {
   const navigate = useNavigate()
   const isNew = productId === undefined
+  const formRef = useRef<HTMLFormElement>(null)
 
   const [product, setProduct] = useState<Product | null>(null)
   const [loading, setLoading] = useState(!isNew)
@@ -351,6 +352,20 @@ export default function ProductEditorForm({
       run.cancelled = true
     }
   }, [productId])
+
+  // Ctrl+S (or Cmd+S) does what the Save button does.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) {
+        return
+      }
+      if (event.key.toLowerCase() !== 's') return
+      event.preventDefault()
+      if (!event.repeat && !saving) formRef.current?.requestSubmit()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [saving])
 
   const isSubscription = draft.kind === 'subscription'
   const deploys = isSubscription && draft.deployment === 'dockerCompose'
@@ -510,6 +525,7 @@ export default function ProductEditorForm({
         <p className={hintClassName}>This product could not be loaded.</p>
       ) : (
         <form
+          ref={formRef}
           className="space-y-8"
           onSubmit={(event) => void handleSave(event)}
         >
@@ -1091,7 +1107,12 @@ export default function ProductEditorForm({
             <Button asChild variant="outline">
               <Link to="/admin/products">Cancel</Link>
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button
+              type="submit"
+              disabled={saving}
+              title="Ctrl+S"
+              aria-keyshortcuts="Control+S Meta+S"
+            >
               {saving ? 'Saving…' : 'Save product'}
             </Button>
           </div>
