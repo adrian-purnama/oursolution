@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
   LoaderCircle,
@@ -9,6 +9,7 @@ import {
   Upload,
 } from 'lucide-react'
 import PluginEditDialog from '#/components/forms/admin/PluginEditDialog'
+import PluginUploadDialog from '#/components/forms/admin/PluginUploadDialog'
 import PluginImage from '#/components/forms/website/PluginImage'
 import { Button } from '#/components/ui/button'
 import {
@@ -20,15 +21,11 @@ import {
   DialogTitle,
 } from '#/components/ui/dialog'
 import { Switch } from '#/components/ui/switch'
-import { apiFetch, apiUpload } from '#/lib/api'
+import { apiFetch } from '#/lib/api'
 import { countText } from '#/lib/product'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
-import {
-  MAX_PLUGIN_BYTES,
-  PLUGINS_PATH,
-  loadPlugins,
-} from '#/lib/websitePlugin'
-import type { PluginCheck, WebsitePlugin } from '#/lib/websitePlugin'
+import { PLUGINS_PATH, loadPlugins } from '#/lib/websitePlugin'
+import type { WebsitePlugin } from '#/lib/websitePlugin'
 
 /** Asked again this often while websites are still being changed. */
 const REFRESH_MS = 4_000
@@ -44,48 +41,13 @@ function websitesNote({ websites, waiting, failed }: WebsitePlugin): string {
   ].join(' · ')
 }
 
-/** What saving the picked version does to the one we have. */
-function versionNote({ version, currentVersion }: PluginCheck): string {
-  if (!currentVersion) return `New plugin, version ${version}.`
-  if (currentVersion === version) {
-    return `Same version as now (${version}). Websites that have it keep their copy: raise the version to update them.`
-  }
-  return `Replaces version ${currentVersion} with ${version}. Websites keep theirs until you press Update all websites.`
-}
-
-function Names({ title, names }: { title: string; names: string[] }) {
-  return (
-    <div className="space-y-1.5">
-      <p className="text-sm font-medium">{title}</p>
-      {names.length === 0 ? (
-        <p className={`text-sm ${hintClassName}`}>None</p>
-      ) : (
-        <ul className="flex flex-wrap gap-1.5">
-          {names.map((name) => (
-            <li
-              key={name}
-              className="rounded border border-[var(--line)] px-1.5 py-0.5 font-mono text-xs break-all"
-            >
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-}
-
 /** Admin: the plugins we can put on customers' websites. */
 export default function PluginsAdminForm() {
-  const inputRef = useRef<HTMLInputElement>(null)
   const [plugins, setPlugins] = useState<WebsitePlugin[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [picked, setPicked] = useState<{
-    file: File
-    check: PluginCheck
-  } | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [removing, setRemoving] = useState<WebsitePlugin | null>(null)
   const [pausing, setPausing] = useState<WebsitePlugin | null>(null)
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -152,54 +114,6 @@ export default function PluginsAdminForm() {
     })
   }
 
-  async function handlePick(file: File | undefined) {
-    if (!file) return
-    if (file.size > MAX_PLUGIN_BYTES) {
-      toast.error('The ZIP can be at most 20 MB')
-      return
-    }
-    setBusy(true)
-    try {
-      const form = new FormData()
-      form.set('file', file)
-      const response = await apiUpload<PluginCheck>(
-        `${PLUGINS_PATH}/check`,
-        form,
-      )
-      if (!response.success || !response.data) {
-        toast.error(response.message || 'The ZIP could not be checked')
-        return
-      }
-      setPicked({ file, check: response.data })
-    } catch {
-      toast.error('Unable to reach the server')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleApprove() {
-    if (!picked) return
-    setBusy(true)
-    try {
-      const form = new FormData()
-      form.set('permissions', JSON.stringify(picked.check.permissions))
-      form.set('file', picked.file)
-      const response = await apiUpload(PLUGINS_PATH, form)
-      if (!response.success) {
-        toast.error(response.message || 'The plugin could not be saved')
-        return
-      }
-      toast.success(`${picked.check.name} ${picked.check.version} saved`)
-      setPicked(null)
-      await load()
-    } catch {
-      toast.error('Unable to reach the server')
-    } finally {
-      setBusy(false)
-    }
-  }
-
   async function handleRemove() {
     if (!removing) return
     setBusy(true)
@@ -254,29 +168,10 @@ export default function PluginsAdminForm() {
           Customers add active plugins from their dashboard. For a new version,
           upload its ZIP here too. Only add plugins we made or trust.
         </p>
-        <Button
-          type="button"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-        >
-          {busy && !picked && !removing && !pausing && !editing ? (
-            <LoaderCircle className="animate-spin" aria-hidden />
-          ) : (
-            <Upload aria-hidden />
-          )}
+        <Button type="button" onClick={() => setUploading(true)}>
+          <Upload aria-hidden />
           Upload plugin
         </Button>
-        <input
-          ref={inputRef}
-          type="file"
-          accept=".zip,application/zip"
-          aria-label="Plugin ZIP"
-          hidden
-          onChange={(event) => {
-            void handlePick(event.target.files?.[0])
-            event.target.value = ''
-          }}
-        />
       </div>
 
       {plugins.length === 0 ? (
@@ -373,46 +268,12 @@ export default function PluginsAdminForm() {
         </ul>
       )}
 
-      <Dialog
-        open={picked !== null}
-        onOpenChange={(open) => {
-          if (!open && !busy) setPicked(null)
-        }}
-      >
-        {picked ? (
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add {picked.check.name}?</DialogTitle>
-              <DialogDescription>{versionNote(picked.check)}</DialogDescription>
-            </DialogHeader>
-            <Names
-              title="What it may do on a website"
-              names={picked.check.permissions}
-            />
-            <Names
-              title="Outside addresses it uses"
-              names={picked.check.hosts}
-            />
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setPicked(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => void handleApprove()}
-              >
-                Approve and save
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        ) : null}
-      </Dialog>
+      {uploading ? (
+        <PluginUploadDialog
+          onSaved={() => void load()}
+          onClose={() => setUploading(false)}
+        />
+      ) : null}
 
       <Dialog
         open={removing !== null}
