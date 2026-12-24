@@ -20,7 +20,7 @@ Plugins). Customers then add it from their website's Plugins tab.
 | **Booking** | Planned | Build after Form Alerts |
 | Website Analytics (Umami) | Works, code pasted by hand | Automatic setup, numbers in Fedier |
 | Translation | Works, with AI help | None |
-| Google login | 1.0.0 built and tested locally | Move the sites to image `1.0.0-fedier.10` (pushed), then try it with real Google keys |
+| Google login | 1.2.0 (setup steps behind an ⓘ) built and tested locally; an older version on the trial site | Move the site to image `1.0.0-fedier.11` (pushed), upload 1.2.0 |
 | Google Analytics | Not built | Build together with cookie consent |
 | Spam protection | Not built | Mostly settings, see below |
 
