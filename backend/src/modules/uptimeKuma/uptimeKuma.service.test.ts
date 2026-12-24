@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
-import { monitorPayload, summarizeBeats } from "./uptimeKuma.service";
+import { afterEach, describe, it, mock } from "node:test";
+import {
+  monitorPayload,
+  summarizeBeats,
+  UptimeKumaService,
+} from "./uptimeKuma.service";
 
 describe("summarizeBeats", () => {
   it("is pending with nothing to show before the first check", () => {
@@ -64,5 +68,68 @@ describe("monitorPayload", () => {
     );
     assert.ok(!("conditions" in monitorPayload("a.example.com", 1)));
     assert.ok(!("rabbitmqNodes" in monitorPayload("a.example.com", 1)));
+  });
+});
+
+describe("status", () => {
+  afterEach(() => mock.restoreAll());
+
+  const BEAT = { status: 1, time: "2026-11-11 10:00:00.000", ping: 100 };
+
+  /** A service whose Kuma answers only when the test says so. */
+  function withKuma() {
+    const service = new UptimeKumaService();
+    const answers: {
+      resolve: (reply: unknown) => void;
+      reject: (error: Error) => void;
+    }[] = [];
+    const internals = service as unknown as {
+      call: (event: string) => Promise<unknown>;
+    };
+    mock.method(
+      internals,
+      "call",
+      () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+    );
+    return { service, answers };
+  }
+
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  it("answers at once and asks Kuma only once meanwhile", async () => {
+    const { service, answers } = withKuma();
+    assert.equal(service.status(1), null);
+    assert.equal(service.status(1), null);
+    assert.equal(answers.length, 1);
+
+    answers[0].resolve({ ok: true, data: [BEAT] });
+    await settle();
+    assert.equal(service.status(1)?.state, "up");
+    assert.equal(answers.length, 1);
+  });
+
+  it("gives the old status while a new one is asked for", async () => {
+    let now = 1_000_000;
+    mock.method(Date, "now", () => now);
+    const { service, answers } = withKuma();
+    service.status(1);
+    answers[0].resolve({ ok: true, data: [BEAT] });
+    await settle();
+
+    now += 60_000;
+    assert.equal(service.status(1)?.state, "up");
+    assert.equal(answers.length, 2);
+    answers[1].resolve({ ok: true, data: [{ ...BEAT, status: 0 }] });
+    await settle();
+    assert.equal(service.status(1)?.state, "down");
+  });
+
+  it("shows no status after Kuma fails, and does not ask again at once", async () => {
+    const { service, answers } = withKuma();
+    service.status(1);
+    answers[0].reject(new Error("unreachable"));
+    await settle();
+    assert.equal(service.status(1), null);
+    assert.equal(answers.length, 1);
   });
 });

@@ -2499,18 +2499,13 @@ export class DeploymentService {
   }
 
   /** Each monitored host's status, leaving out ones Kuma cannot report. */
-  private async statusOf(
-    deployment: DeploymentDoc | null,
-  ): Promise<ServiceStatusOutDto[]> {
+  private statusOf(deployment: DeploymentDoc | null): ServiceStatusOutDto[] {
     if (!deployment || deployment.state !== "running") return [];
     if (!uptimeKumaService.configured) return [];
-    const statuses = await Promise.all(
-      deployment.monitors.map(async ({ host, monitorId }) => {
-        const status = await uptimeKumaService.status(monitorId);
-        return status ? [{ host, ...status }] : [];
-      }),
-    );
-    return statuses.flat();
+    return deployment.monitors.flatMap(({ host, monitorId }) => {
+      const status = uptimeKumaService.status(monitorId);
+      return status ? [{ host, ...status }] : [];
+    });
   }
 
   private async runStep(key: string, context: RunContext): Promise<void> {
@@ -3516,8 +3511,8 @@ export class DeploymentService {
           .exec()
       : [];
 
-    const [status, endsAt, cameUp] = await Promise.all([
-      this.statusOf(deployment),
+    const status = this.statusOf(deployment);
+    const [endsAt, cameUp] = await Promise.all([
       entitled
         ? userProductService.runsUntil(user.id, product.id, new Date(), slot)
         : null,

@@ -592,36 +592,32 @@ export class CustomAppService {
             !paid && app.enforceFrom > now
               ? app.enforceFrom.toISOString()
               : null,
-          resources: await Promise.all(
-            app.resources.map(async (resource) => {
-              const { type, id, name } = resource;
-              const found = live?.resources.find((item) => item.id === id);
-              const state = live ? (found?.state ?? "missing") : "unknown";
-              return {
-                type,
-                id,
-                name: found?.name ?? name,
-                state,
-                monitored: Boolean(resource.healthUrl),
-                health:
-                  state === "off" || state === "missing"
-                    ? null
-                    : await this.healthOf(resource),
-              };
-            }),
-          ),
+          resources: app.resources.map((resource) => {
+            const { type, id, name } = resource;
+            const found = live?.resources.find((item) => item.id === id);
+            const state = live ? (found?.state ?? "missing") : "unknown";
+            return {
+              type,
+              id,
+              name: found?.name ?? name,
+              state,
+              monitored: Boolean(resource.healthUrl),
+              health:
+                state === "off" || state === "missing"
+                  ? null
+                  : this.healthOf(resource),
+            };
+          }),
         };
       }),
     );
   }
 
-  private async healthOf(
-    resource: CustomAppResource,
-  ): Promise<ServiceStatusOutDto | null> {
+  private healthOf(resource: CustomAppResource): ServiceStatusOutDto | null {
     const { healthUrl, monitorId } = resource;
     if (!healthUrl || !monitorId) return null;
     if (!this.deps.kuma.configured) return null;
-    const status = await this.deps.kuma.status(monitorId);
+    const status = this.deps.kuma.status(monitorId);
     // Only the host: the whole link is the admin's.
     return status ? { host: new URL(healthUrl).host, ...status } : null;
   }
