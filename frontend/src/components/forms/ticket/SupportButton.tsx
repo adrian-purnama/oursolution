@@ -61,7 +61,7 @@ export default function SupportButton() {
       asChild
       variant="outline"
       size="sm"
-      className="relative"
+      className="relative border-[var(--line)] text-[var(--muted)] shadow-none"
       data-tour="tickets"
     >
       <Link

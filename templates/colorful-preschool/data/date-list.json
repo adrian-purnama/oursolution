@@ -1,0 +1,147 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Term dates",
+  "slug": "date-list",
+  "routeBase": "",
+  "singularLabel": "Term date",
+  "pluralLabel": "Term dates",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "date_text",
+    "type": "text",
+    "label": "Date"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Kind",
+    "options": [
+     {
+      "id": "open",
+      "value": "open",
+      "label": "Open day"
+     },
+     {
+      "id": "closed",
+      "value": "closed",
+      "label": "Closed"
+     },
+     {
+      "id": "event",
+      "value": "event",
+      "label": "Event"
+     }
+    ]
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Open morning",
+   "date_text": "Saturday 16 January",
+   "category": "open",
+   "note": "10:00 to 12:00. Bring your child, the blocks are out.",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Closed for team training",
+   "date_text": "Monday 8 February",
+   "category": "closed",
+   "note": "The whole team learns first aid again, as every year.",
+   "home": true,
+   "sort": 20
+  },
+  {
+   "title": "Lantern walk",
+   "date_text": "Friday 19 February",
+   "category": "event",
+   "note": "17:30 at the garden gate. Families walk along.",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Spring break",
+   "date_text": "29 March to 2 April",
+   "category": "closed",
+   "note": "Holiday care runs all week.",
+   "home": false,
+   "sort": 40
+  },
+  {
+   "title": "Open morning",
+   "date_text": "Saturday 17 April",
+   "category": "open",
+   "note": "10:00 to 12:00. For places from August.",
+   "home": true,
+   "sort": 50
+  },
+  {
+   "title": "Garden day",
+   "date_text": "Saturday 22 May",
+   "category": "event",
+   "note": "9:00 to 12:00. We dig, plant and paint the fence together.",
+   "home": false,
+   "sort": 60
+  },
+  {
+   "title": "Last day for the oldest children",
+   "date_text": "Friday 23 July",
+   "category": "event",
+   "note": "Goodbye breakfast at 8:30, with parents.",
+   "home": false,
+   "sort": 70
+  },
+  {
+   "title": "Summer break",
+   "date_text": "26 July to 13 August",
+   "category": "closed",
+   "note": "Holiday care runs in the first week.",
+   "home": false,
+   "sort": 80
+  }
+ ]
+}

@@ -1,25 +1,20 @@
 import { useRef } from 'react'
-import { Link } from '@tanstack/react-router'
-import { ArrowRight, Check } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import HeroBuilders, { BUILD_SECONDS } from '#/components/home/HeroBuilders'
+import HeroDomainSearch from '#/components/home/HeroDomainSearch'
 import HeroVisual from '#/components/home/HeroVisual'
+import WhatsAppButton from '#/components/WhatsAppButton'
 import { Button } from '#/components/ui/button'
-import { BRAND_NAME, CONTACT_URL } from '#/lib/config'
+import { CONTACT_URL } from '#/lib/config'
 import { MOTION_OK, gsap, useGSAP } from '#/lib/gsap'
 import { m } from '#/paraglide/messages'
 import { localizeHref } from '#/paraglide/runtime'
 
 const lineMask = 'block overflow-hidden pb-[0.12em] -mb-[0.12em]'
 
-const assurances = () => [
-  m.home_hero_assure_software(),
-  m.home_hero_assure_hosting(),
-  m.home_hero_assure_chatbot(),
-]
-
 /**
- * Centered hero: the promise, two ways in, the three services by name, and
- * a moving example of what we deliver. On load three teammates' cursors lay
+ * Centered hero: the promise, two ways in, a domain search, and a moving
+ * example of what we deliver. On load three teammates' cursors lay
  * the blocks out (see HeroBuilders) and the backdrop keeps breathing; with
  * reduced motion everything is simply there.
  */
@@ -79,7 +74,7 @@ export default function HeroSection() {
 
       <div className="relative mx-auto flex max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-24">
         <HeroBuilders />
-        <h1 className="font-display mb-6 max-w-4xl text-[clamp(2.5rem,6.6vw,5.25rem)] leading-[1.02]">
+        <h1 className="font-display mb-5 max-w-4xl text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05]">
           <span data-build="title1" className={lineMask}>
             <span data-hero-line className="block">
               {m.home_hero_title_1()}
@@ -95,46 +90,27 @@ export default function HeroSection() {
         <p
           data-build="copy"
           data-hero-fade
-          className="mb-9 max-w-2xl text-lg leading-relaxed text-[var(--muted)]"
+          className="mb-8 max-w-xl text-base leading-relaxed text-[var(--muted)]"
         >
-          {m.home_hero_copy({ brand: BRAND_NAME })}
+          {m.home_hero_copy()}
         </p>
 
         <div
           data-build="actions"
           data-hero-fade
-          className="flex flex-wrap justify-center gap-3"
+          className="flex w-full flex-col items-center gap-8"
         >
-          <Button asChild size="lg" className="rounded-full px-6">
-            <a href={localizeHref(CONTACT_URL)} className="no-underline">
-              {m.home_hero_cta_primary()}
-              <ArrowRight aria-hidden />
-            </a>
-          </Button>
-          <Button
-            asChild
-            size="lg"
-            variant="outline"
-            className="rounded-full bg-white px-6"
-          >
-            <Link to="/services" className="no-underline">
-              {m.home_hero_cta_secondary()}
-            </Link>
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button asChild size="lg" className="rounded-full px-6">
+              <a href={localizeHref(CONTACT_URL)} className="no-underline">
+                {m.home_hero_cta_primary()}
+                <ArrowRight aria-hidden />
+              </a>
+            </Button>
+            <WhatsAppButton />
+          </div>
+          <HeroDomainSearch />
         </div>
-
-        <ul
-          data-build="assure"
-          data-hero-fade
-          className="mt-9 flex flex-col items-center gap-x-7 gap-y-2 text-sm text-[var(--muted)] sm:flex-row"
-        >
-          {assurances().map((item) => (
-            <li key={item} className="inline-flex items-center gap-2">
-              <Check className="size-4 text-[var(--accent)]" aria-hidden />
-              {item}
-            </li>
-          ))}
-        </ul>
 
         <div
           data-build="visual"

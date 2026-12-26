@@ -11,6 +11,8 @@ import { Types } from "mongoose";
  * - wipe: admin only, once the service is off and the subscription is over:
  *   erases the customer's own folders and removes the service, like erase.
  * - command: runs one of the product's commands inside a running container.
+ * - template: puts a website template on a running website, as a branch or
+ *   on a site that is still empty.
  */
 export const RUN_ACTIONS = [
   "deploy",
@@ -20,6 +22,7 @@ export const RUN_ACTIONS = [
   "erase",
   "wipe",
   "command",
+  "template",
 ] as const;
 export type RunAction = (typeof RUN_ACTIONS)[number];
 
@@ -33,6 +36,24 @@ export const BULK_ACTIONS = [
   "update",
 ] as const;
 export type BulkAction = (typeof BULK_ACTIONS)[number];
+
+/** Where a template goes: a new branch, or the site itself while empty. */
+export const TEMPLATE_TARGETS = ["branch", "main"] as const;
+export type TemplateTarget = (typeof TEMPLATE_TARGETS)[number];
+
+/** What a template run puts where. */
+export interface TemplateUse {
+  /** Null for the blank site, which is not a product. */
+  productId: Types.ObjectId | null;
+  /** The template's name when it was used. */
+  name: string;
+  target: TemplateTarget;
+  applyId: string;
+  /** The branch it is in, once made; null on the site itself. */
+  branchName: string | null;
+  /** Why it failed, in the customer's words. */
+  problem: string | null;
+}
 
 export const RUN_STATUSES = ["running", "succeeded", "failed"] as const;
 export type RunStatus = (typeof RUN_STATUSES)[number];
@@ -63,6 +84,8 @@ export interface DeploymentRunInterface {
   steps: RunStep[];
   /** Command runs only: which command, as it was when it ran. */
   command: { id: string; label: string } | null;
+  /** Template runs only. */
+  template: TemplateUse | null;
   /** Who started it; null when the system did (e.g. a lapsed subscription). */
   startedBy: Types.ObjectId | null;
   startedAt: Date;

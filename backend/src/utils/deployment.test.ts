@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   applyOverrides,
   checkDeployment,
+  deploymentSecret,
   composeFileOf,
   diffOverrides,
   fingerprintOf,
@@ -223,9 +224,13 @@ describe("checkDeployment", () => {
 describe("resolveDeployment", () => {
   const builtIns = {
     USERNAME: "buharimuslim526",
+    SITE: "buharimuslim526",
+    ADDRESS: "",
+    ORIGINS: "",
     EMAIL: "buhari@example.com",
     USER_ID: "u1",
     DOMAIN: "amfphub.com",
+    SECRET: "s".repeat(64),
   };
 
   it("fills names, hosts and env, taking customer values literally", () => {
@@ -245,6 +250,30 @@ describe("resolveDeployment", () => {
     assert.equal(resolved.env.TIMEZONE, "UTC $HOME");
     assert.equal(resolved.env.OWNER, "buhari@example.com");
     assert.equal(resolved.env.USERNAME, "buharimuslim526");
+  });
+
+  it("opens a website on its free address next to its own domain", () => {
+    const website = {
+      name: "web-${SITE}",
+      variables: [],
+      domains: [{ serviceName: "web", subdomain: "${ADDRESS}", port: 3001 }],
+    };
+    const own = resolveDeployment(
+      website,
+      {
+        ...builtIns,
+        ADDRESS: "kopisenja",
+        DOMAIN: "com",
+        ORIGINS: "https://kopisenja.com,https://web-jane.amfphub.com",
+      },
+      {},
+    );
+    assert.deepEqual(own.domains, [
+      { serviceName: "web", host: "kopisenja.com", port: 3001 },
+      { serviceName: "web", host: "web-jane.amfphub.com", port: 3001 },
+    ]);
+    // Other products never get it.
+    assert.equal("ORIGINS" in resolveDeployment(GOOD, builtIns, {}).env, false);
   });
 
   it("falls back to the product default for an editable variable", () => {
@@ -293,9 +322,13 @@ describe("toEnvFile", () => {
 describe("overrides", () => {
   const builtIns = {
     USERNAME: "jane",
+    SITE: "jane",
+    ADDRESS: "",
+    ORIGINS: "",
     EMAIL: "jane@example.com",
     USER_ID: "u1",
     DOMAIN: "example.com",
+    SECRET: "s".repeat(64),
   };
   const resolved = {
     name: "n8n-jane",
@@ -306,7 +339,10 @@ describe("overrides", () => {
   it("puts env overrides on top, filling built-ins, and keeps the rest", () => {
     const out = applyOverrides(
       resolved,
-      { env: [{ key: "DB_NAME", value: "${USERNAME}_old" }], composeFile: null },
+      {
+        env: [{ key: "DB_NAME", value: "${USERNAME}_old" }],
+        composeFile: null,
+      },
       builtIns,
     );
     assert.equal(out.env.DB_NAME, "jane_old");
@@ -319,7 +355,10 @@ describe("overrides", () => {
   it("uses the replacement compose file only when there is one", () => {
     assert.equal(composeFileOf(null, "base"), "base");
     assert.equal(composeFileOf({ env: [], composeFile: null }, "base"), "base");
-    assert.equal(composeFileOf({ env: [], composeFile: "mine" }, "base"), "mine");
+    assert.equal(
+      composeFileOf({ env: [], composeFile: "mine" }, "base"),
+      "mine",
+    );
   });
 
   it("lists each set, changed and reset override", () => {
@@ -401,5 +440,38 @@ describe("updateStatusOf", () => {
 
   it("is unknown when nothing was recorded", () => {
     assert.deepEqual(updateStatusOf(null, v21), { status: "unknown" });
+  });
+});
+
+describe("deploymentSecret", () => {
+  const key = "k".repeat(32);
+
+  it("is 64 hex characters, the same every time for one customer's product", () => {
+    const secret = deploymentSecret(key, "user1", "productA");
+    assert.match(secret, /^[0-9a-f]{64}$/);
+    assert.equal(deploymentSecret(key, "user1", "productA"), secret);
+  });
+
+  it("differs per customer, per product and per key", () => {
+    const secret = deploymentSecret(key, "user1", "productA");
+    assert.notEqual(deploymentSecret(key, "user2", "productA"), secret);
+    assert.notEqual(deploymentSecret(key, "user1", "productB"), secret);
+    assert.notEqual(
+      deploymentSecret("j".repeat(32), "user1", "productA"),
+      secret,
+    );
+  });
+
+  it("is empty without a key", () => {
+    assert.equal(deploymentSecret(null, "user1", "productA"), "");
+  });
+
+  it("keeps a first website's secret and gives every other its own", () => {
+    const first = deploymentSecret(key, "user1", "productA");
+    assert.equal(deploymentSecret(key, "user1", "productA", 0), first);
+    const second = deploymentSecret(key, "user1", "productA", 1);
+    assert.match(second, /^[0-9a-f]{64}$/);
+    assert.notEqual(second, first);
+    assert.notEqual(deploymentSecret(key, "user1", "productA", 2), second);
   });
 });

@@ -8,8 +8,7 @@ import {
   MessageCircle,
   Phone,
 } from 'lucide-react'
-import { apiFetch } from '#/lib/api'
-import { EMPTY_CONTACT } from '#/lib/contact'
+import { loadContact } from '#/lib/contact'
 import type { ContactDetails } from '#/lib/contact'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 import { m } from '#/paraglide/messages'
@@ -73,13 +72,8 @@ export default function ContactDetailsView() {
     const run = { cancelled: false }
     void (async () => {
       try {
-        const response = await apiFetch<ContactDetails>('/app-config/contact')
-        if (run.cancelled) return
-        if (response.success && response.data) {
-          setContact({ ...EMPTY_CONTACT, ...response.data })
-        } else {
-          setFailed(true)
-        }
+        const details = await loadContact()
+        if (!run.cancelled) setContact(details)
       } catch {
         if (!run.cancelled) setFailed(true)
       }

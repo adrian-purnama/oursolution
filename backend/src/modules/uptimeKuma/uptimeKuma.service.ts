@@ -12,8 +12,6 @@ const TIMEOUT_MS = 10_000;
 const VERSION_WAIT_MS = 3_000;
 /** A monitor's status is asked from Kuma at most this often. */
 const STATUS_TTL_MS = 30_000;
-/** A page waits this long for Kuma, then shows no status. */
-const STATUS_WAIT_MS = 4_000;
 const PERIOD_HOURS = 24;
 const BEATS_SHOWN = 30;
 const CHECK_EVERY_SECONDS = 5 * 60;
@@ -141,6 +139,8 @@ export class UptimeKumaService {
     number,
     { at: number; status: MonitorStatus | null }
   >();
+  /** Monitors being asked about right now. */
+  private readonly refreshing = new Set<number>();
 
   /** True when the backend .env has Kuma's address and account. */
   get configured(): boolean {
@@ -303,34 +303,36 @@ export class UptimeKumaService {
   }
 
   /**
-   * How the monitor did over the last 24 hours, or null when Kuma cannot
-   * say. Never throws: a page must load without Kuma.
+   * How the monitor did over the last 24 hours as last heard from Kuma, or
+   * null when nothing is known. Never waits for Kuma: a status that is
+   * missing or old is asked for in the background, for the next read.
    */
-  async status(monitorId: number): Promise<MonitorStatus | null> {
-    const cached = this.statuses.get(monitorId);
-    if (cached && Date.now() - cached.at < STATUS_TTL_MS) return cached.status;
+  status(monitorId: number): MonitorStatus | null {
+    const known = this.statuses.get(monitorId);
+    if (!known || Date.now() - known.at >= STATUS_TTL_MS) {
+      void this.refresh(monitorId);
+    }
+    return known?.status ?? null;
+  }
 
+  /** Asks Kuma for the monitor's status, once at a time. Never throws. */
+  private async refresh(monitorId: number): Promise<void> {
+    if (this.refreshing.has(monitorId)) return;
+    this.refreshing.add(monitorId);
     let status: MonitorStatus | null = null;
     try {
-      const reply = await Promise.race([
-        this.call("getMonitorBeats", monitorId, PERIOD_HOURS),
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Uptime Kuma took too long")),
-            STATUS_WAIT_MS,
-          ),
-        ),
-      ]);
+      const reply = await this.call("getMonitorBeats", monitorId, PERIOD_HOURS);
       status = summarizeBeats(Array.isArray(reply.data) ? reply.data : []);
     } catch (error) {
       logger.warn(
         `Could not read monitor ${monitorId}: ${messageOf(error)}`,
         SOURCE,
-        "status",
+        "refresh",
       );
+    } finally {
+      this.refreshing.delete(monitorId);
     }
     this.statuses.set(monitorId, { at: Date.now(), status });
-    return status;
   }
 }
 

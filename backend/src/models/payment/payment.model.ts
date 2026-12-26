@@ -13,6 +13,13 @@ import {
 const paymentItemSchema = new Schema<PaymentItem>(
   {
     productId: { type: Schema.Types.ObjectId, ref: "Product", default: null },
+    domainId: { type: Schema.Types.ObjectId, ref: "Domain", default: null },
+    emailId: {
+      type: Schema.Types.ObjectId,
+      ref: "EmailDomain",
+      default: null,
+    },
+    months: { type: Number, default: null, min: 1 },
     name: { type: String, required: true },
     description: { type: String, default: null },
     kind: { type: String, required: true, enum: PAYMENT_ITEM_KINDS },
@@ -23,6 +30,7 @@ const paymentItemSchema = new Schema<PaymentItem>(
     applyVariant: { type: String, enum: VARIANT_APPLY_MODES, default: null },
     placement: { type: String, enum: CHECKOUT_PLACEMENTS, default: null },
     autoRenew: { type: Boolean, default: null },
+    slot: { type: Number, default: null },
     amount: { type: Number, required: true, min: 0 },
     providerPriceId: { type: String, default: null },
     periodIds: {

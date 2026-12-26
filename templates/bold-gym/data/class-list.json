@@ -1,0 +1,417 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Classes",
+  "slug": "class-list",
+  "routeBase": "",
+  "singularLabel": "Classe",
+  "pluralLabel": "Classes",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "day",
+    "type": "select",
+    "label": "Day",
+    "options": [
+     {
+      "id": "mon",
+      "value": "mon",
+      "label": "Monday"
+     },
+     {
+      "id": "tue",
+      "value": "tue",
+      "label": "Tuesday"
+     },
+     {
+      "id": "wed",
+      "value": "wed",
+      "label": "Wednesday"
+     },
+     {
+      "id": "thu",
+      "value": "thu",
+      "label": "Thursday"
+     },
+     {
+      "id": "fri",
+      "value": "fri",
+      "label": "Friday"
+     },
+     {
+      "id": "sat",
+      "value": "sat",
+      "label": "Saturday"
+     },
+     {
+      "id": "sun",
+      "value": "sun",
+      "label": "Sunday"
+     }
+    ]
+   },
+   {
+    "id": "start",
+    "type": "text",
+    "label": "Start time"
+   },
+   {
+    "id": "duration",
+    "type": "text",
+    "label": "Duration"
+   },
+   {
+    "id": "level",
+    "type": "select",
+    "label": "Level",
+    "options": [
+     {
+      "id": "all",
+      "value": "all",
+      "label": "All levels"
+     },
+     {
+      "id": "beginner",
+      "value": "beginner",
+      "label": "Beginner"
+     },
+     {
+      "id": "advanced",
+      "value": "advanced",
+      "label": "Advanced"
+     }
+    ]
+   },
+   {
+    "id": "spots",
+    "type": "text",
+    "label": "Spots"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Type",
+    "options": [
+     {
+      "id": "strength",
+      "value": "strength",
+      "label": "Strength"
+     },
+     {
+      "id": "conditioning",
+      "value": "conditioning",
+      "label": "Conditioning"
+     },
+     {
+      "id": "mobility",
+      "value": "mobility",
+      "label": "Mobility"
+     }
+    ]
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Barbell basics",
+   "day": "mon",
+   "start": "06:30",
+   "duration": "60 min",
+   "level": "beginner",
+   "spots": "8 places",
+   "category": "strength",
+   "note": "Learn the squat, press and deadlift",
+   "details": "You start with an empty bar, or a lighter one if the bar is too heavy. One lift at a time, with a coach watching every set. Come as often as you like until it feels ordinary.",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Engine",
+   "day": "mon",
+   "start": "12:15",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "conditioning",
+   "note": "Rower, bike and sled in intervals",
+   "details": "Short, hard intervals with real rest between them. The clock runs the class. You choose the pace, and nobody reads the scores out.",
+   "home": true,
+   "sort": 20
+  },
+  {
+   "title": "Squat and press",
+   "day": "mon",
+   "start": "18:00",
+   "duration": "75 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "Two main lifts, then accessories",
+   "details": "Five working sets of squats, five of presses, then rows and carries. Your weights are written in your log, so you always know what to load.",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Barbell basics",
+   "day": "mon",
+   "start": "19:30",
+   "duration": "60 min",
+   "level": "beginner",
+   "spots": "8 places",
+   "category": "strength",
+   "note": "Learn the squat, press and deadlift",
+   "details": "You start with an empty bar, or a lighter one if the bar is too heavy. One lift at a time, with a coach watching every set. Come as often as you like until it feels ordinary.",
+   "home": false,
+   "sort": 40
+  },
+  {
+   "title": "Engine",
+   "day": "tue",
+   "start": "07:00",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "conditioning",
+   "note": "Rower, bike and sled in intervals",
+   "details": "Short, hard intervals with real rest between them. The clock runs the class. You choose the pace, and nobody reads the scores out.",
+   "home": false,
+   "sort": 50
+  },
+  {
+   "title": "Deadlift",
+   "day": "tue",
+   "start": "18:00",
+   "duration": "60 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "One lift, done properly",
+   "details": "Warm up the hinge, build to three heavy sets, then back off. If your back is having a bad day, tell the coach and you pull from blocks.",
+   "home": true,
+   "sort": 60
+  },
+  {
+   "title": "Hips and shoulders",
+   "day": "tue",
+   "start": "19:30",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "mobility",
+   "note": "Slow work for stiff joints",
+   "details": "Long holds, light bands and a lot of breathing. Useful the day after squats, or if you sit at a desk all week.",
+   "home": true,
+   "sort": 70
+  },
+  {
+   "title": "Squat and press",
+   "day": "wed",
+   "start": "06:30",
+   "duration": "75 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "Two main lifts, then accessories",
+   "details": "Five working sets of squats, five of presses, then rows and carries. Your weights are written in your log, so you always know what to load.",
+   "home": false,
+   "sort": 80
+  },
+  {
+   "title": "Barbell basics",
+   "day": "wed",
+   "start": "12:15",
+   "duration": "60 min",
+   "level": "beginner",
+   "spots": "8 places",
+   "category": "strength",
+   "note": "Learn the squat, press and deadlift",
+   "details": "You start with an empty bar, or a lighter one if the bar is too heavy. One lift at a time, with a coach watching every set. Come as often as you like until it feels ordinary.",
+   "home": false,
+   "sort": 90
+  },
+  {
+   "title": "Heavy singles",
+   "day": "wed",
+   "start": "18:00",
+   "duration": "90 min",
+   "level": "advanced",
+   "spots": "6 places",
+   "category": "strength",
+   "note": "For lifters with a year behind them",
+   "details": "Work up to one heavy repetition in two lifts, with spotters. Ask a coach before you join your first one.",
+   "home": true,
+   "sort": 100
+  },
+  {
+   "title": "Engine",
+   "day": "wed",
+   "start": "19:45",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "conditioning",
+   "note": "Rower, bike and sled in intervals",
+   "details": "Short, hard intervals with real rest between them. The clock runs the class. You choose the pace, and nobody reads the scores out.",
+   "home": false,
+   "sort": 110
+  },
+  {
+   "title": "Hips and shoulders",
+   "day": "thu",
+   "start": "07:00",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "mobility",
+   "note": "Slow work for stiff joints",
+   "details": "Long holds, light bands and a lot of breathing. Useful the day after squats, or if you sit at a desk all week.",
+   "home": false,
+   "sort": 120
+  },
+  {
+   "title": "Barbell basics",
+   "day": "thu",
+   "start": "18:00",
+   "duration": "60 min",
+   "level": "beginner",
+   "spots": "8 places",
+   "category": "strength",
+   "note": "Learn the squat, press and deadlift",
+   "details": "You start with an empty bar, or a lighter one if the bar is too heavy. One lift at a time, with a coach watching every set. Come as often as you like until it feels ordinary.",
+   "home": false,
+   "sort": 130
+  },
+  {
+   "title": "Deadlift",
+   "day": "thu",
+   "start": "19:30",
+   "duration": "60 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "One lift, done properly",
+   "details": "Warm up the hinge, build to three heavy sets, then back off. If your back is having a bad day, tell the coach and you pull from blocks.",
+   "home": false,
+   "sort": 140
+  },
+  {
+   "title": "Deadlift",
+   "day": "fri",
+   "start": "06:30",
+   "duration": "60 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "One lift, done properly",
+   "details": "Warm up the hinge, build to three heavy sets, then back off. If your back is having a bad day, tell the coach and you pull from blocks.",
+   "home": false,
+   "sort": 150
+  },
+  {
+   "title": "Engine",
+   "day": "fri",
+   "start": "12:15",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "conditioning",
+   "note": "Rower, bike and sled in intervals",
+   "details": "Short, hard intervals with real rest between them. The clock runs the class. You choose the pace, and nobody reads the scores out.",
+   "home": false,
+   "sort": 160
+  },
+  {
+   "title": "Squat and press",
+   "day": "fri",
+   "start": "18:00",
+   "duration": "75 min",
+   "level": "all",
+   "spots": "10 places",
+   "category": "strength",
+   "note": "Two main lifts, then accessories",
+   "details": "Five working sets of squats, five of presses, then rows and carries. Your weights are written in your log, so you always know what to load.",
+   "home": false,
+   "sort": 170
+  },
+  {
+   "title": "Barbell basics",
+   "day": "sat",
+   "start": "09:00",
+   "duration": "60 min",
+   "level": "beginner",
+   "spots": "8 places",
+   "category": "strength",
+   "note": "Learn the squat, press and deadlift",
+   "details": "You start with an empty bar, or a lighter one if the bar is too heavy. One lift at a time, with a coach watching every set. Come as often as you like until it feels ordinary.",
+   "home": false,
+   "sort": 180
+  },
+  {
+   "title": "Engine",
+   "day": "sat",
+   "start": "10:30",
+   "duration": "45 min",
+   "level": "all",
+   "spots": "12 places",
+   "category": "conditioning",
+   "note": "Rower, bike and sled in intervals",
+   "details": "Short, hard intervals with real rest between them. The clock runs the class. You choose the pace, and nobody reads the scores out.",
+   "home": false,
+   "sort": 190
+  },
+  {
+   "title": "Heavy singles",
+   "day": "sat",
+   "start": "12:00",
+   "duration": "90 min",
+   "level": "advanced",
+   "spots": "6 places",
+   "category": "strength",
+   "note": "For lifters with a year behind them",
+   "details": "Work up to one heavy repetition in two lifts, with spotters. Ask a coach before you join your first one.",
+   "home": false,
+   "sort": 200
+  }
+ ]
+}

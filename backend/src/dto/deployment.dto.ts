@@ -5,11 +5,13 @@ import type {
   RunAction,
   RunStatus,
   StepStatus,
+  TemplateTarget,
 } from "../models/deploymentRun/deploymentRun.interface";
 import type {
   ProductNotice,
   VariableVisibility,
 } from "../models/product/product.interface";
+import type { AddressProblem } from "../utils/websiteAddress";
 import type { ProductSummaryDto } from "./product.dto";
 
 export interface RunStepOutDto {
@@ -32,6 +34,16 @@ export interface DeploymentRunOutDto {
   automatic: boolean;
   /** Command runs only: the label of the command that ran. */
   commandLabel: string | null;
+  /** Template runs only. */
+  template: {
+    /** Null for the blank site. */
+    id: string | null;
+    name: string;
+    target: TemplateTarget;
+    branchName: string | null;
+    /** Why it failed, for the customer; null while it did not. */
+    problem: string | null;
+  } | null;
   steps: RunStepOutDto[];
 }
 
@@ -99,8 +111,63 @@ export interface DeploymentVariantOutDto {
   next: (VariantRefOutDto & { startsAt: string }) | null;
 }
 
+/** Which website a deployment is, and where it is found. */
+export interface DeploymentSiteOutDto {
+  slot: number;
+  /** ${SITE}: what its name in Dokploy and its folders are made of. */
+  name: string;
+  /** Never deployed yet. */
+  draft: boolean;
+  /** Its subdomain: the one its customer chose, or the default. */
+  address: string;
+  defaultAddress: string;
+  /** What every address ends with, e.g. "example.com"; empty when unset. */
+  domain: string;
+  /** The customer's own domain it runs on instead, or null. */
+  customDomain: string | null;
+  /** Whether the product lets customers choose an address. */
+  canChooseAddress: boolean;
+  /** When the customer may change it again; null when they may now. */
+  nextAddressChangeAt: string | null;
+}
+
+export interface ChangeWebsiteAddressInDto {
+  /** The subdomain; null for the default. */
+  name: string | null;
+}
+
+/** Whether a website could have an address. */
+export interface WebsiteAddressCheckOutDto {
+  /** The name as it would be saved. */
+  name: string;
+  available: boolean;
+  /** Why not; null when it is available. */
+  problem: AddressProblem | null;
+}
+
 export interface DeploymentOutDto {
   product: ProductSummaryDto;
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean;
+  /** Which of the user's websites (see utils/slot); 0 for other products. */
+  slot: number;
+  /** Website products only. */
+  site: DeploymentSiteOutDto | null;
+  /**
+   * Websites only: the template chosen for its start. waiting: the next
+   * deploy puts it on the site. Null: a blank site.
+   */
+  template: {
+    id: string;
+    name: string;
+    status: "waiting" | "applied" | "failed";
+    /** Paid for, or free and taken: a new website waits for it. */
+    owned: boolean;
+    /** Website and template are paid, not turned on yet: it can't change. */
+    locked: boolean;
+    /** Why it failed, for the customer. */
+    problem: string | null;
+  } | null;
   /** The product's rules and disclaimers, for the customer to read. */
   notices: ProductNotice[];
   /** The subscription is running, so the service may run. */
@@ -215,6 +282,8 @@ export interface DeploymentSyncDomainOutDto {
 export interface DeploymentSyncItemOutDto {
   user: { id: string; email: string };
   product: { id: string; name: string };
+  /** Which of the user's websites; 0 for other products. */
+  slot: number;
   /** "skipped": a run was in progress, so it was left alone. */
   outcome: "unchanged" | "changed" | "skipped" | "failed";
   from: DeploymentState;
@@ -248,15 +317,35 @@ export interface DeploymentActionInDto {
   action: RunAction;
 }
 
+/** The template a new website starts with; null: a blank site. */
+export interface SetWebsiteTemplateInDto {
+  templateId: string | null;
+}
+
+/** The website after a change of template. */
+export interface SetWebsiteTemplateOutDto extends DeploymentOutDto {
+  /** Unpaid invoices for the old choice, cancelled with it. */
+  cancelledInvoices: string[];
+}
+
+/** Puts an owned template, or a blank site, on a running website. */
+export interface UseTemplateInDto {
+  /** Null: a blank site, which only goes into a branch. */
+  templateId: string | null;
+  target: TemplateTarget;
+}
+
 /** Admin: one action on many deployments, each checked on its own. */
 export interface DeploymentBulkInDto {
   action: BulkAction;
-  targets: { userId: string; productId: string }[];
+  /** `slot`: which of the user's websites; 0 for other products. */
+  targets: { userId: string; productId: string; slot: number }[];
 }
 
 export interface DeploymentBulkItemOutDto {
   user: { id: string; email: string | null };
   product: { id: string; name: string | null };
+  slot: number;
   /**
    * started: its run began. skipped: nothing to do, or busy. refused: a
    * check said no; nothing was changed.
@@ -272,4 +361,17 @@ export interface DeploymentBulkOutDto {
   skipped: number;
   refused: number;
   items: DeploymentBulkItemOutDto[];
+}
+
+/**
+ * Whether a website's customer has chosen their password, read live from
+ * the site. `reachable` false: the site did not answer, so nothing is known.
+ * `customer`: none (no account yet), pending (link sent, still usable),
+ * expired (link too old), active (password chosen) or suspended.
+ */
+export interface WebsiteStatusDto {
+  reachable: boolean;
+  siteCreated: boolean;
+  customer: "none" | "pending" | "expired" | "active" | "suspended" | null;
+  invitationExpiresAt: string | null;
 }

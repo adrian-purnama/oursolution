@@ -1,0 +1,268 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Pieces",
+  "slug": "piece-list",
+  "routeBase": "",
+  "singularLabel": "Piece",
+  "pluralLabel": "Pieces",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Category",
+    "options": [
+     {
+      "id": "rings",
+      "value": "rings",
+      "label": "Rings"
+     },
+     {
+      "id": "earrings",
+      "value": "earrings",
+      "label": "Earrings"
+     },
+     {
+      "id": "necklaces",
+      "value": "necklaces",
+      "label": "Necklaces"
+     },
+     {
+      "id": "bracelets",
+      "value": "bracelets",
+      "label": "Bracelets"
+     }
+    ]
+   },
+   {
+    "id": "metal",
+    "type": "text",
+    "label": "Metal"
+   },
+   {
+    "id": "stone",
+    "type": "text",
+    "label": "Stone"
+   },
+   {
+    "id": "weight",
+    "type": "text",
+    "label": "Weight"
+   },
+   {
+    "id": "size",
+    "type": "text",
+    "label": "Size"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "photo2",
+    "type": "media",
+    "label": "Second photo",
+    "mediaKind": "image"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Collet ring",
+   "price": "$3,400",
+   "category": "rings",
+   "metal": "18k yellow gold",
+   "stone": "Grey spinel, step cut, 8 by 6 mm",
+   "weight": "5.5 g",
+   "size": "US 7, resized free",
+   "note": "The stone sits in a plain cup with cut corners",
+   "featuredMedia": "media/luxury-collet.webp",
+   "alt": "A gold ring with a cut-corner grey stone, standing in a pearl grey velvet tray",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Row ring",
+   "price": "$2,250",
+   "category": "rings",
+   "metal": "18k yellow gold",
+   "stone": "Seven round diamonds, 2.4 mm each",
+   "weight": "4.6 g",
+   "size": "US 6 to 8",
+   "note": "Sunk level with the gold, so nothing catches",
+   "featuredMedia": "media/luxury-row.webp",
+   "alt": "A gold ring with seven small round diamonds set along the top",
+   "home": false,
+   "sort": 20
+  },
+  {
+   "title": "Tablet signet",
+   "price": "$1,650",
+   "category": "rings",
+   "metal": "18k yellow gold, satin",
+   "stone": "",
+   "weight": "11.8 g",
+   "size": "US 5 to 12, made to order",
+   "note": "Left blank, or cut by hand with up to three letters",
+   "featuredMedia": "media/luxury-signet.webp",
+   "alt": "A heavy gold signet ring with a blank satin face",
+   "home": false,
+   "sort": 30
+  },
+  {
+   "title": "Court bands",
+   "price": "from $780",
+   "category": "rings",
+   "metal": "18k yellow gold",
+   "stone": "",
+   "weight": "3.9 g and 6.2 g",
+   "size": "3 mm or 4.2 mm wide, any size",
+   "note": "Rounded inside, so they slide over the knuckle",
+   "featuredMedia": "media/luxury-court.webp",
+   "alt": "Two plain gold bands, one leaning on the other",
+   "home": false,
+   "sort": 40
+  },
+  {
+   "title": "Crescent hoops",
+   "price": "$1,240",
+   "category": "earrings",
+   "metal": "18k yellow gold",
+   "stone": "",
+   "weight": "6.8 g the pair",
+   "size": "23 mm across",
+   "note": "Hollow, so they stay light on the ear",
+   "featuredMedia": "media/luxury-hoops.webp",
+   "alt": "Two gold hoop earrings, thin at the top and full at the bottom",
+   "home": true,
+   "sort": 50
+  },
+  {
+   "title": "Collet studs",
+   "price": "$980",
+   "category": "earrings",
+   "metal": "18k yellow gold",
+   "stone": "White sapphires, 4.6 mm",
+   "weight": "2.4 g the pair",
+   "size": "5.2 mm across",
+   "note": "The same cup as the ring, made small",
+   "featuredMedia": "media/luxury-studs.webp",
+   "alt": "A pair of round gold stud earrings with clear stones",
+   "home": false,
+   "sort": 60
+  },
+  {
+   "title": "Pearl drops",
+   "price": "$760",
+   "category": "earrings",
+   "metal": "18k yellow gold",
+   "stone": "Grey cultured pearls, 9 mm",
+   "weight": "2.1 g the pair",
+   "size": "32 mm long",
+   "note": "Matched by eye, never bleached or dyed",
+   "featuredMedia": "media/luxury-drops.webp",
+   "alt": "Two grey pearls hanging from plain gold ear wires",
+   "home": false,
+   "sort": 70
+  },
+  {
+   "title": "Lantern pendant",
+   "price": "$1,480",
+   "category": "necklaces",
+   "metal": "18k yellow gold",
+   "stone": "Blue-grey spinel, 7 mm",
+   "weight": "4.3 g with the chain",
+   "size": "Chain 42 or 45 cm",
+   "note": "Open at the back, so light comes through the stone",
+   "featuredMedia": "media/luxury-pendant.webp",
+   "alt": "A round blue-grey stone in a gold cup on a fine gold chain",
+   "home": true,
+   "sort": 80
+  },
+  {
+   "title": "Long link chain",
+   "price": "$4,900",
+   "category": "necklaces",
+   "metal": "18k yellow gold",
+   "stone": "",
+   "weight": "38 g",
+   "size": "50 cm",
+   "note": "Every link is bent and soldered shut by hand",
+   "featuredMedia": "media/luxury-links.webp",
+   "alt": "Part of a gold chain with long oval links",
+   "home": false,
+   "sort": 90
+  },
+  {
+   "title": "Open cuff",
+   "price": "$3,100",
+   "category": "bracelets",
+   "metal": "18k yellow gold",
+   "stone": "",
+   "weight": "24 g",
+   "size": "Fits wrists of 15 to 18 cm",
+   "note": "Put it on sideways, over the thin part of the wrist",
+   "featuredMedia": "media/luxury-cuff.webp",
+   "alt": "An open gold bangle that thickens towards its two ends",
+   "home": true,
+   "sort": 100
+  },
+  {
+   "title": "Link bracelet",
+   "price": "$2,650",
+   "category": "bracelets",
+   "metal": "18k yellow gold",
+   "stone": "",
+   "weight": "20 g",
+   "size": "18.5 cm, links can be taken out",
+   "note": "The clasp is one of the links",
+   "featuredMedia": "media/luxury-bracelet.webp",
+   "alt": "A closed gold bracelet made of long oval links",
+   "home": true,
+   "sort": 110
+  }
+ ]
+}

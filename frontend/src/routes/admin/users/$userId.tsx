@@ -13,7 +13,7 @@ type UserTab = 'account' | 'deployments' | 'payments'
 
 type UserSearch = {
   tab?: Exclude<UserTab, 'account'>
-  /** Deployments tab: the product whose deployment is open. */
+  /** Deployments tab: the open deployment, "<productId>[.<slot>]". */
   deployment?: string
 }
 
@@ -62,10 +62,10 @@ function AdminUserDetailPage() {
           <UserDeploymentsForm
             userId={userId}
             open={deployment ?? null}
-            onOpen={(productId) =>
+            onOpen={(ref) =>
               void navigate({
-                search: productId
-                  ? { tab: 'deployments', deployment: productId }
+                search: ref
+                  ? { tab: 'deployments', deployment: ref }
                   : { tab: 'deployments' },
               })
             }

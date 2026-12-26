@@ -1,5 +1,21 @@
 import { model, Schema } from "mongoose";
-import { BILLING_REGIONS, USER_ROLES, UserInterface } from "./user.interface";
+import {
+  BILLING_REGIONS,
+  USER_ROLES,
+  UserInterface,
+  type PostalAddress,
+} from "./user.interface";
+
+const postalAddressSchema = new Schema<PostalAddress>(
+  {
+    address: { type: String, required: true },
+    city: { type: String, required: true },
+    province: { type: String, required: true },
+    postalCode: { type: String, required: true },
+    country: { type: String, required: true },
+  },
+  { _id: false },
+);
 
 const userSchema = new Schema<UserInterface>(
   {
@@ -48,6 +64,19 @@ const userSchema = new Schema<UserInterface>(
     billingRegionLocked: {
       type: Boolean,
       default: false,
+    },
+    // Optional here so existing users stay valid; the website wizard asks.
+    fullName: {
+      type: String,
+      default: undefined,
+    },
+    phone: {
+      type: String,
+      default: undefined,
+    },
+    address: {
+      type: postalAddressSchema,
+      default: undefined,
     },
   },
   { timestamps: true },

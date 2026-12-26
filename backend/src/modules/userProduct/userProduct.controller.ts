@@ -4,6 +4,7 @@ import { parseParam, parseRouteId } from "../../validation/parseParam";
 import { parseAssignProductDto } from "../../validation/product";
 import { userProductService } from "./userProduct.service";
 import { fail, ok } from "../../utils/respond";
+import { parseSlot } from "../../utils/slot";
 
 /** A user's plan (their product periods): their own view, and admin actions on anyone's. */
 export class UserProductController {
@@ -67,7 +68,12 @@ export class UserProductController {
         label: "product id",
         objectId: true,
       });
-      const data = await userProductService.endNow(userId, productId);
+      const data = await userProductService.endNow(
+        userId,
+        productId,
+        new Date(),
+        parseSlot(req.query.slot),
+      );
       return ok<UserPlanOutDto>(res, "Product stopped", data);
     } catch (error) {
       return fail(res, error, "Failed to stop the product");

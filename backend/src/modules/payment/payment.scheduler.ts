@@ -5,6 +5,7 @@ import { PaymentModel } from "../../models/payment/payment.model";
 import { ProductModel } from "../../models/product/product.model";
 import { formatInvoiceNumber } from "./checkout.rules";
 import { notifyPaymentReceived } from "./payment.invoice";
+import { deploymentService } from "../deployment/deployment.service";
 import { autoRenewalService } from "../autoRenewal/autoRenewal.service";
 import {
   mongoPaymentStore,
@@ -25,10 +26,13 @@ export function startPaymentSweep(): void {
   setAfterGrant(async (paymentId) => {
     // Turning on auto-renewal must not wait on, or fail with, the email.
     const steps = await Promise.allSettled([
+      deploymentService.keepPaidTemplate(paymentId),
       notifyPaymentReceived(paymentId),
-      mongoPaymentStore.get(paymentId).then((payment) =>
-        payment ? autoRenewalService.onPaymentGranted(payment) : undefined,
-      ),
+      mongoPaymentStore
+        .get(paymentId)
+        .then((payment) =>
+          payment ? autoRenewalService.onPaymentGranted(payment) : undefined,
+        ),
     ]);
     const failed = steps.find((step) => step.status === "rejected");
     if (failed) throw failed.reason;

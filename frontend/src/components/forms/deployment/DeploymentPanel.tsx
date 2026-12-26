@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import toast from 'react-hot-toast'
 import { Link } from '@tanstack/react-router'
 import {
@@ -11,6 +11,7 @@ import {
   Eraser,
   Trash2,
   ExternalLink,
+  PenLine,
   Globe,
   Info,
   LoaderCircle,
@@ -19,6 +20,7 @@ import {
   RefreshCw,
   RotateCcw,
   Rocket,
+  LayoutTemplate,
   SquareTerminal,
   TriangleAlert,
   X,
@@ -39,6 +41,9 @@ import {
   overallCheckState,
 } from '#/components/forms/deployment/ServiceStatus'
 import DeploymentOverridesForm from '#/components/forms/admin/DeploymentOverridesForm'
+import ConfirmTextField from '#/components/forms/shared/ConfirmTextField'
+import WebsiteAddressForm from '#/components/forms/website/WebsiteAddressForm'
+import WebsiteOwnerButton from '#/components/forms/website/WebsiteOwnerButton'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -58,12 +63,14 @@ import {
   RUN_ACTION_HINTS,
   STATE_LABELS,
   actionLabel,
+  deploymentName,
   expiryOf,
   formatSince,
   formatUptime,
   runTitle,
   subscriptionLine,
   updateLabel,
+  withSlot,
 } from '#/lib/deployment'
 import type {
   Deployment,
@@ -99,6 +106,7 @@ const ACTION_ICONS: Record<RunAction, LucideIcon> = {
   erase: Eraser,
   wipe: Trash2,
   command: SquareTerminal,
+  template: LayoutTemplate,
 }
 
 /** Colour per action, so turning off or erasing never looks like a restart. */
@@ -115,6 +123,7 @@ const ACTION_TONES: Record<RunAction, string> = {
     'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800',
   wipe: 'border-red-300 bg-red-50 text-red-700 hover:bg-red-100 hover:text-red-800',
   command: 'bg-white',
+  template: 'bg-white',
 }
 
 function StepIcon({ status }: { status: RunStep['status'] }) {
@@ -190,7 +199,8 @@ function Stepper({ run, admin }: { run: DeploymentRun; admin: boolean }) {
             {admin && step.internalLabel ? (
               <p className={`text-xs ${hintClassName}`}>{step.internalLabel}</p>
             ) : null}
-            {step.status === 'failed' ? (
+            {/* A step that failed without failing the run: admins only. */}
+            {step.status === 'failed' || (admin && step.error) ? (
               <p className="mt-1 text-sm break-words text-[var(--destructive)]">
                 {admin && step.error ? step.error : m.step_error()}
               </p>
@@ -210,16 +220,35 @@ function Stepper({ run, admin }: { run: DeploymentRun; admin: boolean }) {
 export default function DeploymentPanel({
   apiBase,
   productId,
+  slot = 0,
   admin = false,
   initial,
   onChange,
+  refresh = 0,
+  view = 'all',
+  manageExtra,
+  overviewExtra,
 }: {
   /** "/me/deployments", or "/admin/users/:id/deployments". */
   apiBase: string
   productId: string
+  /** Which of the user's websites; 0 for every other product. */
+  slot?: number
   admin?: boolean
   initial?: Deployment
   onChange?: (deployment: Deployment) => void
+  /** Raised by the page after it changed the service, to load it again. */
+  refresh?: number
+  /**
+   * Customer pages that split the panel: "overview" is the service card,
+   * "manage" the settings, power controls, commands and activity, and
+   * "none" shows nothing but keeps the service loaded for the page.
+   */
+  view?: 'all' | 'overview' | 'manage' | 'none'
+  /** Shown in the manage part, above the activity. */
+  manageExtra?: ReactNode
+  /** The last row of the service card. */
+  overviewExtra?: ReactNode
 }) {
   const [deployment, setDeployment] = useState<Deployment | null>(
     initial ?? null,
@@ -273,7 +302,7 @@ export default function DeploymentPanel({
     async (quiet: boolean, keepEdits: boolean) => {
       if (!quiet) setLoading(true)
       try {
-        const response = await apiFetch<Deployment>(url)
+        const response = await apiFetch<Deployment>(withSlot(url, slot))
         if (!response.success || !response.data) {
           if (!quiet) {
             setFailed(true)
@@ -299,7 +328,11 @@ export default function DeploymentPanel({
     if (initial) accept(initial, false)
     else void load(false, false)
     // Only on mount: `initial` is a starting point, not a live value.
-  }, [url])
+  }, [url, slot])
+
+  useEffect(() => {
+    if (refresh > 0) void load(true, true)
+  }, [refresh, load])
 
   const latest = deployment?.runs[0] ?? null
   const busy =
@@ -327,10 +360,13 @@ export default function DeploymentPanel({
   async function saveValues(): Promise<boolean> {
     setSaving(true)
     try {
-      const response = await apiFetch<Deployment>(`${url}/values`, {
-        method: 'PUT',
-        body: JSON.stringify({ values }),
-      })
+      const response = await apiFetch<Deployment>(
+        withSlot(`${url}/values`, slot),
+        {
+          method: 'PUT',
+          body: JSON.stringify({ values }),
+        },
+      )
       if (!response.success || !response.data) {
         toast.error(response.message || m.panel_save_failed())
         return false
@@ -363,10 +399,13 @@ export default function DeploymentPanel({
     if (dirty && action === 'deploy' && !(await saveValues())) return
     setStarting(action)
     try {
-      const response = await apiFetch<Deployment>(`${url}/actions`, {
-        method: 'POST',
-        body: JSON.stringify({ action }),
-      })
+      const response = await apiFetch<Deployment>(
+        withSlot(`${url}/actions`, slot),
+        {
+          method: 'POST',
+          body: JSON.stringify({ action }),
+        },
+      )
       if (!response.success || !response.data) {
         toast.error(response.message || m.panel_start_failed())
         await load(true, true)
@@ -385,7 +424,7 @@ export default function DeploymentPanel({
     setStartingCommand(command.id)
     try {
       const response = await apiFetch<Deployment>(
-        `${url}/commands/${encodeURIComponent(command.id)}`,
+        withSlot(`${url}/commands/${encodeURIComponent(command.id)}`, slot),
         { method: 'POST' },
       )
       if (!response.success || !response.data) {
@@ -452,7 +491,10 @@ export default function DeploymentPanel({
   const locked = busy || starting !== null || startingCommand !== null
   const expiry = expiryOf(deployment)
   /** The first-service tour's control panel part, for the customer. */
-  const touring = !admin && tourStage === 'panel'
+  const touring = !admin && view === 'all' && tourStage === 'panel'
+  /** Which parts a split customer page shows here; admins have tabs. */
+  const overviewPart = admin || view === 'all' || view === 'overview'
+  const managePart = admin || view === 'all' || view === 'manage'
   /** Customers can renew from here; admins grant time elsewhere. */
   const extendable = !admin && expiry !== null
   /** The variant it is on, when it is not just named after the product. */
@@ -520,208 +562,251 @@ export default function DeploymentPanel({
     }
   }
 
+  if (view === 'none') return null
+
   return (
     <div className="space-y-6">
       {touring ? <PanelTour onEnd={() => setTourStage('done')} /> : null}
-      <ProductNotices
-        notices={
-          touring && deployment.notices.length === 0
-            ? [EXAMPLE_NOTICE]
-            : deployment.notices
-        }
-        tabTour="notices"
-      >
-        <section className={`${cardClassName} overflow-hidden`}>
-          <header className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
-            <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
-              <ProductMark
-                product={deployment.product}
-                className="size-10 shrink-0 rounded-lg sm:size-12"
-              />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h2 className="text-lg leading-snug font-medium tracking-tight break-words sm:text-xl">
-                    {deployment.product.name}
-                  </h2>
-                  <StateBadge state={state} />
+      {overviewPart ? (
+        <ProductNotices
+          notices={
+            touring && deployment.notices.length === 0
+              ? [EXAMPLE_NOTICE]
+              : deployment.notices
+          }
+          tabTour="notices"
+        >
+          <section className={`${cardClassName} overflow-hidden`}>
+            <header className="flex flex-col gap-4 p-4 sm:flex-row sm:items-start sm:p-5">
+              <div className="flex min-w-0 flex-1 items-start gap-3 sm:gap-4">
+                <ProductMark
+                  product={deployment.product}
+                  className="size-10 shrink-0 rounded-lg sm:size-12"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className="text-lg leading-snug font-medium tracking-tight break-words sm:text-xl">
+                      {deploymentName(deployment)}
+                    </h2>
+                    <StateBadge state={state} />
+                  </div>
+                  <p
+                    className={cn(
+                      'mt-0.5',
+                      expiry?.kind === 'expired'
+                        ? 'text-sm text-[var(--destructive)]'
+                        : expiry?.kind === 'expiring'
+                          ? 'text-sm text-amber-700'
+                          : hintClassName,
+                    )}
+                  >
+                    {subscriptionLine(deployment)}
+                    {variantName ? ` · ${variantName}` : ''}
+                  </p>
                 </div>
-                <p
-                  className={cn(
-                    'mt-0.5',
-                    expiry?.kind === 'expired'
-                      ? 'text-sm text-[var(--destructive)]'
-                      : expiry?.kind === 'expiring'
-                        ? 'text-sm text-amber-700'
-                        : hintClassName,
-                  )}
-                >
-                  {subscriptionLine(deployment)}
-                  {variantName ? ` · ${variantName}` : ''}
-                </p>
               </div>
-            </div>
-            <div
-              className="flex flex-wrap gap-2 *:flex-1 sm:shrink-0 sm:*:flex-none"
-              data-tour="actions"
-            >
-              {extendable && expiry.kind === 'expired' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled
-                  className="text-[var(--destructive)] disabled:opacity-100"
-                >
-                  <CalendarX aria-hidden />
-                  {m.panel_expired()}
-                </Button>
-              ) : null}
-              {extendable ? (
-                <Button
-                  asChild
-                  variant={expiry.kind === 'expired' ? 'default' : 'outline'}
-                >
-                  <Link
-                    to="/checkout"
-                    search={{ productId: deployment.product.id }}
-                    className="no-underline"
-                  >
-                    <CalendarPlus aria-hidden />
-                    {m.panel_extend()}
-                  </Link>
-                </Button>
-              ) : null}
-              {primary ? (
-                <Button
-                  type="button"
-                  disabled={locked}
-                  data-tour="turn-on"
-                  onClick={() => attempt(primary, () => void start(primary))}
-                >
-                  {starting === primary ? (
-                    <LoaderCircle className="animate-spin" aria-hidden />
-                  ) : (
-                    <Rocket aria-hidden />
-                  )}
-                  {actionLabel(primary, state)}
-                </Button>
-              ) : null}
-              {live && deployment.hosts[0] ? (
-                <Button asChild>
-                  <a
-                    href={`https://${deployment.hosts[0]}`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="no-underline"
-                  >
-                    {m.panel_open()}
-                    <ExternalLink aria-hidden />
-                  </a>
-                </Button>
-              ) : null}
-            </div>
-          </header>
-
-          <VariantNotice
-            deployment={deployment}
-            admin={admin}
-            locked={locked}
-            starting={starting === 'redeploy'}
-            onApply={() => attempt('redeploy', () => void start('redeploy'))}
-          />
-
-          {deployment.hosts.length > 0 ? (
-            <ul className="border-t border-[var(--line)] px-5 py-3">
-              {deployment.hosts.map((host) => (
-                <li key={host} className="flex items-center gap-1 text-sm">
-                  <Globe
-                    className="size-3.5 shrink-0 text-[var(--muted)]"
-                    aria-hidden
-                  />
-                  {live ? (
-                    <a
-                      href={`https://${host}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="ml-1 min-w-0 truncate text-[var(--ink)] underline-offset-4 hover:underline"
-                    >
-                      {host}
-                    </a>
-                  ) : (
-                    <span className="ml-1 min-w-0 truncate text-[var(--muted)]">
-                      {host}
-                    </span>
-                  )}
+              <div
+                className="flex flex-wrap gap-2 *:flex-1 sm:shrink-0 sm:*:flex-none"
+                data-tour="actions"
+              >
+                {extendable && expiry.kind === 'expired' ? (
                   <Button
                     type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label={m.panel_copy_address({ host })}
-                    onClick={() => void copy(host)}
+                    variant="outline"
+                    disabled
+                    className="text-[var(--destructive)] disabled:opacity-100"
                   >
-                    <Copy aria-hidden />
+                    <CalendarX aria-hidden />
+                    {m.panel_expired()}
                   </Button>
-                  {!live ? (
-                    <span className={`ml-auto text-xs ${hintClassName}`}>
-                      {m.panel_offline()}
-                    </span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-
-          <dl
-            data-tour="uptime"
-            className="grid grid-cols-2 gap-px border-t border-[var(--line)] bg-[var(--line)] sm:grid-cols-4"
-          >
-            <Stat label={m.panel_stat_status()}>
-              <span className="inline-flex items-center gap-2">
-                {check ? (
-                  <span
-                    aria-hidden
-                    className={cn('size-2 rounded-full', CHECK_COLOR[check])}
-                  />
                 ) : null}
-                {check ? CHECK_STATE_LABELS[check] : STATE_LABELS[state]}
-              </span>
-            </Stat>
-            <Stat label={m.panel_stat_uptime()}>
-              {uptimes.length > 0 ? formatUptime(Math.min(...uptimes)) : '—'}
-            </Stat>
-            <Stat label={m.panel_stat_response()}>
-              {responses.length > 0
-                ? `${Math.round(
-                    responses.reduce((sum, value) => sum + value, 0) /
-                      responses.length,
-                  )} ms`
-                : '—'}
-            </Stat>
-            <Stat label={m.panel_stat_running_for()}>
-              {deployment.runningSince
-                ? formatSince(deployment.runningSince)
-                : '—'}
-            </Stat>
-          </dl>
-
-          {charted.map((status) => (
-            <div
-              key={status.host}
-              className="space-y-2 border-t border-[var(--line)] px-5 py-4"
-            >
-              {charted.length > 1 ? (
-                <p className="truncate text-sm">{status.host}</p>
-              ) : null}
-              <BeatBar status={status} />
-              <div className="flex justify-between text-xs text-[var(--muted)]">
-                <span>
-                  {m.panel_ago({ time: formatSince(status.beats[0].at) })}
-                </span>
-                <span>{m.panel_now()}</span>
+                {extendable ? (
+                  <Button
+                    asChild
+                    variant={expiry.kind === 'expired' ? 'default' : 'outline'}
+                  >
+                    <Link
+                      to="/checkout"
+                      search={{
+                        productId: deployment.product.id,
+                        ...(deployment.site
+                          ? { slot: deployment.site.slot }
+                          : {}),
+                      }}
+                      className="no-underline"
+                    >
+                      <CalendarPlus aria-hidden />
+                      {m.panel_extend()}
+                    </Link>
+                  </Button>
+                ) : null}
+                {primary ? (
+                  <Button
+                    type="button"
+                    disabled={locked}
+                    data-tour="turn-on"
+                    onClick={() => attempt(primary, () => void start(primary))}
+                  >
+                    {starting === primary ? (
+                      <LoaderCircle className="animate-spin" aria-hidden />
+                    ) : (
+                      <Rocket aria-hidden />
+                    )}
+                    {actionLabel(primary, state)}
+                  </Button>
+                ) : null}
+                {live && deployment.hosts[0] && deployment.product.website ? (
+                  <>
+                    <Button asChild>
+                      <a
+                        href={`https://${deployment.hosts[0]}/admin`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="no-underline"
+                      >
+                        <PenLine aria-hidden />
+                        {m.website_open_editor()}
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline">
+                      <a
+                        href={`https://${deployment.hosts[0]}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="no-underline"
+                      >
+                        {m.website_open_live_site()}
+                        <ExternalLink aria-hidden />
+                      </a>
+                    </Button>
+                  </>
+                ) : live && deployment.hosts[0] ? (
+                  <Button asChild>
+                    <a
+                      href={`https://${deployment.hosts[0]}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="no-underline"
+                    >
+                      {m.panel_open()}
+                      <ExternalLink aria-hidden />
+                    </a>
+                  </Button>
+                ) : null}
               </div>
-            </div>
-          ))}
-        </section>
-      </ProductNotices>
+            </header>
+
+            <VariantNotice
+              deployment={deployment}
+              admin={admin}
+              locked={locked}
+              starting={starting === 'redeploy'}
+              onApply={() => attempt('redeploy', () => void start('redeploy'))}
+            />
+
+            {deployment.hosts.length > 0 ? (
+              <ul className="border-t border-[var(--line)] px-5 py-3">
+                {deployment.hosts.map((host) => (
+                  <li key={host} className="flex items-center gap-1 text-sm">
+                    <Globe
+                      className="size-3.5 shrink-0 text-[var(--muted)]"
+                      aria-hidden
+                    />
+                    {live ? (
+                      <a
+                        href={`https://${host}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="ml-1 min-w-0 truncate text-[var(--ink)] underline-offset-4 hover:underline"
+                      >
+                        {host}
+                      </a>
+                    ) : (
+                      <span className="ml-1 min-w-0 truncate text-[var(--muted)]">
+                        {host}
+                      </span>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      aria-label={m.panel_copy_address({ host })}
+                      onClick={() => void copy(host)}
+                    >
+                      <Copy aria-hidden />
+                    </Button>
+                    {!live ? (
+                      <span className={`ml-auto text-xs ${hintClassName}`}>
+                        {m.panel_offline()}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            <dl
+              data-tour="uptime"
+              className="grid grid-cols-2 gap-px border-t border-[var(--line)] bg-[var(--line)] sm:grid-cols-4"
+            >
+              <Stat label={m.panel_stat_status()}>
+                <span className="inline-flex items-center gap-2">
+                  {check ? (
+                    <span
+                      aria-hidden
+                      className={cn('size-2 rounded-full', CHECK_COLOR[check])}
+                    />
+                  ) : null}
+                  {check ? CHECK_STATE_LABELS[check] : STATE_LABELS[state]}
+                </span>
+              </Stat>
+              <Stat label={m.panel_stat_uptime()}>
+                {uptimes.length > 0 ? formatUptime(Math.min(...uptimes)) : '—'}
+              </Stat>
+              <Stat label={m.panel_stat_response()}>
+                {responses.length > 0
+                  ? `${Math.round(
+                      responses.reduce((sum, value) => sum + value, 0) /
+                        responses.length,
+                    )} ms`
+                  : '—'}
+              </Stat>
+              <Stat label={m.panel_stat_running_for()}>
+                {deployment.runningSince
+                  ? formatSince(deployment.runningSince)
+                  : '—'}
+              </Stat>
+            </dl>
+
+            {charted.map((status) => (
+              <div
+                key={status.host}
+                className="space-y-2 border-t border-[var(--line)] px-5 py-4"
+              >
+                {charted.length > 1 ? (
+                  <p className="truncate text-sm">{status.host}</p>
+                ) : null}
+                <BeatBar status={status} />
+                <div className="flex justify-between text-xs text-[var(--muted)]">
+                  <span>
+                    {m.panel_ago({ time: formatSince(status.beats[0].at) })}
+                  </span>
+                  <span>{m.panel_now()}</span>
+                </div>
+              </div>
+            ))}
+            {overviewExtra}
+          </section>
+        </ProductNotices>
+      ) : null}
+
+      {admin && deployment.product.website && deployment.state === 'running' ? (
+        <WebsiteOwnerButton
+          apiBase={apiBase}
+          productId={productId}
+          slot={slot}
+        />
+      ) : null}
 
       {admin ? (
         <Tabs
@@ -746,7 +831,7 @@ export default function DeploymentPanel({
         </Tabs>
       ) : null}
 
-      {show('overview') && !deployment.entitled ? (
+      {show('overview') && overviewPart && !deployment.entitled ? (
         <p className="rounded-md border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-sm">
           {admin ? m.panel_inactive_admin() : m.panel_inactive()}
         </p>
@@ -767,7 +852,9 @@ export default function DeploymentPanel({
         </section>
       ) : null}
 
-      {show('configuration') && (editable.length > 0 || shown.length > 0) ? (
+      {show('configuration') &&
+      managePart &&
+      (editable.length > 0 || shown.length > 0) ? (
         <section className="space-y-3" data-tour="settings">
           <h3 className="text-sm font-medium">
             {admin ? m.panel_settings_admin() : m.panel_settings()}
@@ -959,7 +1046,7 @@ export default function DeploymentPanel({
 
       {touring && secondary.length === 0 ? <ExamplePowerControls /> : null}
 
-      {show('overview') && secondary.length > 0 ? (
+      {show('overview') && managePart && secondary.length > 0 ? (
         <section className="space-y-3" data-tour="power">
           <div className="flex items-center gap-1">
             <h3 className="text-sm font-medium">{m.panel_manage()}</h3>
@@ -1038,7 +1125,7 @@ export default function DeploymentPanel({
         </section>
       ) : null}
 
-      {show('overview') && deployment.commands.length > 0 ? (
+      {show('overview') && managePart && deployment.commands.length > 0 ? (
         <section className="space-y-3">
           <div>
             <h3 className="text-sm font-medium">{m.panel_commands()}</h3>
@@ -1074,6 +1161,21 @@ export default function DeploymentPanel({
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {admin && section === 'overview' && deployment.site ? (
+        <section className="space-y-3">
+          <h3 className="text-sm font-medium">Address</h3>
+          <div className={`${cardClassName} px-5 py-4`}>
+            <WebsiteAddressForm
+              apiBase={apiBase}
+              website={deployment}
+              submitLabel={m.website_address_change()}
+              admin
+              onSaved={(next) => accept(next, true)}
+            />
+          </div>
         </section>
       ) : null}
 
@@ -1190,6 +1292,7 @@ export default function DeploymentPanel({
       {show('configuration') && admin && deployment.internal ? (
         <DeploymentOverridesForm
           url={url}
+          slot={slot}
           overrides={deployment.internal.overrides}
           variables={deployment.variables}
           onSaved={(next) => accept(next, true)}
@@ -1206,7 +1309,9 @@ export default function DeploymentPanel({
         </p>
       ) : null}
 
-      {show('activity') && history.length > 0 ? (
+      {!admin && managePart ? manageExtra : null}
+
+      {show('activity') && managePart && history.length > 0 ? (
         <section className="space-y-3">
           <h3 className="text-sm font-medium">{m.panel_activity()}</h3>
           <ul className={`${cardClassName} divide-y divide-[var(--line)]`}>
@@ -1274,7 +1379,7 @@ export default function DeploymentPanel({
               event.preventDefault()
               if (
                 confirmErase &&
-                eraseName.trim() === deployment.product.name
+                eraseName.trim() === deploymentName(deployment)
               ) {
                 void start(confirmErase)
               }
@@ -1283,8 +1388,8 @@ export default function DeploymentPanel({
             <DialogHeader>
               <DialogTitle>
                 {confirmErase === 'wipe'
-                  ? `Delete ${deployment.product.name} data?`
-                  : m.panel_erase_title({ name: deployment.product.name })}
+                  ? `Delete ${deploymentName(deployment)} data?`
+                  : m.panel_erase_title({ name: deploymentName(deployment) })}
               </DialogTitle>
               <DialogDescription>
                 {confirmErase === 'wipe'
@@ -1292,21 +1397,12 @@ export default function DeploymentPanel({
                   : m.panel_erase_copy()}
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-1.5">
-              <Label htmlFor={`erase-${productId}`}>
-                {m.panel_type_confirm_1()}{' '}
-                <span className="font-medium">{deployment.product.name}</span>{' '}
-                {m.panel_type_confirm_2()}
-              </Label>
-              <Input
-                id={`erase-${productId}`}
-                value={eraseName}
-                autoComplete="off"
-                spellCheck={false}
-                className="bg-white"
-                onChange={(event) => setEraseName(event.target.value)}
-              />
-            </div>
+            <ConfirmTextField
+              id={`erase-${productId}`}
+              text={deploymentName(deployment)}
+              value={eraseName}
+              onChange={setEraseName}
+            />
             <DialogFooter>
               <Button
                 type="button"
@@ -1318,7 +1414,7 @@ export default function DeploymentPanel({
               <Button
                 type="submit"
                 variant="destructive"
-                disabled={eraseName.trim() !== deployment.product.name}
+                disabled={eraseName.trim() !== deploymentName(deployment)}
               >
                 {m.panel_erase()}
               </Button>
@@ -1339,7 +1435,7 @@ export default function DeploymentPanel({
               {m.panel_run_title({ label: confirmCommand?.label ?? '' })}
             </DialogTitle>
             <DialogDescription>
-              {m.panel_run_copy({ name: deployment.product.name })}
+              {m.panel_run_copy({ name: deploymentName(deployment) })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1366,7 +1462,7 @@ export default function DeploymentPanel({
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {m.panel_off_title({ name: deployment.product.name })}
+              {m.panel_off_title({ name: deploymentName(deployment) })}
             </DialogTitle>
             <DialogDescription>{m.panel_off_copy()}</DialogDescription>
           </DialogHeader>

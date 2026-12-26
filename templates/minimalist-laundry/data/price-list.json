@@ -1,0 +1,271 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Price list",
+  "slug": "price-list",
+  "routeBase": "",
+  "singularLabel": "Price list",
+  "pluralLabel": "Price list",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price"
+   },
+   {
+    "id": "unit",
+    "type": "text",
+    "label": "Per"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Category",
+    "options": [
+     {
+      "id": "by_weight",
+      "value": "by_weight",
+      "label": "By weight"
+     },
+     {
+      "id": "clothes",
+      "value": "clothes",
+      "label": "Clothes"
+     },
+     {
+      "id": "household",
+      "value": "household",
+      "label": "Household"
+     },
+     {
+      "id": "care",
+      "value": "care",
+      "label": "Special care"
+     }
+    ]
+   },
+   {
+    "id": "turnaround",
+    "type": "text",
+    "label": "Ready in"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Wash and fold",
+   "price": "$4.50",
+   "unit": "per kilo",
+   "category": "by_weight",
+   "turnaround": "Next day",
+   "note": "Washed, dried and folded",
+   "home": false,
+   "sort": 10
+  },
+  {
+   "title": "Wash, iron and fold",
+   "price": "$6.50",
+   "unit": "per kilo",
+   "category": "by_weight",
+   "turnaround": "2 days",
+   "note": "The same, with every piece ironed",
+   "home": false,
+   "sort": 20
+  },
+  {
+   "title": "Same-day wash",
+   "price": "$8.00",
+   "unit": "per kilo",
+   "category": "by_weight",
+   "turnaround": "Same day",
+   "note": "Hand it in before 9 am, back by 7 pm",
+   "home": false,
+   "sort": 30
+  },
+  {
+   "title": "Shirt",
+   "price": "$3.50",
+   "unit": "per piece",
+   "category": "clothes",
+   "turnaround": "Next day",
+   "note": "Washed, ironed, folded or on a hanger",
+   "home": true,
+   "sort": 40
+  },
+  {
+   "title": "Trousers",
+   "price": "$5.00",
+   "unit": "per piece",
+   "category": "clothes",
+   "turnaround": "Next day",
+   "note": "Pressed with or without a crease",
+   "home": true,
+   "sort": 50
+  },
+  {
+   "title": "Knitwear",
+   "price": "$6.00",
+   "unit": "per piece",
+   "category": "clothes",
+   "turnaround": "2 days",
+   "note": "Washed cool, dried flat",
+   "home": false,
+   "sort": 60
+  },
+  {
+   "title": "Dress",
+   "price": "$9.00",
+   "unit": "per piece",
+   "category": "clothes",
+   "turnaround": "2 days",
+   "note": "Plain cotton, linen or polyester",
+   "home": false,
+   "sort": 70
+  },
+  {
+   "title": "Suit, two pieces",
+   "price": "$16.00",
+   "unit": "per suit",
+   "category": "clothes",
+   "turnaround": "3 days",
+   "note": "Dry cleaned and pressed",
+   "home": true,
+   "sort": 80
+  },
+  {
+   "title": "Winter coat",
+   "price": "$18.00",
+   "unit": "per piece",
+   "category": "clothes",
+   "turnaround": "4 days",
+   "note": "Wool, padded or down",
+   "home": false,
+   "sort": 90
+  },
+  {
+   "title": "Bed set",
+   "price": "$14.00",
+   "unit": "per set",
+   "category": "household",
+   "turnaround": "Next day",
+   "note": "Duvet cover, sheet and two pillowcases",
+   "home": true,
+   "sort": 100
+  },
+  {
+   "title": "Duvet, single",
+   "price": "$18.00",
+   "unit": "per piece",
+   "category": "household",
+   "turnaround": "2 days",
+   "note": "Synthetic or down",
+   "home": false,
+   "sort": 110
+  },
+  {
+   "title": "Duvet, double",
+   "price": "$24.00",
+   "unit": "per piece",
+   "category": "household",
+   "turnaround": "2 days",
+   "note": "Synthetic or down",
+   "home": true,
+   "sort": 120
+  },
+  {
+   "title": "Curtains",
+   "price": "$6.00",
+   "unit": "per square metre",
+   "category": "household",
+   "turnaround": "4 days",
+   "note": "Hooks off, please. We measure them here",
+   "home": false,
+   "sort": 130
+  },
+  {
+   "title": "Silk or cashmere",
+   "price": "$8.00",
+   "unit": "per piece",
+   "category": "care",
+   "turnaround": "3 days",
+   "note": "Washed by hand, one at a time",
+   "details": "We test a hidden seam first. If the colour runs, we stop and call you before we go on.",
+   "home": false,
+   "sort": 140
+  },
+  {
+   "title": "Wedding dress",
+   "price": "from $90.00",
+   "unit": "per dress",
+   "category": "care",
+   "turnaround": "2 weeks",
+   "note": "Looked at together before we start",
+   "details": "Bring it in, do not send it with a driver. We look at the fabric and every mark with you, and write down the price before you leave.",
+   "home": true,
+   "sort": 150
+  },
+  {
+   "title": "Stain treatment",
+   "price": "Free",
+   "unit": "",
+   "category": "care",
+   "turnaround": "No extra time",
+   "note": "Included. Tell us what it was, and when",
+   "details": "Coffee, wine and grass usually come out within two days. Old oil and ink often do not, and we say so before we start.",
+   "home": false,
+   "sort": 160
+  },
+  {
+   "title": "Button sewn on",
+   "price": "$1.00",
+   "unit": "per button",
+   "category": "care",
+   "turnaround": "Next day",
+   "note": "We match it from our button box",
+   "home": false,
+   "sort": 170
+  }
+ ]
+}

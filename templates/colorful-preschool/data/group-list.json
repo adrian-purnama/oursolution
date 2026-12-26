@@ -1,0 +1,172 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Groups",
+  "slug": "group-list",
+  "routeBase": "",
+  "singularLabel": "Group",
+  "pluralLabel": "Groups",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "ages",
+    "type": "text",
+    "label": "Ages"
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Fee"
+   },
+   {
+    "id": "period",
+    "type": "text",
+    "label": "Fee per"
+   },
+   {
+    "id": "hours",
+    "type": "text",
+    "label": "Hours"
+   },
+   {
+    "id": "size",
+    "type": "text",
+    "label": "Children per group"
+   },
+   {
+    "id": "adults",
+    "type": "text",
+    "label": "Adults per group"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Category",
+    "options": [
+     {
+      "id": "toddlers",
+      "value": "toddlers",
+      "label": "Toddlers"
+     },
+     {
+      "id": "preschool",
+      "value": "preschool",
+      "label": "Preschool"
+     },
+     {
+      "id": "holiday",
+      "value": "holiday",
+      "label": "Holiday care"
+     }
+    ]
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Rounds",
+   "featuredMedia": "media/colorful-rounds.webp",
+   "alt": "A small peg doll next to a tower of wooden rings",
+   "ages": "1 to 2½ years",
+   "price": "$68",
+   "period": "day",
+   "hours": "7:30 to 15:00",
+   "size": "8 children",
+   "adults": "3 adults",
+   "category": "toddlers",
+   "note": "Rolling, stacking, tipping out. Two naps if needed.",
+   "details": "A room of their own, away from the bigger children, with its own door to the garden. One adult is your child’s own person: they do the first cuddle, the nappies and the note home.",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Squares",
+   "featuredMedia": "media/colorful-squares.webp",
+   "alt": "A peg doll in orange among painted wooden cubes",
+   "ages": "2½ to 4 years",
+   "price": "$58",
+   "period": "day",
+   "hours": "7:30 to 15:00",
+   "size": "12 children",
+   "adults": "2 adults",
+   "category": "preschool",
+   "note": "First friends, first scissors, a lot of paint.",
+   "details": "Children choose where to start the day: the block corner, the paint table or the sand. We help with potty training, and we follow what you do at home. Spare trousers are normal.",
+   "home": true,
+   "sort": 20
+  },
+  {
+   "title": "Arches",
+   "featuredMedia": "media/colorful-arches.webp",
+   "alt": "Two peg dolls in front of a building made of wooden arches",
+   "ages": "4 to 6 years",
+   "price": "$52",
+   "period": "day",
+   "hours": "7:30 to 15:00",
+   "size": "16 children",
+   "adults": "2 adults",
+   "category": "preschool",
+   "note": "Building together, counting, writing their own name.",
+   "details": "The last years before school. Longer projects, small jobs such as laying the table, and practice at listening, waiting and tying a shoe. No homework and no tests.",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Holiday care",
+   "featuredMedia": "media/colorful-holiday.webp",
+   "alt": "Three peg dolls between two wooden trees",
+   "ages": "3 to 7 years",
+   "price": "$44",
+   "period": "day",
+   "hours": "8:30 to 13:00",
+   "size": "12 children",
+   "adults": "2 adults",
+   "category": "holiday",
+   "note": "For the weeks when we are closed. Brothers and sisters are welcome.",
+   "details": "Runs in the school breaks, by the day. Mostly outdoors, with lunch at 12:00. You can book even if your child is not at Merrystack the rest of the year.",
+   "home": false,
+   "sort": 40
+  }
+ ]
+}

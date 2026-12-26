@@ -27,12 +27,14 @@ export type AutoRenewalFailureKind =
 
 /**
  * A user's subscription product that renews itself on their saved card: one
- * per user and product. Each renewal is a `Payment` with source "renewal"
+ * per user and product, and per website for website products. Each renewal is a `Payment` with source "renewal"
  * that adds one period of `variantId` after the user's last one.
  */
 export interface AutoRenewalInterface {
   userId: Types.ObjectId;
   productId: Types.ObjectId;
+  /** Which of the user's websites renews (see utils/slot); 0 otherwise. */
+  slot?: number;
   status: AutoRenewalStatus;
   /** The variant the next renewal buys; null is the one the user is on. */
   variantId: string | null;

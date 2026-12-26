@@ -38,14 +38,18 @@ export function formatInvoiceNumber(year: number, seq: number): string {
   return `INV-${year}-${String(seq).padStart(6, "0")}`;
 }
 
-/** Same product twice in one request: merge, keeping the larger quantity. */
+/**
+ * Same product (and website) twice in one request: merge, keeping the
+ * larger quantity. Two websites of one product are two lines.
+ */
 export function mergeDuplicateItems<
-  T extends { productId: string; quantity: number },
+  T extends { productId: string; quantity: number; slot?: number },
 >(items: T[]): T[] {
   const byId = new Map<string, T>();
   for (const item of items) {
-    const seen = byId.get(item.productId);
-    if (!seen || item.quantity > seen.quantity) byId.set(item.productId, item);
+    const key = `${item.productId}:${item.slot ?? 0}`;
+    const seen = byId.get(key);
+    if (!seen || item.quantity > seen.quantity) byId.set(key, item);
   }
   return [...byId.values()];
 }

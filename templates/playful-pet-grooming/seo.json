@@ -1,0 +1,76 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#62c7f3"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-playful-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-playful-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Mop & Tub",
+      "image": "/uploads/<id>-playful-share.jpg",
+      "imageAlt": "A muddy sheepdog in a red tub, between a cat in a towel and a white rabbit"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Mop & Tub: dog, cat and rabbit grooming in Your City",
+    "description": "Baths, clips and nail trims for dogs, cats and rabbits at 12 Sample Street. See what happens, how long it takes and what it costs.",
+    "openGraph": {
+      "title": "Mop & Tub: dog, cat and rabbit grooming in Your City",
+      "description": "Baths, clips and nail trims for dogs, cats and rabbits at 12 Sample Street. See what happens, how long it takes and what it costs."
+    }
+  },
+  "prices": {
+    "title": "Grooming prices by size and coat | Mop & Tub",
+    "description": "Full dog groom from $45, cats from $25, small pets from $15. Prices for small, medium and large dogs, with the time each takes.",
+    "openGraph": {
+      "title": "Grooming prices by size and coat | Mop & Tub",
+      "description": "Full dog groom from $45, cats from $25, small pets from $15. Prices for small, medium and large dogs, with the time each takes."
+    }
+  },
+  "before-you-come": {
+    "title": "Before you come | Mop & Tub",
+    "description": "What to bring, how we work with nervous pets, the vaccination rule, matted coats, late arrivals and cancellations.",
+    "openGraph": {
+      "title": "Before you come | Mop & Tub",
+      "description": "What to bring, how we work with nervous pets, the vaccination rule, matted coats, late arrivals and cancellations."
+    }
+  },
+  "about": {
+    "title": "About the salon | Mop & Tub",
+    "description": "A small grooming salon with two tubs and at most eight pets a day. One groomer per pet, from drop-off to pick-up.",
+    "openGraph": {
+      "title": "About the salon | Mop & Tub",
+      "description": "A small grooming salon with two tubs and at most eight pets a day. One groomer per pet, from drop-off to pick-up."
+    }
+  },
+  "visit": {
+    "title": "Address, opening hours and booking | Mop & Tub",
+    "description": "12 Sample Street, Your City. Opening hours, parking, and a form to book a visit or ask a question.",
+    "openGraph": {
+      "title": "Address, opening hours and booking | Mop & Tub",
+      "description": "12 Sample Street, Your City. Opening hours, parking, and a form to book a visit or ask a question."
+    }
+  },
+  "404": {
+    "title": "Page not found | Mop & Tub",
+    "description": "This page does not exist. Go to the home page or see the prices.",
+    "robots": "noindex"
+  }
+}

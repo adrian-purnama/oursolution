@@ -3,6 +3,7 @@ import type {
   BulkAction,
   RunAction,
 } from "../../models/deploymentRun/deploymentRun.interface";
+import type { SiteSetup } from "../../models/product/product.interface";
 import type { VariantApplyMode } from "../../models/userProductPeriod/userProductPeriod.interface";
 import { variantIdOf } from "../product/product.variants";
 
@@ -13,6 +14,7 @@ export const BUSY_STATES: readonly DeploymentState[] = [
   "restarting",
   "erasing",
   "runningCommand",
+  "applyingTemplate",
 ];
 
 /** The state a deployment is in while an action runs. */
@@ -24,6 +26,7 @@ export const STATE_DURING: Record<RunAction, DeploymentState> = {
   erase: "erasing",
   wipe: "erasing",
   command: "runningCommand",
+  template: "applyingTemplate",
 };
 
 /** The state after an action succeeds. */
@@ -36,6 +39,7 @@ export const STATE_AFTER: Record<RunAction, DeploymentState> = {
   erase: "notDeployed",
   wipe: "notDeployed",
   command: "running",
+  template: "running",
 };
 
 /**
@@ -57,6 +61,7 @@ export function allowedActions(
     restarting: [],
     erasing: [],
     runningCommand: [],
+    applyingTemplate: [],
   };
   const actions = byState[state];
   return entitled ? actions : actions.filter((action) => action === "turnOff");
@@ -268,6 +273,9 @@ export const START_LIMITS: readonly {
   // Commands start a one-off job in Dokploy each time.
   { actions: ["command"], max: 5, windowMs: HOUR_MS },
   { actions: ["command"], max: 20, windowMs: 24 * HOUR_MS },
+  // A template can be 50 MB, and every branch of it stays on the site.
+  { actions: ["template"], max: 5, windowMs: HOUR_MS },
+  { actions: ["template"], max: 20, windowMs: 24 * HOUR_MS },
 ];
 
 /** The longest window above: how far back starts need to be looked up. */
@@ -435,6 +443,14 @@ export const PIPELINES: Record<RunAction, StepDefinition[]> = {
         "Run the command in the service's running container with a one-off job in Dokploy",
     },
   ],
+  template: [
+    {
+      key: "useTemplate",
+      label: "Adding the template",
+      internalLabel:
+        "Send the template's ZIP to the site's Manager API, which imports it into a new branch, or into the site itself while it is empty",
+    },
+  ],
   turnOff: [
     {
       key: "stop",
@@ -450,6 +466,48 @@ export const PIPELINES: Record<RunAction, StepDefinition[]> = {
   ],
 };
 
+/** Sets a website up: see `SiteSetup`. Its address is not public yet. */
+const SITE_SETUP_STEP: StepDefinition = {
+  key: "siteSetup",
+  label: "Setting up your site",
+  internalLabel:
+    "Create the site, our owner account, the Customer role and the customer's invitation through the site's Manager API, on its public address",
+};
+
+/** Puts the template chosen in the wizard on the new site. */
+const FIRST_TEMPLATE_STEP: StepDefinition = {
+  key: "firstTemplate",
+  label: "Adding your template",
+  internalLabel:
+    "Import the chosen template into the new site through its Manager API. A failure does not fail the run: the customer can try again from their dashboard",
+};
+
+/**
+ * The steps of one run. Deploying or redeploying a product that sets its
+ * site up does so once the address is routed: Fedier reaches the site's
+ * Manager API on its public address, the same from production and from a
+ * development machine. A fresh site cannot be claimed meanwhile: its browser
+ * setup is off and the Manager API needs the site's token.
+ */
+export function pipelineFor(
+  action: RunAction,
+  siteSetup: SiteSetup | null | undefined,
+  /** A template was chosen and is not on the site yet. */
+  templateWaiting = false,
+): StepDefinition[] {
+  const steps = PIPELINES[action];
+  if (!siteSetup || (action !== "deploy" && action !== "redeploy")) {
+    return steps;
+  }
+  const at = steps.findIndex((step) => step.key === "route") + 1;
+  return [
+    ...steps.slice(0, at),
+    SITE_SETUP_STEP,
+    ...(templateWaiting && action === "deploy" ? [FIRST_TEMPLATE_STEP] : []),
+    ...steps.slice(at),
+  ];
+}
+
 export const ACTION_LABELS: Record<RunAction, string> = {
   erase: "Erase data",
   deploy: "Deploy",
@@ -458,6 +516,7 @@ export const ACTION_LABELS: Record<RunAction, string> = {
   turnOff: "Turn off",
   wipe: "Delete data",
   command: "Run command",
+  template: "Use template",
 };
 
 /**

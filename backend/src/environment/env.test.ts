@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   cloudflareTunnelId,
+  dokployStage,
   isDevelopmentBuild,
   midtransNotificationUrl,
   positiveNumber,
@@ -58,6 +59,24 @@ describe("isDevelopmentBuild", () => {
       "prod-development",
     ]) {
       assert.equal(isDevelopmentBuild(name), false, name);
+    }
+  });
+});
+
+describe("dokployStage", () => {
+  it("lets only a production build into production", () => {
+    for (const name of ["production", "Production", "prod", "prod-fedier"]) {
+      assert.equal(dokployStage(name), "production", name);
+    }
+    for (const name of [
+      "development",
+      "development-fedier",
+      "uat",
+      "test",
+      "productions",
+      "pre-production",
+    ]) {
+      assert.equal(dokployStage(name), "testing", name);
     }
   });
 });

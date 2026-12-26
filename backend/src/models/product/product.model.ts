@@ -1,6 +1,7 @@
 import { model, Schema } from "mongoose";
 import {
   DEPLOYMENT_TYPES,
+  SITE_SETUPS,
   DeploymentCommand,
   DeploymentDomain,
   DeploymentVariable,
@@ -9,6 +10,9 @@ import {
   ProductNotice,
   ProductDeployment,
   ProductInterface,
+  ProductTemplate,
+  ProductTemplateDemo,
+  ProductTemplateFile,
   ProductVariant,
   VARIABLE_VISIBILITIES,
   VariantDeployment,
@@ -60,6 +64,7 @@ const deploymentSchema = new Schema<ProductDeployment>(
     variables: { type: [variableSchema], default: [] },
     domains: { type: [domainSchema], default: [] },
     commands: { type: [commandSchema], default: [] },
+    siteSetup: { type: String, enum: [...SITE_SETUPS, null], default: null },
   },
   { _id: false },
 );
@@ -87,6 +92,41 @@ const variantSchema = new Schema<ProductVariant>(
     deployment: { type: variantDeploymentSchema, default: null },
     // Legacy: read only while `deployment` is null.
     composeFile: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+const templateSchema = new Schema<ProductTemplate>(
+  {
+    categoryIds: {
+      type: [{ type: Schema.Types.ObjectId, ref: "TemplateCategory" }],
+      default: [],
+    },
+    version: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const templateFileSchema = new Schema<ProductTemplateFile>(
+  {
+    fileId: { type: Schema.Types.ObjectId, required: true },
+    name: { type: String, required: true },
+    sizeBytes: { type: Number, required: true },
+    uploadedAt: { type: Date, required: true },
+    siteName: { type: String, default: null },
+    pageCount: { type: Number, required: true },
+    pictureCount: { type: Number, required: true },
+    warnings: { type: [String], default: [] },
+  },
+  { _id: false },
+);
+
+const templateDemoSchema = new Schema<ProductTemplateDemo>(
+  {
+    slug: { type: String, default: null },
+    buildId: { type: Schema.Types.ObjectId, default: null },
+    builtAt: { type: Date, default: null },
+    error: { type: String, default: null },
   },
   { _id: false },
 );
@@ -161,6 +201,18 @@ const productSchema = new Schema<ProductInterface>(
       type: String,
       default: null,
     },
+    template: {
+      type: templateSchema,
+      default: null,
+    },
+    templateFile: {
+      type: templateFileSchema,
+      default: null,
+    },
+    templateDemo: {
+      type: templateDemoSchema,
+      default: null,
+    },
     showOnPricingPage: {
       type: Boolean,
       required: true,
@@ -178,6 +230,15 @@ const productSchema = new Schema<ProductInterface>(
     },
   },
   { timestamps: true },
+);
+
+// One demo per address.
+productSchema.index(
+  { "templateDemo.slug": 1 },
+  {
+    unique: true,
+    partialFilterExpression: { "templateDemo.slug": { $type: "string" } },
+  },
 );
 
 export const ProductModel = model<ProductInterface>("Product", productSchema);

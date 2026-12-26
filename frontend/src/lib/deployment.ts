@@ -15,6 +15,7 @@ export type DeploymentState =
   | 'restarting'
   | 'erasing'
   | 'runningCommand'
+  | 'applyingTemplate'
   | 'failed'
 
 export type RunAction =
@@ -28,6 +29,8 @@ export type RunAction =
   | 'wipe'
   /** Runs one of the product's commands in the running service. */
   | 'command'
+  /** Puts a website template on a running website. */
+  | 'template'
 export type RunStatus = 'running' | 'succeeded' | 'failed'
 export type StepStatus = 'pending' | 'running' | 'done' | 'failed'
 
@@ -51,6 +54,17 @@ export type DeploymentRun = {
   automatic: boolean
   /** Command runs only: the label of the command that ran. */
   commandLabel: string | null
+  /** Template runs only. */
+  template: {
+    /** Null for the blank site. */
+    id: string | null
+    name: string
+    target: 'branch' | 'main'
+    /** The branch it is in, once made. */
+    branchName: string | null
+    /** Why it failed, for the customer. */
+    problem: string | null
+  } | null
   steps: RunStep[]
 }
 
@@ -109,8 +123,93 @@ export type DeploymentVariant = {
   next: (VariantRef & { startsAt: string }) | null
 }
 
+/** One of the user's websites, of the website product. */
+export type DeploymentSite = {
+  /** 0 for the first website. */
+  slot: number
+  /** ${SITE}: what its name in Dokploy and its folders are made of. */
+  name: string
+  /** Never turned on yet. */
+  draft: boolean
+  /** Its subdomain: the one the customer chose, or the default. */
+  address: string
+  defaultAddress: string
+  /** What every address ends with, e.g. "example.com"; empty when unset. */
+  domain: string
+  /** The customer's own domain it runs on instead, or null. */
+  customDomain: string | null
+  /** Whether the product lets customers choose an address. */
+  canChooseAddress: boolean
+  /** When the customer may change it again; null when they may now. */
+  nextAddressChangeAt: string | null
+}
+
+/**
+ * A deployment API path for one of the user's websites: `?slot=` added for
+ * any but the first (0), which is also every other product's.
+ */
+export function withSlot(path: string, slot: number | undefined): string {
+  return slot ? `${path}?slot=${slot}` : path
+}
+
+/**
+ * One deployment in a URL or a key: the product id, then ".<slot>" for a
+ * website after the first, e.g. "64f…a1" or "64f…a1.2".
+ */
+export function deploymentRef(productId: string, slot: number): string {
+  return slot ? `${productId}.${slot}` : productId
+}
+
+export function parseDeploymentRef(ref: string): {
+  productId: string
+  slot: number
+} {
+  const [productId, rawSlot] = ref.split('.')
+  const slot = Number(rawSlot)
+  return {
+    productId,
+    slot: Number.isInteger(slot) && slot > 0 ? slot : 0,
+  }
+}
+
+/** A deployment's ref, from the deployment itself. */
+export function refOf(deployment: Deployment): string {
+  return deploymentRef(deployment.product.id, deployment.slot)
+}
+
+/** The card title: the website's address for a website, else the product. */
+/** What a service is called: a website by its address, else its product. */
+export function deploymentName(deployment: Deployment): string {
+  const { site, product } = deployment
+  return site ? (site.customDomain ?? site.address) : product.name
+}
+
+export function deploymentTitle(deployment: Deployment): string {
+  return deployment.site
+    ? `${deployment.product.name} · ${deploymentName(deployment)}`
+    : deployment.product.name
+}
+
 export type Deployment = {
   product: ProductSummary
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
+  /** Website products only. */
+  site: DeploymentSite | null
+  /** Websites only: the template it starts with; null for a blank site. */
+  template: {
+    id: string
+    name: string
+    /** waiting: put on the site when it is first turned on. */
+    status: 'waiting' | 'applied' | 'failed'
+    owned: boolean
+    /** Website and template are paid, not turned on yet: it can't change. */
+    locked: boolean
+    /** Why it failed, for the customer. */
+    problem: string | null
+  } | null
   /** The product's rules and disclaimers. */
   notices: ProductNotice[]
   entitled: boolean
@@ -236,6 +335,8 @@ export type DeploymentSyncDomain = {
 export type DeploymentSyncItem = {
   user: { id: string; email: string }
   product: { id: string; name: string }
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
   /** "skipped": a run was in progress, so it was left alone. */
   outcome: 'unchanged' | 'changed' | 'skipped' | 'failed'
   from: DeploymentState
@@ -259,12 +360,7 @@ export type DeploymentSync = {
 
 /** What an admin can do to many deployments at once. */
 export type BulkAction =
-  | 'turnOn'
-  | 'restart'
-  | 'redeploy'
-  | 'turnOff'
-  | 'erase'
-  | 'update'
+  'turnOn' | 'restart' | 'redeploy' | 'turnOff' | 'erase' | 'update'
 
 export const BULK_ACTION_LABELS: Record<BulkAction, string> = {
   get turnOn() {
@@ -293,6 +389,7 @@ export const MAX_BULK_TARGETS = 100
 export type DeploymentBulkItem = {
   user: { id: string; email: string | null }
   product: { id: string; name: string | null }
+  slot: number
   /** skipped: nothing to do or busy. refused: a check said no. */
   outcome: 'started' | 'skipped' | 'refused'
   run: RunAction | null
@@ -334,6 +431,7 @@ export const BUSY_STATES: DeploymentState[] = [
   'restarting',
   'erasing',
   'runningCommand',
+  'applyingTemplate',
 ]
 
 export const STATE_LABELS: Record<DeploymentState, string> = {
@@ -360,6 +458,9 @@ export const STATE_LABELS: Record<DeploymentState, string> = {
   },
   get runningCommand() {
     return m.dep_state_running_command()
+  },
+  get applyingTemplate() {
+    return m.dep_state_applying_template()
   },
   get failed() {
     return m.dep_state_failed()
@@ -388,6 +489,9 @@ export const RUN_ACTION_LABELS: Record<RunAction, string> = {
   get command() {
     return m.dep_action_command()
   },
+  get template() {
+    return m.dep_action_template()
+  },
 }
 
 /** What each action does, in the customer's words. */
@@ -412,6 +516,9 @@ export const RUN_ACTION_HINTS: Record<RunAction, string> = {
   },
   get command() {
     return m.dep_hint_command()
+  },
+  get template() {
+    return m.dep_hint_template()
   },
 }
 

@@ -1,0 +1,42 @@
+# The demo maker, for development: a private Instatic that turns a website
+# template's ZIP into its demo pages. In production the same service is in
+# the main docker-compose.yml. It keeps nothing: Fedier sets it up again
+# after every restart.
+#
+#   docker compose -f deploy/template-renderer/docker-compose.yml up -d
+name: oursolution-template-renderer
+
+services:
+  template-renderer:
+    # The same image as customers' websites (deploy/instatic).
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.11
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        INSTATIC_SECRET_KEY="$$(head -c 32 /dev/urandom | base64)"
+        export INSTATIC_SECRET_KEY
+        exec bun run server/index.ts
+    environment:
+      PORT: 3001
+      DATABASE_URL: sqlite:/app/data/cms.db
+      UPLOADS_DIR: /app/uploads
+      STATIC_DIR: /app/dist
+      RUNTIME_CACHE_DIR: /app/data/runtime-cache
+      # Must be exactly TEMPLATE_RENDERER_URL in the backend.
+      PUBLIC_ORIGIN: http://localhost:3901
+    # Only this machine can reach it.
+    ports:
+      - 127.0.0.1:3901:3001
+    tmpfs:
+      - /app/data:uid=1000,gid=1000
+      - /app/uploads:uid=1000,gid=1000
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+          pids: 200

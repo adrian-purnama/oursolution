@@ -1,18 +1,27 @@
 import { Router } from "express";
 import { requireAdmin } from "../../middleware/requireAdmin";
 import { requireUser } from "../../middleware/requireUser";
-import { uploadSingleImage } from "../../middleware/uploadImage";
+import {
+  uploadSingleFile,
+  uploadSingleImage,
+} from "../../middleware/uploadImage";
+import { MAX_TEMPLATE_FILE_BYTES } from "../../models/product/product.interface";
+import { MAX_PLUGIN_FILE_BYTES } from "../../models/websitePlugin/websitePlugin.interface";
 import { AutoRenewalController } from "../autoRenewal/autoRenewal.controller";
 import { BroadcastController } from "../broadcast/broadcast.controller";
 import { CustomAppController } from "../customApp/customApp.controller";
 import { DeploymentController } from "../deployment/deployment.controller";
+import { DomainAdminController } from "../domain/domain.controller";
 import { DokployController } from "../dokploy/dokploy.controller";
+import { EmailAdminController } from "../email/emailAdmin.controller";
 import { PaymentController } from "../payment/payment.controller";
 import { ProductController } from "../product/product.controller";
 import { PurchaseController } from "../purchase/purchase.controller";
 import { RedeemCodeController } from "../redeemCode/redeemCode.controller";
+import { TemplateCategoryController } from "../templateCategory/templateCategory.controller";
 import { TicketController } from "../ticket/ticket.controller";
 import { UserProductController } from "../userProduct/userProduct.controller";
+import { WebsitePluginController } from "../websitePlugin/websitePlugin.controller";
 import { MAX_TICKET_IMAGE_BYTES } from "../../utils/ticketImage";
 import { AdminController } from "./admin.controller";
 
@@ -29,6 +38,11 @@ const redeemCodeController = new RedeemCodeController();
 const broadcastController = new BroadcastController();
 const autoRenewalController = new AutoRenewalController();
 const customAppController = new CustomAppController();
+const templateCategoryController = new TemplateCategoryController();
+const websitePluginController = new WebsitePluginController("admin");
+const domainController = new DomainAdminController();
+const mailController = new EmailAdminController();
+const uploadPlugin = uploadSingleFile("file", MAX_PLUGIN_FILE_BYTES, "The ZIP");
 
 // Everything under /admin is admin-only.
 router.use(requireUser, requireAdmin);
@@ -56,11 +70,39 @@ router.post(
   uploadSingleImage("file"),
   productController.addImage,
 );
+router.post(
+  "/products/:id/template-file",
+  uploadSingleFile("file", MAX_TEMPLATE_FILE_BYTES, "The ZIP"),
+  productController.setTemplateFile,
+);
+router.get("/products/:id/template-file", productController.getTemplateFile);
+router.post(
+  "/products/:id/template-demo",
+  productController.rebuildTemplateDemo,
+);
 router.put("/products/:id/images/order", productController.reorderImages);
 router.delete("/products/:id/images/:imageId", productController.removeImage);
 router.delete("/products/:id", productController.remove);
 router.post("/products/:id/restore", productController.restore);
 router.delete("/products/:id/permanent", productController.removePermanently);
+
+router.get("/template-categories", templateCategoryController.list);
+router.post("/template-categories", templateCategoryController.create);
+router.patch("/template-categories/:id", templateCategoryController.update);
+router.delete("/template-categories/:id", templateCategoryController.remove);
+
+router.get("/plugins", websitePluginController.list);
+router.post("/plugins", uploadPlugin, websitePluginController.upload);
+router.post("/plugins/check", uploadPlugin, websitePluginController.check);
+router.patch("/plugins/:id", websitePluginController.update);
+router.delete("/plugins/:id", websitePluginController.remove);
+router.post("/plugins/:id/roll-out", websitePluginController.rollOut);
+router.post(
+  "/plugins/:id/image",
+  uploadSingleImage("file"),
+  websitePluginController.setImage,
+);
+router.delete("/plugins/:id/image", websitePluginController.removeImage);
 
 router.get("/dokploy/projects", dokployController.listProjects);
 router.get("/dokploy/projects/:projectId", dokployController.getProject);
@@ -103,6 +145,63 @@ router.post(
   "/users/:id/deployments/:productId/commands/:commandId",
   deploymentController.runCommand,
 );
+router.get(
+  "/users/:id/deployments/:productId/address-check",
+  deploymentController.checkAddress,
+);
+router.put(
+  "/users/:id/deployments/:productId/address",
+  deploymentController.changeAddress,
+);
+router.post(
+  "/users/:id/deployments/:productId/website-owner-link",
+  deploymentController.websiteOwnerLink,
+);
+
+// The plugins on one website, asked of the website itself.
+const sitePlugins = "/users/:id/deployments/:productId/plugins";
+router.get(sitePlugins, websitePluginController.onSite);
+router.post(sitePlugins, websitePluginController.install);
+router.patch(`${sitePlugins}/:key`, websitePluginController.setEnabled);
+router.delete(`${sitePlugins}/:key`, websitePluginController.uninstall);
+router.put(`${sitePlugins}/:key/assigned`, websitePluginController.assign);
+router.get(`${sitePlugins}/:key/settings`, websitePluginController.settings);
+router.put(
+  `${sitePlugins}/:key/settings`,
+  websitePluginController.saveSettings,
+);
+
+// Domain names: what the team has to do, and what they sell for.
+router.get("/domains", domainController.list);
+router.get("/domains/settings", domainController.settings);
+router.put("/domains/settings", domainController.saveSettings);
+router.get("/domains/prices", domainController.listPrices);
+router.post("/domains/prices", domainController.checkPrice);
+router.patch("/domains/prices/:id", domainController.setPrice);
+router.post("/domains/prices/:id/refresh", domainController.refreshPrice);
+router.delete("/domains/prices/:id", domainController.removePrice);
+router.put("/domains/:id/name", domainController.changeName);
+router.put("/domains/:id/purchase", domainController.saveBought);
+router.post("/domains/:id/renewed", domainController.saveRenewed);
+router.post("/domains/:id/cloudflare", domainController.retryCloudflare);
+router.post("/domains/:id/activate", domainController.activate);
+router.post("/domains/:id/cancel", domainController.cancelOrder);
+
+// Customers' email: prices, and every domain with its mailboxes.
+const mailbox = "/mail/:id/mailboxes/:localPart";
+router.get("/mail", mailController.list);
+router.get("/mail/settings", mailController.settings);
+router.put("/mail/settings", mailController.saveSettings);
+router.get("/mail/:id", mailController.get);
+router.post("/mail/:id/check", mailController.check);
+router.put("/mail/:id/paused", mailController.setPaused);
+router.put("/mail/:id/plan", mailController.setPlan);
+router.put("/mail/:id/paid-until", mailController.setPaidUntil);
+router.get("/mail/:id/mailboxes", mailController.mailboxes);
+router.post("/mail/:id/mailboxes", mailController.createMailbox);
+router.patch(mailbox, mailController.updateMailbox);
+router.delete(mailbox, mailController.removeMailbox);
+router.post(`${mailbox}/reset-password`, mailController.resetPassword);
 
 router.get("/tickets", ticketController.listAll);
 router.get("/tickets/:id", ticketController.getAny);

@@ -8,6 +8,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import type { UserRole } from '#/lib/adminUser'
+import type { PostalAddress } from '#/lib/address'
 import type { ApiResponseDto } from '#/lib/api'
 import { API_BASE_URL, TOKEN_STORAGE_KEY } from '#/lib/config'
 import type { ProductSummary } from '#/lib/product'
@@ -19,6 +20,12 @@ export interface AuthUser {
   products: ProductSummary[]
   /** True when a Google account can sign this user in. */
   googleLinked: boolean
+  /** Asked when setting up a website; null until given. */
+  fullName: string | null
+  /** E.164, e.g. +6281234567890; null until given. */
+  phone: string | null
+  /** Given when buying a domain, or on the profile. */
+  address: PostalAddress | null
 }
 
 interface AuthContextValue {
@@ -94,6 +101,10 @@ async function fetchValidatedUser(): Promise<AuthUser | null> {
       role: body.data.role === 'admin' ? 'admin' : 'user',
       products: body.data.products,
       googleLinked: body.data.googleLinked === true,
+      fullName:
+        typeof body.data.fullName === 'string' ? body.data.fullName : null,
+      phone: typeof body.data.phone === 'string' ? body.data.phone : null,
+      address: body.data.address ?? null,
     }
   } catch {
     return null

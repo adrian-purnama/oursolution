@@ -7,6 +7,7 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react'
+import WorkflowVisual from '#/components/services/WorkflowVisual'
 import type { OfferingSlug } from '#/lib/offerings'
 import { m } from '#/paraglide/messages'
 
@@ -27,8 +28,12 @@ export default function OfferingVisual({ slug }: { slug: OfferingSlug }) {
     <div aria-hidden className="relative mx-auto w-full max-w-md select-none">
       {slug === 'website' ? (
         <SearchVisual />
+      ) : slug === 'umkm-catalog' ? (
+        <CatalogVisual />
       ) : slug === 'web-store' ? (
         <StoreVisual />
+      ) : slug === 'business-automation' ? (
+        <WorkflowVisual />
       ) : (
         <DashboardVisual />
       )}
@@ -135,38 +140,62 @@ function SearchVisual() {
   )
 }
 
+const PRODUCTS = [
+  { from: '#ffb020', to: '#f97316', price: 'Rp 125.000' },
+  { from: '#7fa8ff', to: '#035bfe', price: 'Rp 89.000' },
+  { from: '#5eead4', to: '#16a34a', price: 'Rp 160.000' },
+  { from: '#fda4af', to: '#ef4444', price: 'Rp 75.000' },
+]
+
+/** The product tiles shared by the catalogue and the store. */
+function ProductGrid() {
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {PRODUCTS.map(({ from, to, price }) => (
+        <div
+          key={price}
+          className="rounded-xl border border-[var(--line)] p-2.5"
+        >
+          <div
+            className="mb-2.5 flex aspect-[4/3] items-center justify-center rounded-lg"
+            style={{
+              backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
+            }}
+          >
+            <ShoppingBag className="size-7 text-white/90" />
+          </div>
+          <div className="mb-1.5 h-2 w-3/4 rounded-full bg-[var(--line)]" />
+          <span className="text-xs font-semibold text-[var(--ink)]">
+            {price}
+          </span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Product tiles with an order-on-WhatsApp button instead of a checkout. */
+function CatalogVisual() {
+  return (
+    <div className={`${card} p-5 sm:p-6`}>
+      <ProductGrid />
+      <div
+        className="mt-4 flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold text-[var(--navy)]"
+        style={{ backgroundColor: '#25D366' }}
+      >
+        <MessageCircle className="size-4.5" />
+        {m.mock_order_whatsapp()}
+      </div>
+    </div>
+  )
+}
+
 /** Product tiles, a checkout and a new-order toast. */
 function StoreVisual() {
-  const products = [
-    { from: '#ffb020', to: '#f97316', price: 'Rp 125.000' },
-    { from: '#7fa8ff', to: '#035bfe', price: 'Rp 89.000' },
-    { from: '#5eead4', to: '#16a34a', price: 'Rp 160.000' },
-    { from: '#fda4af', to: '#ef4444', price: 'Rp 75.000' },
-  ]
   return (
     <>
       <div className={`${card} p-5 sm:p-6`}>
-        <div className="grid grid-cols-2 gap-3">
-          {products.map(({ from, to, price }) => (
-            <div
-              key={price}
-              className="rounded-xl border border-[var(--line)] p-2.5"
-            >
-              <div
-                className="mb-2.5 flex aspect-[4/3] items-center justify-center rounded-lg"
-                style={{
-                  backgroundImage: `linear-gradient(135deg, ${from}, ${to})`,
-                }}
-              >
-                <ShoppingBag className="size-7 text-white/90" />
-              </div>
-              <div className="mb-1.5 h-2 w-3/4 rounded-full bg-[var(--line)]" />
-              <span className="text-xs font-semibold text-[var(--ink)]">
-                {price}
-              </span>
-            </div>
-          ))}
-        </div>
+        <ProductGrid />
 
         <div className="mt-4 rounded-xl bg-[var(--surface)] p-4">
           <div className="mb-3 flex items-center justify-between text-sm">

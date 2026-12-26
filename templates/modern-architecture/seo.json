@@ -1,0 +1,76 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#dde1e2"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-modern-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-modern-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Cardle Row",
+      "image": "/uploads/<id>-modern-share.jpg",
+      "imageAlt": "Cardboard model of a house on a grey slope with bright pink garden steps"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Cardle Row, architects who build it in cardboard first",
+    "description": "Architects for houses, renovations, interiors and small work spaces. See the model, the price and the dates before anyone starts to build.",
+    "openGraph": {
+      "title": "Cardle Row, architects who build it in cardboard first",
+      "description": "Architects for houses, renovations, interiors and small work spaces. See the model, the price and the dates before anyone starts to build."
+    }
+  },
+  "projects": {
+    "title": "Projects | Cardle Row",
+    "description": "Houses, renovations, interiors and work spaces as models you can open, with plans, floor area, building cost and time on site.",
+    "openGraph": {
+      "title": "Projects | Cardle Row",
+      "description": "Houses, renovations, interiors and work spaces as models you can open, with plans, floor area, building cost and time on site."
+    }
+  },
+  "process": {
+    "title": "Process and fees | Cardle Row",
+    "description": "Five phases from survey to keys, how long each one takes, what you get, what our fee is and what is not included.",
+    "openGraph": {
+      "title": "Process and fees | Cardle Row",
+      "description": "Five phases from survey to keys, how long each one takes, what you get, what our fee is and what is not included."
+    }
+  },
+  "studio": {
+    "title": "Studio | Cardle Row",
+    "description": "A small architecture studio that works in cardboard. Who does what, how we work with you and what we leave to others.",
+    "openGraph": {
+      "title": "Studio | Cardle Row",
+      "description": "A small architecture studio that works in cardboard. Who does what, how we work with you and what we leave to others."
+    }
+  },
+  "contact": {
+    "title": "Contact | Cardle Row",
+    "description": "Book a free first talk with the architects, find the studio and see the opening hours.",
+    "openGraph": {
+      "title": "Contact | Cardle Row",
+      "description": "Book a free first talk with the architects, find the studio and see the opening hours."
+    }
+  },
+  "404": {
+    "title": "Nothing built here | Cardle Row",
+    "description": "This page does not exist.",
+    "robots": "noindex"
+  }
+}

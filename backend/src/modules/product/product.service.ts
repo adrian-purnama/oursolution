@@ -4,6 +4,12 @@ import {
   publicFileUrl,
   updatePublicFile,
 } from "../../buckets/publicBucket";
+import {
+  deleteTemplateFile,
+  openTemplateDownload,
+  uploadTemplateFile,
+} from "../../buckets/templateBucket";
+import { templateDemoService } from "../templateDemo/templateDemo.service";
 import type {
   CreateProductDto,
   PricingProductOutDto,
@@ -20,6 +26,7 @@ import {
   type DeploymentVariable,
   type ProductInterface,
   type ProductNotice,
+  type ProductTemplateFile,
   type ProductVariant,
 } from "../../models/product/product.interface";
 import { ProductModel } from "../../models/product/product.model";
@@ -28,6 +35,12 @@ import { PurchaseModel } from "../../models/purchase/purchase.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { env } from "../../environment/env";
 import { normalizeImage } from "../../utils/image";
+import {
+  draftEntries,
+  dropUnusedMedia,
+  HIDDEN_FROM_SEARCH,
+  readSiteBundle,
+} from "../../utils/siteBundle";
 import { CustomAppModel } from "../../models/customApp/customApp.model";
 import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { RedeemCodeModel } from "../../models/redeemCode/redeemCode.model";
@@ -39,6 +52,7 @@ import {
   type VariantHost,
 } from "./product.variants";
 import { UserError } from "../../utils/userError";
+import { templateCategoryService } from "../templateCategory/templateCategory.service";
 
 export type ProductDoc = HydratedDocument<ProductInterface>;
 
@@ -47,6 +61,22 @@ export class ProductNotFoundError extends UserError {
     super("Product not found", 404);
   }
 }
+
+/** Only one product hosts websites: the one the website wizard sells. */
+export class WebsiteHostingTakenError extends UserError {
+  constructor(holder: string) {
+    super(
+      `Only one product can host websites, and "${holder}" already does. Turn website hosting off there first.`,
+      409,
+    );
+  }
+}
+
+/** Products that host websites and are not deleted. */
+const WEBSITE_HOSTING = {
+  "deployment.siteSetup": { $ne: null },
+  deletedAt: null,
+} as const;
 
 /** Plain copies: products saved before notices existed have none. */
 export function noticesOf(product: ProductDoc): ProductNotice[] {
@@ -132,6 +162,7 @@ export function toPricingProductOut(
     currency: intl ? "USD" : "IDR",
     price: prices.length > 0 ? Math.min(...prices) : null,
     variants,
+    website: isWebsite(product),
   };
 }
 
@@ -217,15 +248,62 @@ export function toProductOut(product: ProductDoc): ProductOutDto {
           name: product.deployment.name,
           composeFile: product.deployment.composeFile,
           ...deploymentListsOf(product.deployment),
+          siteSetup: product.deployment.siteSetup ?? null,
         }
       : null,
     variantName: product.variantName ?? "",
     variantSpecs: product.variantSpecs ?? "",
     variants: variantListOf(product),
     accessUrl: product.accessUrl,
+    template: product.template
+      ? {
+          categoryIds: (product.template.categoryIds ?? []).map(String),
+          version: product.template.version,
+        }
+      : null,
+    templateFile: product.templateFile
+      ? {
+          name: product.templateFile.name,
+          sizeBytes: product.templateFile.sizeBytes,
+          uploadedAt: product.templateFile.uploadedAt.toISOString(),
+          siteName: product.templateFile.siteName,
+          pageCount: product.templateFile.pageCount,
+          pictureCount: product.templateFile.pictureCount,
+          warnings: [...product.templateFile.warnings],
+        }
+      : null,
+    templateDemo: product.templateDemo
+      ? {
+          slug: product.templateDemo.slug,
+          builtAt: product.templateDemo.builtAt?.toISOString() ?? null,
+          error: product.templateDemo.error,
+        }
+      : null,
     showOnPricingPage: product.showOnPricingPage,
     deletedAt: product.deletedAt?.toISOString() ?? null,
   };
+}
+
+/** A template customers may buy must have the site they pay for. */
+function assertTemplateReady(
+  product: Pick<ProductInterface, "template" | "showOnPricingPage">,
+  file: Pick<ProductTemplateFile, "warnings"> | null,
+): void {
+  if (!product.template || !product.showOnPricingPage) return;
+  if (!file) {
+    throw new Error("Upload the template's ZIP before marking it ready");
+  }
+  // Every site made from it would stay out of Google too.
+  if (file.warnings.includes(HIDDEN_FROM_SEARCH)) {
+    throw new Error(
+      "This template hides itself from Google, and so would every site made from it. Remove noindex, publish, export again and upload the new ZIP",
+    );
+  }
+}
+
+/** A website: a product whose deploys set up an Instatic site. */
+export function isWebsite(product: Pick<ProductDoc, "deployment">): boolean {
+  return product.deployment?.siteSetup === "instatic";
 }
 
 export function toProductSummary(product: ProductDoc): ProductSummaryDto {
@@ -235,6 +313,8 @@ export function toProductSummary(product: ProductDoc): ProductSummaryDto {
     kind: product.kind,
     color: product.color,
     imageUrl: coverUrl(product),
+    website: isWebsite(product),
+    websiteTemplate: Boolean(product.template),
   };
 }
 
@@ -366,6 +446,8 @@ export class ProductService {
     const products = await ProductModel.find({
       showOnPricingPage: true,
       deletedAt: null,
+      // Templates are not hosting: they get their own gallery.
+      template: null,
     })
       .sort({ priceIdr: 1, name: 1 })
       .exec();
@@ -384,9 +466,36 @@ export class ProductService {
       _id: id,
       showOnPricingPage: true,
       deletedAt: null,
+      template: null,
     }).exec();
     if (!product) throw new ProductNotFoundError();
     return toPricingProductOut(product, region);
+  }
+
+  /**
+   * Public: the website hosting product, as the website wizard sells it.
+   * Null when no product hosts websites.
+   */
+  async getWebsite(
+    region: BillingRegion = "ID",
+  ): Promise<PricingProductOutDto | null> {
+    const product = await ProductModel.findOne(WEBSITE_HOSTING).exec();
+    return product ? toPricingProductOut(product, region) : null;
+  }
+
+  /** Refuses a second website hosting product. */
+  private async assertOnlyWebsite(
+    product: Pick<ProductDoc, "deployment">,
+    id?: string,
+  ): Promise<void> {
+    if (!isWebsite(product)) return;
+    const holder = await ProductModel.findOne({
+      ...WEBSITE_HOSTING,
+      ...(id ? { _id: { $ne: id } } : {}),
+    })
+      .select("name")
+      .exec();
+    if (holder) throw new WebsiteHostingTakenError(holder.name);
   }
 
   async get(id: string): Promise<ProductDoc> {
@@ -404,6 +513,11 @@ export class ProductService {
 
   async create(input: CreateProductDto): Promise<ProductOutDto> {
     const variants = fitVariants(input, env.deployDomain ?? undefined);
+    await this.assertOnlyWebsite(input);
+    assertTemplateReady(input, null);
+    await templateCategoryService.assertExist(
+      input.template?.categoryIds ?? [],
+    );
     let product: ProductDoc;
     try {
       product = await ProductModel.create({ ...input, variants });
@@ -416,7 +530,21 @@ export class ProductService {
   async update(id: string, patch: UpdateProductDto): Promise<ProductOutDto> {
     const product = await this.get(id);
     const before = variantListOf(product);
+    if (
+      patch.template !== undefined &&
+      Boolean(patch.template) !== Boolean(product.template)
+    ) {
+      throw new Error("Whether a product is a template cannot be changed");
+    }
+    if (patch.template) {
+      await templateCategoryService.assertExist(patch.template.categoryIds);
+    }
     product.set(patch);
+    // Only when it matters, so an old template on sale can still be renamed.
+    if (patch.showOnPricingPage) {
+      assertTemplateReady(product, product.templateFile);
+    }
+    if (!product.deletedAt) await this.assertOnlyWebsite(product, product.id);
     const variants = variantListOf(product);
     const host: VariantHost = {
       kind: product.kind,
@@ -495,11 +623,13 @@ export class ProductService {
     if (product.images.length >= MAX_PRODUCT_IMAGES) throw new Error(full);
     // Re-encoding strips anything that is not pixel data (scripts in SVG,
     // polyglot files) and ignores the client-supplied content type.
-    const image = await normalizeImage(buffer);
+    const image = await normalizeImage(buffer, {
+      screenshot: Boolean(product.template),
+    });
 
     await updatePublicFile({
       buffer: image.buffer,
-      filename: `product-${product.id}.png`,
+      filename: `product-${product.id}.${image.contentType.split("/")[1]}`,
       contentType: image.contentType,
       metadata: { kind: "productImage", productId: product.id },
       onReplace: async (newId, session) => {
@@ -545,6 +675,86 @@ export class ProductService {
     return toProductOut(await this.get(id));
   }
 
+  /** Upload or replace a template's site export, and make its demo. */
+  async setTemplateFile(
+    id: string,
+    uploaded: Buffer,
+    originalName: string,
+  ): Promise<ProductOutDto> {
+    const product = await this.get(id);
+    if (!product.template) throw new Error("This product is not a template");
+    let buffer = uploaded;
+    let summary = readSiteBundle(buffer);
+    assertTemplateReady(product, summary);
+    // A branch's export is all drafts, which a new site would not show.
+    const entries = draftEntries(buffer);
+    const published =
+      entries && (await templateDemoService.publish(buffer, entries));
+    buffer = dropUnusedMedia(published || buffer);
+    summary = readSiteBundle(buffer);
+    assertTemplateReady(product, summary);
+    const name = originalName.slice(-120);
+
+    const { id: fileId } = await uploadTemplateFile({
+      buffer,
+      filename: name,
+      productId: product._id,
+    });
+    let before: ProductDoc | null;
+    try {
+      // The old product back, so its file goes even when two uploads race.
+      before = await ProductModel.findOneAndUpdate(
+        { _id: product._id },
+        {
+          $set: {
+            templateFile: {
+              fileId,
+              name,
+              sizeBytes: buffer.length,
+              uploadedAt: new Date(),
+              ...summary,
+            },
+          },
+        },
+        { returnDocument: "before" },
+      ).exec();
+      if (!before) throw new ProductNotFoundError();
+    } catch (error) {
+      await deleteTemplateFile(fileId);
+      throw error;
+    }
+    if (before.templateFile) {
+      await deleteTemplateFile(before.templateFile.fileId);
+    }
+    await templateDemoService.build(await this.get(id), buffer);
+    return toProductOut(await this.get(id));
+  }
+
+  /** Make the demo again from the stored file, e.g. after it failed. */
+  async rebuildTemplateDemo(id: string): Promise<ProductOutDto> {
+    const zip = await this.readTemplateFile(id);
+    await templateDemoService.build(await this.get(id), zip);
+    return toProductOut(await this.get(id));
+  }
+
+  /** A template's site export, for an admin to download. */
+  async openTemplateFile(id: string) {
+    const { templateFile } = await this.get(id);
+    if (!templateFile) throw new UserError("No file uploaded yet", 404);
+    return {
+      name: templateFile.name,
+      stream: openTemplateDownload(templateFile.fileId),
+    };
+  }
+
+  /** The whole export, to put on a site or in a demo. */
+  async readTemplateFile(id: string): Promise<Buffer> {
+    const { stream } = await this.openTemplateFile(id);
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  }
+
   /** Hide a product everywhere new; existing owners keep it. Can be restored. */
   async softDelete(id: string, now: Date = new Date()): Promise<ProductOutDto> {
     const product = await this.get(id);
@@ -569,6 +779,7 @@ export class ProductService {
 
   async restore(id: string): Promise<ProductOutDto> {
     const product = await this.get(id);
+    await this.assertOnlyWebsite(product, product.id);
     product.deletedAt = null;
     await product.save();
     return toProductOut(product);
@@ -598,6 +809,10 @@ export class ProductService {
 
     await product.deleteOne();
     for (const image of product.images) await deletePublicFile(image);
+    if (product.templateFile) {
+      await deleteTemplateFile(product.templateFile.fileId);
+    }
+    if (product.templateDemo) await templateDemoService.remove(product._id);
   }
 }
 

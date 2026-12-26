@@ -1,0 +1,76 @@
+{
+ "404": {
+  "title": "Page not found | Lampblack Detailing",
+  "description": "This page is not here. Go back to the home page or see the packages.",
+  "robots": "noindex"
+ },
+ "language": "en",
+ "layout": {
+  "colorScheme": "dark",
+  "themeColors": [
+   {
+    "color": "#121b25"
+   }
+  ],
+  "favicon": {
+   "href": "/uploads/x-dark-favicon.svg",
+   "type": "image/svg+xml"
+  },
+  "links": [
+   {
+    "rel": "apple-touch-icon",
+    "href": "/uploads/x-dark-icon-180.png",
+    "sizes": "180x180"
+   }
+  ],
+  "openGraph": {
+   "type": "website",
+   "siteName": "Lampblack Detailing",
+   "image": "/uploads/x-dark-share.jpg",
+   "imageAlt": "A round lamp over a graphite blue car bonnet, with swirl marks around its reflection"
+  },
+  "twitter": {
+   "card": "summary_large_image"
+  }
+ },
+ "index": {
+  "title": "Lampblack Detailing: car washing, paint correction and ceramic coating",
+  "description": "Swirl marks polished out, paint coated, interiors cleaned. One car at a time at 12 Sample Street, Your City. Prices from $65.",
+  "openGraph": {
+   "title": "Lampblack Detailing: car washing, paint correction and ceramic coating",
+   "description": "Swirl marks polished out, paint coated, interiors cleaned. One car at a time at 12 Sample Street, Your City. Prices from $65."
+  }
+ },
+ "packages": {
+  "title": "Packages and prices by car size | Lampblack Detailing",
+  "description": "Hand wash, paint correction, ceramic coating and interior cleaning. What each takes, how long it lasts and what it costs for your car.",
+  "openGraph": {
+   "title": "Packages and prices by car size | Lampblack Detailing",
+   "description": "Hand wash, paint correction, ceramic coating and interior cleaning. What each takes, how long it lasts and what it costs for your car."
+  }
+ },
+ "workshop": {
+  "title": "The workshop and how we work | Lampblack Detailing",
+  "description": "One bay, one car, one lamp. We measure the paint, test one patch and wipe the oils off before we show you the result.",
+  "openGraph": {
+   "title": "The workshop and how we work | Lampblack Detailing",
+   "description": "One bay, one car, one lamp. We measure the paint, test one patch and wipe the oils off before we show you the result."
+  }
+ },
+ "aftercare": {
+  "title": "How to wash a car without swirl marks | Lampblack Detailing",
+  "description": "The first week after a coating, a wash that leaves no marks, and what to buy or leave in the shop.",
+  "openGraph": {
+   "title": "How to wash a car without swirl marks | Lampblack Detailing",
+   "description": "The first week after a coating, a wash that leaves no marks, and what to buy or leave in the shop."
+  }
+ },
+ "visit": {
+  "title": "Address, opening hours and booking | Lampblack Detailing",
+  "description": "12 Sample Street, Your City. Opening hours, how to get home without your car, and a form to book a day.",
+  "openGraph": {
+   "title": "Address, opening hours and booking | Lampblack Detailing",
+   "description": "12 Sample Street, Your City. Opening hours, how to get home without your car, and a form to book a day."
+  }
+ }
+}

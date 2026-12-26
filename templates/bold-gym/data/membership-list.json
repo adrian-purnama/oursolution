@@ -1,0 +1,131 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Memberships",
+  "slug": "membership-list",
+  "routeBase": "",
+  "singularLabel": "Membership",
+  "pluralLabel": "Memberships",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price"
+   },
+   {
+    "id": "period",
+    "type": "text",
+    "label": "Period"
+   },
+   {
+    "id": "commitment",
+    "type": "text",
+    "label": "Commitment"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Drop-in",
+   "price": "$18",
+   "period": "a class",
+   "note": "1 class",
+   "details": "That day, until we close",
+   "commitment": "None",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Ten visits",
+   "price": "$150",
+   "period": "for ten",
+   "note": "10 classes in six months",
+   "details": "On the days you visit",
+   "commitment": "None",
+   "home": false,
+   "sort": 20
+  },
+  {
+   "title": "Open gym",
+   "price": "$49",
+   "period": "a month",
+   "note": "None",
+   "details": "All open hours",
+   "commitment": "Month to month",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Two a week",
+   "price": "$95",
+   "period": "a month",
+   "note": "2 a week",
+   "details": "All open hours",
+   "commitment": "Month to month",
+   "home": true,
+   "sort": 40
+  },
+  {
+   "title": "Unlimited",
+   "price": "$135",
+   "period": "a month",
+   "note": "As many as you like",
+   "details": "All open hours",
+   "commitment": "Month to month",
+   "home": true,
+   "sort": 50
+  },
+  {
+   "title": "Unlimited, by the year",
+   "price": "$112",
+   "period": "a month",
+   "note": "As many as you like",
+   "details": "All open hours",
+   "commitment": "12 months",
+   "home": false,
+   "sort": 60
+  }
+ ]
+}

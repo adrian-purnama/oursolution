@@ -6,6 +6,7 @@ import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { Textarea } from '#/components/ui/textarea'
 import { apiFetch } from '#/lib/api'
+import { withSlot } from '#/lib/deployment'
 import type {
   Deployment,
   DeploymentChange,
@@ -55,12 +56,15 @@ function changeLine(change: DeploymentChange): string {
  */
 export default function DeploymentOverridesForm({
   url,
+  slot,
   overrides,
   variables,
   onSaved,
 }: {
   /** The deployment's admin URL, e.g. "/admin/users/:id/deployments/:productId". */
   url: string
+  /** Which of the customer's websites; 0 for other products. */
+  slot: number
   overrides: DeploymentOverrides
   /** The deployment's variables, with the values they run as. */
   variables: DeploymentVariable[]
@@ -142,13 +146,16 @@ export default function DeploymentOverridesForm({
   async function save(nextRows: Row[], nextCompose: string | null) {
     setSaving(true)
     try {
-      const response = await apiFetch<Deployment>(`${url}/overrides`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          env: payloadOf(nextRows),
-          composeFile: nextCompose,
-        }),
-      })
+      const response = await apiFetch<Deployment>(
+        withSlot(`${url}/overrides`, slot),
+        {
+          method: 'PUT',
+          body: JSON.stringify({
+            env: payloadOf(nextRows),
+            composeFile: nextCompose,
+          }),
+        },
+      )
       if (!response.success || !response.data) {
         toast.error(response.message || 'Failed to save the overrides')
         return
@@ -215,10 +222,10 @@ export default function DeploymentOverridesForm({
         <div>
           <h3 className="text-sm font-medium">Environment</h3>
           <p className={`text-xs ${hintClassName}`}>
-            The product's values, which you can override for this customer
-            only. Applies on the next deploy or redeploy.{' '}
-            <code>{'${USERNAME}'}</code> and the other built-ins work; write{' '}
-            <code>$$</code> for a dollar sign.
+            The product's values, which you can override for this customer only.
+            Applies on the next deploy or redeploy. <code>{'${USERNAME}'}</code>{' '}
+            and the other built-ins work; write <code>$$</code> for a dollar
+            sign.
           </p>
         </div>
 

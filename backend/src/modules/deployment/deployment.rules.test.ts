@@ -7,6 +7,7 @@ import {
   domainIssue,
   nextAllowedStart,
   mayBeRunning,
+  pipelineFor,
   shouldAutoTurnOff,
   syncedState,
   wipeBlocker,
@@ -360,6 +361,59 @@ describe("shouldAutoApplyVariant", () => {
     assert.equal(
       shouldAutoApplyVariant(true, "auto", run("redeploy", true, false)),
       true,
+    );
+  });
+});
+
+describe("pipelineFor", () => {
+  const keys = (steps: { key: string }[]) => steps.map((step) => step.key);
+
+  it("sets a website up once its address is routed, before it is checked", () => {
+    assert.deepEqual(keys(pipelineFor("deploy", "instatic")), [
+      "check",
+      "dokploy",
+      "route",
+      "siteSetup",
+      "ready",
+    ]);
+    assert.deepEqual(keys(pipelineFor("redeploy", "instatic")), [
+      "check",
+      "dokploy",
+      "route",
+      "siteSetup",
+      "ready",
+    ]);
+  });
+
+  it("adds the chosen template on a deploy only, once the site exists", () => {
+    assert.deepEqual(keys(pipelineFor("deploy", "instatic", true)), [
+      "check",
+      "dokploy",
+      "route",
+      "siteSetup",
+      "firstTemplate",
+      "ready",
+    ]);
+    assert.equal(
+      keys(pipelineFor("redeploy", "instatic", true)).includes("firstTemplate"),
+      false,
+    );
+  });
+
+  it("leaves other products and other actions as they are", () => {
+    assert.deepEqual(keys(pipelineFor("deploy", null)), [
+      "check",
+      "dokploy",
+      "route",
+      "ready",
+    ]);
+    assert.equal(
+      keys(pipelineFor("restart", "instatic")).includes("siteSetup"),
+      false,
+    );
+    assert.equal(
+      keys(pipelineFor("turnOff", "instatic")).includes("siteSetup"),
+      false,
     );
   });
 });

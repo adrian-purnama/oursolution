@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
+import WhatsAppButton from '#/components/WhatsAppButton'
 import { CONTACT_URL } from '#/lib/config'
 import { m } from '#/paraglide/messages'
 import { localizeHref } from '#/paraglide/runtime'
@@ -31,6 +32,7 @@ export default function FinalCta() {
                 {m.home_cta_primary()}
                 <ArrowRight className="size-4" aria-hidden />
               </a>
+              <WhatsAppButton className="h-11 border-white/20 bg-transparent text-white hover:border-white/50 hover:bg-transparent hover:text-white" />
               <Link
                 to="/pricing"
                 className="inline-flex h-11 items-center rounded-full border border-white/20 px-6 text-sm font-medium text-white no-underline transition hover:border-white/50"

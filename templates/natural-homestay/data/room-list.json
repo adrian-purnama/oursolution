@@ -1,0 +1,161 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Rooms",
+  "slug": "room-list",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price"
+   },
+   {
+    "id": "period",
+    "type": "text",
+    "label": "Price per"
+   },
+   {
+    "id": "sleeps",
+    "type": "text",
+    "label": "Sleeps"
+   },
+   {
+    "id": "beds",
+    "type": "text",
+    "label": "Beds"
+   },
+   {
+    "id": "size",
+    "type": "text",
+    "label": "Size"
+   },
+   {
+    "id": "bathroom",
+    "type": "text",
+    "label": "Bathroom"
+   },
+   {
+    "id": "view",
+    "type": "text",
+    "label": "View"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "photo2",
+    "type": "media",
+    "label": "Second photo",
+    "mediaKind": "image"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Valley room",
+   "featuredMedia": "media/natural-valley.webp",
+   "photo2": "media/natural-valley-2.webp",
+   "alt": "Double bed with a white quilt beside a tall window that looks over a green valley",
+   "price": "$92",
+   "period": "a night for two",
+   "sleeps": "2 guests",
+   "beds": "One double bed",
+   "size": "20 m² / 215 sq ft",
+   "bathroom": "Own bathroom, shower",
+   "view": "The valley, from the bed",
+   "note": "The one with the big window. Mist in the morning, farm lights at night.",
+   "details": "Our favourite, and usually the first to go. The bed faces the window, so you can open the shutters without getting up. There is an armchair for the evening.",
+   "home": true,
+   "sort": 1
+  },
+  {
+   "title": "Garden room",
+   "featuredMedia": "media/natural-garden.webp",
+   "photo2": "media/natural-garden-2.webp",
+   "alt": "Double bed with a carved headboard, white pillows and striped cushions",
+   "price": "$78",
+   "period": "a night for two",
+   "sleeps": "2 guests",
+   "beds": "One double, or two singles",
+   "size": "17 m² / 185 sq ft",
+   "bathroom": "Own bathroom, bath",
+   "view": "The vegetable garden",
+   "note": "The quietest room, at the back. The hens start around seven.",
+   "details": "At the back of the house, away from the terrace. The beds can be pushed together or pulled apart, just tell us which. It has the only bathtub.",
+   "home": true,
+   "sort": 2
+  },
+  {
+   "title": "Corner room",
+   "featuredMedia": "media/natural-corner.webp",
+   "photo2": "media/natural-corner-2.webp",
+   "alt": "Single bed in a white corner room with tall curtains and a floor lamp",
+   "price": "$56",
+   "period": "a night for one",
+   "sleeps": "1 guest",
+   "beds": "One wide single bed",
+   "size": "12 m² / 130 sq ft",
+   "bathroom": "Shared, across the landing",
+   "view": "Two sides, morning sun",
+   "note": "Small and bright, with a desk. Good for a week of work.",
+   "details": "Windows on two sides and a proper desk between them. You share the bathroom across the landing with one other room at most.",
+   "home": true,
+   "sort": 3
+  },
+  {
+   "title": "Loft",
+   "featuredMedia": "media/natural-loft.webp",
+   "photo2": "media/natural-loft-2.webp",
+   "alt": "Bed with white linen under a wide roof window in a timber attic",
+   "price": "$128",
+   "period": "a night for four",
+   "sleeps": "4 guests",
+   "beds": "One double and two singles",
+   "size": "34 m² / 365 sq ft",
+   "bathroom": "Own bathroom, shower",
+   "view": "Sky, through the roof",
+   "note": "The whole attic. Stars above the bed, rain on the glass.",
+   "details": "The whole top floor, lined in timber, with the double bed right under the roof window. The two singles are behind a half wall, which parents like.",
+   "home": true,
+   "sort": 4
+  }
+ ]
+}

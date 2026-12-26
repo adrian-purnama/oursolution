@@ -12,6 +12,7 @@ import {
 } from "../../validation/autoRenewal";
 import { parseRouteId } from "../../validation/parseParam";
 import { parsePageQuery } from "../../validation/payment";
+import { parseSlot } from "../../utils/slot";
 import {
   autoRenewalService,
   autoRenewalsOf,
@@ -36,7 +37,13 @@ export class AutoRenewalController {
     try {
       const productId = parseRouteId(req.params.productId);
       const patch = parseAutoRenewalPatchInDto(req.body);
-      await autoRenewalService.setOwn(req.user!.id, productId, patch);
+      await autoRenewalService.setOwn(
+        req.user!.id,
+        productId,
+        patch,
+        new Date(),
+        parseSlot(req.query.slot),
+      );
       const data = await myAutoRenewals(req.user!.id);
       return ok<MyAutoRenewalsOutDto>(res, "Auto-renewal updated", data);
     } catch (error) {
@@ -64,7 +71,11 @@ export class AutoRenewalController {
         page,
         pageSize,
       );
-      return ok<AdminAutoRenewalListOutDto>(res, "Auto-renewals retrieved", data);
+      return ok<AdminAutoRenewalListOutDto>(
+        res,
+        "Auto-renewals retrieved",
+        data,
+      );
     } catch (error) {
       return fail(res, error, "Failed to load auto-renewals");
     }
@@ -74,7 +85,11 @@ export class AutoRenewalController {
   listForUser = async (req: Request, res: Response) => {
     try {
       const data = await autoRenewalsOf(parseRouteId(req.params.id));
-      return ok<AdminUserAutoRenewalsOutDto>(res, "Auto-renewals retrieved", data);
+      return ok<AdminUserAutoRenewalsOutDto>(
+        res,
+        "Auto-renewals retrieved",
+        data,
+      );
     } catch (error) {
       return fail(res, error, "Failed to load auto-renewals");
     }

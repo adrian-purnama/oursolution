@@ -1,0 +1,264 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Projects",
+  "slug": "project-list",
+  "routeBase": "",
+  "singularLabel": "Project",
+  "pluralLabel": "Projects",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Type",
+    "options": [
+     {
+      "id": "houses",
+      "value": "houses",
+      "label": "Houses"
+     },
+     {
+      "id": "renovation",
+      "value": "renovation",
+      "label": "Renovation"
+     },
+     {
+      "id": "interior",
+      "value": "interior",
+      "label": "Interiors"
+     },
+     {
+      "id": "workplaces",
+      "value": "workplaces",
+      "label": "Work spaces"
+     }
+    ]
+   },
+   {
+    "id": "year",
+    "type": "text",
+    "label": "Year"
+   },
+   {
+    "id": "area",
+    "type": "text",
+    "label": "Floor area"
+   },
+   {
+    "id": "location",
+    "type": "text",
+    "label": "Location"
+   },
+   {
+    "id": "build_time",
+    "type": "text",
+    "label": "Time on site"
+   },
+   {
+    "id": "cost",
+    "type": "text",
+    "label": "Build cost"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "plan",
+    "type": "media",
+    "label": "Plan drawing",
+    "mediaKind": "image"
+   },
+   {
+    "id": "photo2",
+    "type": "media",
+    "label": "Second photo",
+    "mediaKind": "image"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "House on a slope",
+   "slug": "house-on-a-slope",
+   "category": "houses",
+   "year": "2024",
+   "area": "186 m²",
+   "location": "Sample Hill",
+   "build_time": "11 months",
+   "cost": "$540,000",
+   "note": "The long roof lies across the low floor, so the car stays dry and the bedrooms get the view.",
+   "featuredMedia": "media/modern-slope.webp",
+   "plan": "media/modern-plan-slope.webp",
+   "details": "The plot drops two metres from back to front. We dug the kitchen into the hill and laid the bedrooms across it. The overhang became the carport, and the flat roof in front of the bedrooms became the terrace.",
+   "home": true,
+   "sort": 10,
+   "alt": "Model of a long house with a pitched roof on a terraced slope, pink garden steps leading to the door",
+   "photo2": "media/modern-slope-open.webp"
+  },
+  {
+   "title": "House round a yard",
+   "slug": "house-round-a-yard",
+   "category": "houses",
+   "year": "2023",
+   "area": "168 m²",
+   "location": "Orchard Lane",
+   "build_time": "10 months",
+   "cost": "$495,000",
+   "note": "No view on this plot, so the house looks at its own tree.",
+   "featuredMedia": "media/modern-yard.webp",
+   "plan": "media/modern-plan-yard.webp",
+   "details": "Neighbours on all four sides, and nothing worth looking at. So the rooms turn inwards, to a yard with one tree. The living room is taller than the rest and takes the evening sun over the roof.",
+   "home": true,
+   "sort": 20,
+   "alt": "Model of a flat square house around a yard with one tree, with a taller living room in the corner",
+   "photo2": "media/modern-yard-open.webp"
+  },
+  {
+   "title": "Three small roofs",
+   "slug": "three-small-roofs",
+   "category": "houses",
+   "year": "2022",
+   "area": "142 m²",
+   "location": "Mill Road",
+   "build_time": "9 months",
+   "cost": "$410,000",
+   "note": "One roof for the parents, one for the table, one for the children, later for a tenant.",
+   "featuredMedia": "media/modern-roofs.webp",
+   "plan": "media/modern-plan-roofs.webp",
+   "details": "A family of five that will not always be five. Each house works by itself: the right one has its own door and can be let when the children have gone.",
+   "home": true,
+   "sort": 30,
+   "alt": "Model of three gabled houses joined by two low glass links",
+   "photo2": "media/modern-roofs-open.webp"
+  },
+  {
+   "title": "A new back for a row house",
+   "slug": "a-new-back-for-a-row-house",
+   "category": "renovation",
+   "year": "2024",
+   "area": "38 m² added",
+   "location": "Station Street",
+   "build_time": "6 months",
+   "cost": "$148,000",
+   "note": "Four metres of garden became a kitchen, and the attic became a bedroom.",
+   "featuredMedia": "media/modern-back.webp",
+   "plan": "media/modern-plan-back.webp",
+   "details": "The front stays as it is in the whole row. At the back we took out one wall, added a room with a long rooflight, and put a dormer on the attic. The family lived upstairs while we built.",
+   "home": true,
+   "sort": 40,
+   "alt": "Model of a grey row of houses, the middle one with a new brown extension and dormer",
+   "photo2": "media/modern-back-open.webp"
+  },
+  {
+   "title": "Barn with a house in it",
+   "slug": "barn-with-a-house-in-it",
+   "category": "renovation",
+   "year": "2021",
+   "area": "210 m²",
+   "location": "Farm Road 4",
+   "build_time": "12 months",
+   "cost": "$385,000",
+   "note": "The old barn keeps the rain off. The warm house stands inside it.",
+   "featuredMedia": "media/modern-barn.webp",
+   "plan": "media/modern-plan-barn.webp",
+   "details": "Insulating the whole barn would have cost more than a new house. So we left it cold and built a small warm house inside, with a sleeping deck on top. The rest is a hall for eleven months of the year.",
+   "home": false,
+   "sort": 50,
+   "alt": "Model of a large grey barn with two brown sliding doors",
+   "photo2": "media/modern-barn-open.webp"
+  },
+  {
+   "title": "One long wall",
+   "slug": "one-long-wall",
+   "category": "interior",
+   "year": "2023",
+   "area": "124 m²",
+   "location": "Harbour Court, third floor",
+   "build_time": "8 weeks",
+   "cost": "$72,000",
+   "note": "All cupboards, books and a window seat in one piece, and four walls less.",
+   "featuredMedia": "media/modern-flat.webp",
+   "plan": "media/modern-plan-flat.webp",
+   "details": "The flat had seven doors and no place to put anything. We took out the walls that carried nothing and built one long cupboard. The bedrooms are behind it, the party is in front.",
+   "home": false,
+   "sort": 60,
+   "alt": "Model of a grey flat without its ceiling, with one long brown wall of cupboards and shelves",
+   "photo2": null
+  },
+  {
+   "title": "Workshop with a saw roof",
+   "slug": "workshop-with-a-saw-roof",
+   "category": "workplaces",
+   "year": "2022",
+   "area": "206 m²",
+   "location": "Canal Yard",
+   "build_time": "9 months",
+   "cost": "$430,000",
+   "note": "Four north-facing windows on the roof, and no lamp on before four.",
+   "featuredMedia": "media/modern-saw.webp",
+   "plan": "media/modern-plan-saw.webp",
+   "details": "For a furniture maker with six benches. The steep glass faces north, so the light is even and nothing on the bench throws a hard shadow. The big door lines up with the van.",
+   "home": false,
+   "sort": 70,
+   "alt": "Model of a workshop with four saw-tooth roofs and a wide pink path into its door",
+   "photo2": "media/modern-saw-open.webp"
+  },
+  {
+   "title": "Office in a gap",
+   "slug": "office-in-a-gap",
+   "category": "workplaces",
+   "year": "2024",
+   "area": "224 m²",
+   "location": "Market Street",
+   "build_time": "13 months",
+   "cost": "$610,000",
+   "note": "A plot six metres wide. The stair went outside, so every floor is one whole room.",
+   "featuredMedia": "media/modern-slim.webp",
+   "plan": "media/modern-plan-slim.webp",
+   "details": "A stair and a lift would have eaten a third of every floor. The stair hangs on the street front instead, where people meet on it. Four floors, one room each, for sixteen people.",
+   "home": false,
+   "sort": 80,
+   "alt": "Model of a narrow four-storey office between two grey houses, with a pink stair climbing its front",
+   "photo2": null
+  }
+ ]
+}

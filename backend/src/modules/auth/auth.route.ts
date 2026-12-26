@@ -23,5 +23,6 @@ router.post(
   authController.linkGoogle,
 );
 router.get("/validate", requireUser, authController.validateUser);
+router.put("/contact", requireUser, authController.updateContact);
 
 export default router;

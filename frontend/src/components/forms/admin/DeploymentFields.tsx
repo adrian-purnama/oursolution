@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import DokployProjectCombobox from '#/components/forms/admin/DokployProjectCombobox'
 import { Button } from '#/components/ui/button'
+import { Checkbox } from '#/components/ui/checkbox'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import {
@@ -32,6 +33,7 @@ import type {
   DeploymentCommand,
   DeploymentVariable,
   ProductDeployment,
+  SiteSetup,
   VariableVisibility,
 } from '#/lib/product'
 import { hintClassName } from '#/lib/ui-classes'
@@ -45,6 +47,8 @@ export type DeploymentDraft = {
   variables: DeploymentVariable[]
   domains: { serviceName: string; subdomain: string; port: string }[]
   commands: DeploymentCommand[]
+  /** The product's, shared by every variant; see `SiteSetup`. */
+  siteSetup: SiteSetup | null
 }
 
 export const EMPTY_DEPLOYMENT: DeploymentDraft = {
@@ -54,6 +58,7 @@ export const EMPTY_DEPLOYMENT: DeploymentDraft = {
   variables: [],
   domains: [],
   commands: [],
+  siteSetup: null,
 }
 
 export function toDeploymentDraft(
@@ -70,10 +75,11 @@ export function toDeploymentDraft(
       port: String(domain.port),
     })),
     commands: deployment.commands,
+    siteSetup: deployment.siteSetup ?? null,
   }
 }
 
-/** What the API takes, minus the type and project. */
+/** What the API takes, minus the type, project and site setup. */
 export function toDeploymentBody(draft: DeploymentDraft) {
   return {
     name: draft.name,
@@ -347,6 +353,25 @@ export default function DeploymentFields({
               </p>
             )}
           </div>
+          <label className="flex items-start gap-2.5 text-sm">
+            <Checkbox
+              className="mt-0.5 bg-white"
+              checked={value.siteSetup === 'instatic'}
+              onCheckedChange={(checked) =>
+                set({ siteSetup: checked === true ? 'instatic' : null })
+              }
+            />
+            <span>
+              Website hosting
+              <span className={`block text-xs ${hintClassName}`}>
+                The product the website wizard sells; only one product can be
+                it. Each deploy sets up the customer&apos;s Instatic site through
+                its address, once routed. Needs a hidden{' '}
+                <Code>INSTATIC_MANAGER_TOKEN</Code> set to{' '}
+                <Code>{'${SECRET}'}</Code>.
+              </span>
+            </span>
+          </label>
         </div>
       ) : null}
 
@@ -408,6 +433,10 @@ export default function DeploymentFields({
                 ['EMAIL', "The customer's email"],
                 ['USER_ID', "The customer's account ID"],
                 ['DOMAIN', `The deploy domain, ${baseDomain}`],
+                [
+                  'SECRET',
+                  "This customer's own secret, from DEPLOY_SECRET. Keep it in hidden variables",
+                ],
               ].map(([key, description]) => (
                 <div
                   key={key}

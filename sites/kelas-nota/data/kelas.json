@@ -1,0 +1,188 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Kelas",
+  "slug": "kelas",
+  "singularLabel": "Kelas",
+  "pluralLabel": "Kelas",
+  "routeBase": "/kelas",
+  "fields": [
+   {
+    "id": "harga",
+    "type": "number",
+    "label": "Harga (rupiah)"
+   },
+   {
+    "id": "ringkasan",
+    "type": "text",
+    "label": "Ringkasan"
+   },
+   {
+    "id": "kategori",
+    "type": "select",
+    "label": "Kategori",
+    "options": [
+     {
+      "id": "keuangan",
+      "value": "keuangan",
+      "label": "Keuangan"
+     },
+     {
+      "id": "pemasaran",
+      "value": "pemasaran",
+      "label": "Pemasaran"
+     },
+     {
+      "id": "produk",
+      "value": "produk",
+      "label": "Produk"
+     },
+     {
+      "id": "operasional",
+      "value": "operasional",
+      "label": "Operasional"
+     }
+    ]
+   },
+   {
+    "id": "durasi",
+    "type": "text",
+    "label": "Durasi"
+   },
+   {
+    "id": "pelajaran",
+    "type": "number",
+    "label": "Jumlah pelajaran"
+   },
+   {
+    "id": "tingkat",
+    "type": "text",
+    "label": "Tingkat"
+   },
+   {
+    "id": "beranda",
+    "type": "boolean",
+    "label": "Tampil di beranda"
+   },
+   {
+    "id": "urutan",
+    "type": "number",
+    "label": "Urutan"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "slug": "foto-produk",
+   "title": "Foto Produk Pakai HP",
+   "harga": 149000,
+   "kategori": "produk",
+   "durasi": "2 jam 10 menit",
+   "pelajaran": 9,
+   "tingkat": "Pemula",
+   "beranda": true,
+   "ringkasan": "Foto yang terang dan rapi dengan HP, jendela, dan selembar karton.",
+   "urutan": 10,
+   "featuredMedia": "kelas-foto-produk.webp",
+   "body": "## Yang dipelajari\n\n- Menata meja di dekat jendela\n- Memantulkan cahaya dengan karton\n- Memotret botol dan kemasan mengilap\n- Mengedit warna supaya sesuai aslinya\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "harga-jual",
+   "title": "Menghitung Harga Jual",
+   "harga": 99000,
+   "kategori": "keuangan",
+   "durasi": "1 jam 20 menit",
+   "pelajaran": 6,
+   "tingkat": "Pemula",
+   "beranda": true,
+   "ringkasan": "Dari biaya bahan sampai harga yang masih menyisakan untung.",
+   "urutan": 20,
+   "featuredMedia": "kelas-harga-jual.webp",
+   "body": "## Yang dipelajari\n\n- Mencatat semua biaya\n- Menghitung biaya per barang\n- Menentukan untung\n- Memberi diskon tanpa rugi\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "pembukuan-harian",
+   "title": "Pembukuan Harian Toko",
+   "harga": 179000,
+   "kategori": "keuangan",
+   "durasi": "2 jam 40 menit",
+   "pelajaran": 11,
+   "tingkat": "Pemula",
+   "beranda": true,
+   "ringkasan": "Catat uang masuk dan keluar dalam sepuluh menit setiap malam.",
+   "urutan": 30,
+   "featuredMedia": "kelas-pembukuan-harian.webp",
+   "body": "## Yang dipelajari\n\n- Memisahkan uang toko dan uang rumah\n- Mencatat penjualan harian\n- Mencatat utang dan piutang\n- Membaca laporan sebulan\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "jualan-whatsapp",
+   "title": "Jualan Lewat WhatsApp",
+   "harga": 129000,
+   "kategori": "pemasaran",
+   "durasi": "1 jam 45 menit",
+   "pelajaran": 8,
+   "tingkat": "Pemula",
+   "beranda": false,
+   "ringkasan": "Katalog, balasan cepat, dan cara menagih yang tetap sopan.",
+   "urutan": 40,
+   "featuredMedia": "kelas-jualan-whatsapp.webp",
+   "body": "## Yang dipelajari\n\n- Mengisi profil bisnis\n- Menyusun katalog\n- Membuat balasan cepat\n- Menindaklanjuti pembeli\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "kemasan-aman",
+   "title": "Kemasan yang Aman Dikirim",
+   "harga": 119000,
+   "kategori": "produk",
+   "durasi": "1 jam 30 menit",
+   "pelajaran": 7,
+   "tingkat": "Pemula",
+   "beranda": false,
+   "ringkasan": "Pilih kardus dan pelindung yang pas supaya barang sampai utuh.",
+   "urutan": 50,
+   "featuredMedia": "kelas-kemasan-aman.webp",
+   "body": "## Yang dipelajari\n\n- Memilih ukuran kardus\n- Melindungi botol kaca\n- Menguji dengan dijatuhkan\n- Menghitung biaya kemasan\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "stok-barang",
+   "title": "Stok Barang dengan Spreadsheet",
+   "harga": 159000,
+   "kategori": "operasional",
+   "durasi": "2 jam 15 menit",
+   "pelajaran": 10,
+   "tingkat": "Menengah",
+   "beranda": false,
+   "ringkasan": "Tabel stok yang memberi tanda saat barang hampir habis.",
+   "urutan": 60,
+   "featuredMedia": "kelas-stok-barang.webp",
+   "body": "## Yang dipelajari\n\n- Menyusun daftar barang\n- Mencatat barang masuk dan keluar\n- Memberi tanda stok menipis\n- Menghitung ulang tiap bulan\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "deskripsi-produk",
+   "title": "Menulis Deskripsi Produk",
+   "harga": 89000,
+   "kategori": "pemasaran",
+   "durasi": "1 jam 5 menit",
+   "pelajaran": 5,
+   "tingkat": "Pemula",
+   "beranda": false,
+   "ringkasan": "Deskripsi yang menjawab pertanyaan pembeli sebelum ditanyakan.",
+   "urutan": 70,
+   "featuredMedia": "kelas-deskripsi-produk.webp",
+   "body": "## Yang dipelajari\n\n- Mengumpulkan pertanyaan pembeli\n- Menulis ukuran dan bahan\n- Menyusun judul yang mudah dicari\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  },
+  {
+   "slug": "menulis-nota",
+   "title": "Menulis Nota yang Benar",
+   "harga": 10000,
+   "kategori": "operasional",
+   "durasi": "25 menit",
+   "pelajaran": 3,
+   "tingkat": "Pemula",
+   "beranda": false,
+   "ringkasan": "Kelas paling pendek: isi nota, nomor urut, dan cara menyimpannya.",
+   "urutan": 80,
+   "featuredMedia": "kelas-menulis-nota.webp",
+   "body": "## Yang dipelajari\n\n- Bagian yang wajib ada\n- Memberi nomor urut\n- Menyimpan salinannya\n\n## Yang perlu disiapkan\n\nHP atau laptop, dan data dari usahamu sendiri untuk dipakai latihan. Tidak perlu aplikasi berbayar."
+  }
+ ]
+}

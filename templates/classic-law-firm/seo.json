@@ -1,0 +1,68 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#0f3a45"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-classic-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-classic-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Tarrow & Lisle",
+      "image": "/uploads/<id>-classic-share.jpg",
+      "imageAlt": "A thick bundle of papers tied with pink cotton tape on a dark blue ground"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Tarrow & Lisle: a law office that tells you the price first",
+    "description": "Family, property and small business law in Your City. See every fee before you call, and understand each clause before you sign.",
+    "openGraph": {
+      "title": "Tarrow & Lisle: a law office that tells you the price first",
+      "description": "Family, property and small business law in Your City. See every fee before you call, and understand each clause before you sign."
+    }
+  },
+  "fees": {
+    "title": "All fees and what to bring | Tarrow & Lisle",
+    "description": "Fixed fees, hourly work with a ceiling, and monthly advice: what each matter costs, how long it usually takes, and which papers to bring.",
+    "openGraph": {
+      "title": "All fees and what to bring at Tarrow & Lisle",
+      "description": "Fixed fees, hourly work with a ceiling, and monthly advice: what each matter costs, how long it usually takes, and which papers to bring."
+    }
+  },
+  "about": {
+    "title": "The office, your papers and privacy | Tarrow & Lisle",
+    "description": "A small law office that reads the whole document. How we work, what we do not do, and what happens to your papers.",
+    "openGraph": {
+      "title": "The office, your papers and privacy at Tarrow & Lisle",
+      "description": "A small law office that reads the whole document. How we work, what we do not do, and what happens to your papers."
+    }
+  },
+  "visit": {
+    "title": "Book a first meeting | Tarrow & Lisle",
+    "description": "12 Sample Street, Your City. Opening hours, what to bring, how to get here, and a form to book a one-hour first meeting.",
+    "openGraph": {
+      "title": "Book a first meeting at Tarrow & Lisle",
+      "description": "12 Sample Street, Your City. Opening hours, what to bring, how to get here, and a form to book a one-hour first meeting."
+    }
+  },
+  "404": {
+    "title": "Page not found | Tarrow & Lisle",
+    "description": "This page is not here. Go back to the first page or see every fee.",
+    "robots": "noindex"
+  }
+}

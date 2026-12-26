@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import toast from 'react-hot-toast'
 import {
+  ChevronDown,
   CircleArrowUp,
   Eraser,
   LoaderCircle,
@@ -11,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import ConfirmTextField from '#/components/forms/shared/ConfirmTextField'
 import { Button } from '#/components/ui/button'
 import { Checkbox } from '#/components/ui/checkbox'
 import {
@@ -21,8 +23,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#/components/ui/dialog'
-import { Input } from '#/components/ui/input'
-import { Label } from '#/components/ui/label'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '#/components/ui/dropdown-menu'
 import { apiFetch } from '#/lib/api'
 import {
   BULK_ACTION_LABELS,
@@ -41,6 +48,19 @@ const BULK_ICONS: Record<BulkAction, LucideIcon> = {
   erase: Eraser,
   update: CircleArrowUp,
 }
+
+/** The everyday actions, as buttons. */
+const MAIN_ACTIONS: BulkAction[] = ['turnOn', 'update', 'turnOff']
+
+/**
+ * The rarer ones, behind "More". Redeploy does the same as update, but
+ * also to deployments that are already up to date.
+ */
+const MORE_ACTIONS: { action: BulkAction; hint: string }[] = [
+  { action: 'restart', hint: 'Stop and start, same version and settings' },
+  { action: 'redeploy', hint: 'Like Update, even if already up to date' },
+  { action: 'erase', hint: 'For good, only ones that are off' },
+]
 
 /** What each bulk action does and leaves alone, for the confirmation. */
 const BULK_RULES: Record<BulkAction, string> = {
@@ -62,11 +82,17 @@ const BULK_RULES: Record<BulkAction, string> = {
 const ERASE_WORD = 'erase'
 
 /** One deployment that can be selected. */
-export type BulkTarget = { key: string; userId: string; productId: string }
+export type BulkTarget = {
+  key: string
+  userId: string
+  productId: string
+  /** Which of the user's websites; 0 for other products. */
+  slot: number
+}
 
 /** A deployment's selection key, the same on every admin page. */
-export function bulkKey(userId: string, productId: string): string {
-  return `${userId}:${productId}`
+export function bulkKey(userId: string, productId: string, slot = 0): string {
+  return `${userId}:${productId}:${slot}`
 }
 
 /**
@@ -95,6 +121,11 @@ export default function BulkDeploymentActions({
   const allShown = shown.length > 0 && chosen.length === shown.length
   const tooMany = chosen.length > MAX_BULK_TARGETS
 
+  function ask(action: BulkAction) {
+    setEraseWord('')
+    setConfirm(action)
+  }
+
   async function run(action: BulkAction) {
     setConfirm(null)
     setRunning(true)
@@ -105,9 +136,10 @@ export default function BulkDeploymentActions({
           method: 'POST',
           body: JSON.stringify({
             action,
-            targets: chosen.map(({ userId, productId }) => ({
+            targets: chosen.map(({ userId, productId, slot }) => ({
               userId,
               productId,
+              slot,
             })),
           }),
         },
@@ -172,36 +204,64 @@ export default function BulkDeploymentActions({
                   At most {MAX_BULK_TARGETS} at once
                 </span>
               ) : null}
-              {(Object.keys(BULK_ACTION_LABELS) as BulkAction[]).map(
-                (action) => {
-                  const Icon = BULK_ICONS[action]
-                  return (
-                    <Button
-                      key={action}
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={running || tooMany}
-                      className={
-                        action === 'erase'
-                          ? 'text-[var(--destructive)]'
-                          : undefined
-                      }
-                      onClick={() => {
-                        setEraseWord('')
-                        setConfirm(action)
-                      }}
-                    >
-                      {running ? (
-                        <LoaderCircle className="animate-spin" aria-hidden />
-                      ) : (
-                        <Icon aria-hidden />
-                      )}
-                      {BULK_ACTION_LABELS[action]}
-                    </Button>
-                  )
-                },
-              )}
+              {MAIN_ACTIONS.map((action) => {
+                const Icon = BULK_ICONS[action]
+                return (
+                  <Button
+                    key={action}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running || tooMany}
+                    onClick={() => ask(action)}
+                  >
+                    {running ? (
+                      <LoaderCircle className="animate-spin" aria-hidden />
+                    ) : (
+                      <Icon aria-hidden />
+                    )}
+                    {BULK_ACTION_LABELS[action]}
+                  </Button>
+                )
+              })}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running || tooMany}
+                  >
+                    More
+                    <ChevronDown aria-hidden />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  {MORE_ACTIONS.map(({ action, hint }) => {
+                    const Icon = BULK_ICONS[action]
+                    return (
+                      <Fragment key={action}>
+                        {action === 'erase' ? <DropdownMenuSeparator /> : null}
+                        <DropdownMenuItem
+                          variant={
+                            action === 'erase' ? 'destructive' : 'default'
+                          }
+                          className="items-start"
+                          onSelect={() => ask(action)}
+                        >
+                          <Icon className="mt-0.5" aria-hidden />
+                          <span>
+                            {BULK_ACTION_LABELS[action]}
+                            <span className={`block text-xs ${hintClassName}`}>
+                              {hint}
+                            </span>
+                          </span>
+                        </DropdownMenuItem>
+                      </Fragment>
+                    )
+                  })}
+                </DropdownMenuContent>
+              </DropdownMenu>
               <Button
                 type="button"
                 size="sm"
@@ -237,28 +297,21 @@ export default function BulkDeploymentActions({
           >
             <DialogHeader>
               <DialogTitle>
-                {confirm ? BULK_ACTION_LABELS[confirm] : ''} {chosen.length}{' '}
-                deployment{chosen.length === 1 ? '' : 's'}?
+                {confirm ? BULK_ACTION_LABELS[confirm] : ''}
+                {confirm === 'erase' ? ' of' : ''} {chosen.length} deployment
+                {chosen.length === 1 ? '' : 's'}?
               </DialogTitle>
               <DialogDescription>
                 {confirm ? BULK_RULES[confirm] : ''}
               </DialogDescription>
             </DialogHeader>
             {confirm === 'erase' ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="bulk-erase">
-                  Type <span className="font-medium">{ERASE_WORD}</span> to
-                  confirm
-                </Label>
-                <Input
-                  id="bulk-erase"
-                  value={eraseWord}
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="bg-white"
-                  onChange={(event) => setEraseWord(event.target.value)}
-                />
-              </div>
+              <ConfirmTextField
+                id="bulk-erase"
+                text={ERASE_WORD}
+                value={eraseWord}
+                onChange={setEraseWord}
+              />
             ) : null}
             <DialogFooter>
               <Button

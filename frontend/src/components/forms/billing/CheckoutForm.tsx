@@ -5,7 +5,9 @@ import toast from 'react-hot-toast'
 import {
   AlertCircle,
   ChevronDown,
+  Globe,
   LoaderCircle,
+  Mail,
   Minus,
   Plus,
   ShoppingCart,
@@ -26,7 +28,14 @@ import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
 import { cardLabel, fetchMyAutoRenewals } from '#/lib/autoRenewal'
 import type { SavedCard } from '#/lib/autoRenewal'
-import { emptyQuote, formatMoney, periodLabel, syncBasket } from '#/lib/billing'
+import {
+  domainLineLabel,
+  emailLineLabel,
+  emptyQuote,
+  formatMoney,
+  periodLabel,
+  syncBasket,
+} from '#/lib/billing'
 import type {
   CheckoutItem,
   CheckoutLine,
@@ -36,6 +45,7 @@ import type {
   Payment,
   PaymentList,
 } from '#/lib/billing'
+import { emailApi, storageLabel } from '#/lib/email'
 import { formatDateTime, PRODUCT_KIND_LABELS } from '#/lib/product'
 import type { CheckoutPlacement, VariantApplyMode } from '#/lib/product'
 import { cn } from '#/lib/utils'
@@ -63,6 +73,12 @@ export default function CheckoutForm({
   quantity = 1,
   variantId,
   renew = false,
+  slot,
+  templateId,
+  domainId,
+  onRemoved,
+  onDomainRemoved,
+  onPaymentCreated,
 }: {
   productId?: string
   quantity?: number
@@ -70,17 +86,42 @@ export default function CheckoutForm({
   variantId?: string
   /** Buy now: start with "renew automatically" ticked. */
   renew?: boolean
+  /** Buy now, a website product: which of the user's websites it pays for. */
+  slot?: number
+  /** Buy now, a website product: a website template bought with it. */
+  templateId?: string
+  /** Buy now: the domain chosen for a website, with it or alone. */
+  domainId?: string
+  /** Buy now: a product was taken off, for a page that offered it. */
+  onRemoved?: (productId: string) => void
+  /** The customer does not want the domain; without it, it only leaves. */
+  onDomainRemoved?: () => void
+  /**
+   * Called with the new invoice instead of opening its page, for a flow
+   * that shows the payment itself (the website wizard).
+   */
+  onPaymentCreated?: (paymentId: string) => void
 }) {
-  const direct = Boolean(productId)
+  const direct = Boolean(productId || domainId)
   const navigate = useNavigate()
   const { refreshAuth, user } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
   const [busyLine, setBusyLine] = useState<string | null>(null)
   const [paying, setPaying] = useState(false)
   // Buy now keeps its items here instead of in the basket.
-  const directItems = useRef<CheckoutItem[]>(
-    productId ? [{ productId, quantity, variantId }] : [],
-  )
+  const directItems = useRef<CheckoutItem[]>(itemsToBuy())
+  const directDomain = useRef(domainId)
+  const domainYears = useRef(1)
+
+  function itemsToBuy(): CheckoutItem[] {
+    if (!productId) return []
+    // The template first: a paid website may be turned on at once, and it
+    // needs its template by then.
+    return [
+      ...(templateId ? [{ productId: templateId, quantity: 1 }] : []),
+      { productId, quantity, variantId, slot },
+    ]
+  }
 
   function applyQuote(res: ApiResponse<CheckoutQuote>, fallback: string) {
     if (!res.success || !res.data) {
@@ -95,7 +136,12 @@ export default function CheckoutForm({
   async function priceDirect() {
     return apiFetch<CheckoutQuote>('/me/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items: directItems.current }),
+      body: JSON.stringify({
+        items: directItems.current,
+        ...(directDomain.current
+          ? { domainId: directDomain.current, domainYears: domainYears.current }
+          : {}),
+      }),
     })
   }
 
@@ -120,9 +166,11 @@ export default function CheckoutForm({
   }
 
   useEffect(() => {
-    directItems.current = productId ? [{ productId, quantity, variantId }] : []
+    directItems.current = itemsToBuy()
+    if (directDomain.current !== domainId) domainYears.current = 1
+    directDomain.current = domainId
     void load()
-  }, [productId, quantity, variantId])
+  }, [productId, quantity, variantId, slot, templateId, domainId])
 
   // A new checkout voids the user's earlier unpaid one: say so before paying.
   const [openCheckout, setOpenCheckout] = useState<Payment | null>(null)
@@ -177,17 +225,66 @@ export default function CheckoutForm({
     }
   }
 
+  /** After the domain changed or something was taken off; `id` shows as busy meanwhile. */
+  async function repriceDirect(id: string): Promise<boolean> {
+    if (directItems.current.length === 0 && !directDomain.current) {
+      setState((current) =>
+        current.status === 'ready'
+          ? { status: 'ready', quote: emptyQuote(current.quote) }
+          : current,
+      )
+      return true
+    }
+    setBusyLine(id)
+    try {
+      return applyQuote(await priceDirect(), m.checkout_update_failed())
+    } catch {
+      toast.error(m.common_error_network_short())
+      return false
+    } finally {
+      setBusyLine(null)
+    }
+  }
+
+  async function changeYears(id: string, years: number) {
+    const before = domainYears.current
+    domainYears.current = years
+    // Not priced: what is shown stays what is bought.
+    if (!(await repriceDirect(id))) domainYears.current = before
+  }
+
+  async function removeDomain(id: string) {
+    directDomain.current = undefined
+    onDomainRemoved?.()
+    await repriceDirect(id)
+  }
+
+  /** Email comes with the domain by itself, so it is dropped for real. */
+  async function removeEmail({
+    id,
+    productId: website,
+    slot: number,
+  }: NonNullable<CheckoutQuote['email']>) {
+    setBusyLine(id)
+    try {
+      const response = await emailApi(website, number)('', 'DELETE')
+      if (!response.success) {
+        toast.error(response.message || m.email_remove_failed())
+      }
+    } catch {
+      toast.error(m.common_error_network_short())
+    }
+    await repriceDirect(id)
+  }
+
   async function remove(line: CheckoutLine) {
     const id = line.product.id
     if (direct) {
       directItems.current = directItems.current.filter(
         (item) => item.productId !== id,
       )
-      setState((current) =>
-        current.status === 'ready'
-          ? { status: 'ready', quote: emptyQuote(current.quote) }
-          : current,
-      )
+      onRemoved?.(id)
+      await repriceDirect(id)
       return
     }
     setBusyLine(id)
@@ -214,6 +311,7 @@ export default function CheckoutForm({
           items: quote.lines.map((line) => ({
             productId: line.product.id,
             quantity: line.quantity,
+            ...(line.site ? { slot: line.site.slot } : {}),
             ...(line.variant
               ? {
                   variantId: line.variant.id,
@@ -226,6 +324,10 @@ export default function CheckoutForm({
               ? { autoRenew: true }
               : {}),
           })),
+          ...(quote.domain
+            ? { domainId: quote.domain.id, domainYears: quote.domain.years }
+            : {}),
+          ...(quote.email ? { emailId: quote.email.id } : {}),
           fromBasket: !direct,
           ...(savedCard && useSavedCard ? { payWithSavedCard: true } : {}),
         }),
@@ -240,6 +342,10 @@ export default function CheckoutForm({
       if (res.data.status === 'paid') {
         toast.success(m.checkout_paid())
         await refreshAuth()
+      }
+      if (onPaymentCreated) {
+        onPaymentCreated(res.data.paymentId)
+        return
       }
       // The invoice page shows the payment form (Midtrans) and
       // waits for it.
@@ -275,8 +381,9 @@ export default function CheckoutForm({
   }
 
   const { quote } = state
+  const { domain, email } = quote
 
-  if (quote.lines.length === 0) {
+  if (quote.lines.length === 0 && !domain) {
     return (
       <div className="rounded-xl border border-dashed border-[var(--line)] px-6 py-14 text-center">
         <ShoppingCart
@@ -294,7 +401,9 @@ export default function CheckoutForm({
     )
   }
 
-  const blocked = quote.lines.some((line) => line.problem)
+  const blocked =
+    quote.lines.some((line) => line.problem) ||
+    Boolean(domain?.problem ?? email?.problem)
   const money = (value: number) => formatMoney(value, quote.currency)
   // Dollar prices are an estimate: Midtrans charges their rupiah worth.
   const charge = quote.charge
@@ -309,134 +418,364 @@ export default function CheckoutForm({
     )
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
-      <section aria-label={m.checkout_products()} className="min-w-0">
-        {direct ? (
-          <p className="mb-4 text-sm text-[var(--muted)]">
-            {m.checkout_buying_now()}{' '}
-            <Link to="/checkout" className="text-[var(--ink)] underline">
-              {m.checkout_go_basket()}
-            </Link>
-          </p>
-        ) : null}
-        <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
-          {quote.lines.map((line) => (
-            <CheckoutLineRow
-              key={line.product.id}
-              line={line}
-              subscribed={
-                user?.products.some((item) => item.id === line.product.id) ??
-                false
-              }
-              currency={quote.currency}
-              busy={busyLine === line.product.id || paying}
-              autoRenew={autoRenew[line.product.id] ?? false}
-              onAutoRenew={(on) =>
-                setAutoRenew((current) => ({
-                  ...current,
-                  [line.product.id]: on,
-                }))
-              }
-              onChange={(patch) => void updateLine(line, patch)}
-              onRemove={() => void remove(line)}
-            />
-          ))}
-        </ul>
-      </section>
+    <div className="@container">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-8 @4xl:grid-cols-[minmax(0,1fr)_20rem] @4xl:gap-10">
+        <section aria-label={m.checkout_products()} className="min-w-0">
+          {/* In a flow of its own (the wizard) the basket is beside the point. */}
+          {direct && !onPaymentCreated ? (
+            <p className="mb-4 text-sm text-[var(--muted)]">
+              {m.checkout_buying_now()}{' '}
+              <Link to="/checkout" className="text-[var(--ink)] underline">
+                {m.checkout_go_basket()}
+              </Link>
+            </p>
+          ) : null}
+          <ul className="divide-y divide-[var(--line)] border-y border-[var(--line)]">
+            {quote.lines.map((line) => (
+              <CheckoutLineRow
+                key={line.product.id}
+                line={line}
+                subscribed={
+                  user?.products.some((item) => item.id === line.product.id) ??
+                  false
+                }
+                currency={quote.currency}
+                busy={busyLine === line.product.id || paying}
+                autoRenew={autoRenew[line.product.id] ?? false}
+                onAutoRenew={(on) =>
+                  setAutoRenew((current) => ({
+                    ...current,
+                    [line.product.id]: on,
+                  }))
+                }
+                onChange={(patch) => void updateLine(line, patch)}
+                onRemove={() => void remove(line)}
+              />
+            ))}
+            {domain ? (
+              <DomainRow
+                domain={domain}
+                currency={quote.currency}
+                busy={busyLine !== null || paying}
+                onYears={(years) => void changeYears(domain.id, years)}
+                onRemove={() => void removeDomain(domain.id)}
+              />
+            ) : null}
+            {email ? (
+              <EmailRow
+                email={email}
+                currency={quote.currency}
+                busy={busyLine !== null || paying}
+                onRemove={() => void removeEmail(email)}
+              />
+            ) : null}
+          </ul>
+        </section>
 
-      <aside className="h-fit min-w-0 rounded-xl border border-[var(--line)] bg-white p-5 lg:sticky lg:top-20">
-        <h2 className="text-sm font-semibold text-[var(--ink)]">
-          {m.checkout_summary()}
-        </h2>
-        <dl className="mt-4 space-y-2 text-sm">
-          {quote.lines.map((line) => (
-            <div key={line.product.id} className="flex justify-between gap-3">
-              <dt className="min-w-0 truncate text-[var(--muted)]">
-                {line.product.name}
-                {line.variants.length > 1 && line.variant
-                  ? ` (${line.variant.name})`
-                  : ''}
-                {line.quantity > 1 ? ` × ${line.quantity}` : ''}
-              </dt>
-              <dd className="shrink-0 tabular-nums">{money(line.amount)}</dd>
-            </div>
-          ))}
-        </dl>
-        <div className="mt-4 flex items-baseline justify-between border-t border-[var(--line)] pt-4">
-          <span className="text-sm font-medium">{m.common_total()}</span>
-          <span className="font-display text-2xl tabular-nums">
-            {approx}
-            {money(quote.total)}
-          </span>
-        </div>
-        {charge ? (
-          <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
-            <span>{m.checkout_you_pay()}</span>
-            <span className="tabular-nums">
-              {formatMoney(charge.total, 'IDR')}
+        <aside className="h-fit min-w-0 rounded-xl border border-[var(--line)] bg-white p-5 @4xl:sticky @4xl:top-20">
+          <h2 className="text-sm font-semibold text-[var(--ink)]">
+            {m.checkout_summary()}
+          </h2>
+          <dl className="mt-4 space-y-2 text-sm">
+            {quote.lines.map((line) => (
+              <div key={line.product.id} className="flex justify-between gap-3">
+                <dt className="min-w-0 truncate text-[var(--muted)]">
+                  {line.product.name}
+                  {line.variants.length > 1 && line.variant
+                    ? ` (${line.variant.name})`
+                    : ''}
+                  {line.quantity > 1 ? ` × ${line.quantity}` : ''}
+                </dt>
+                <dd className="shrink-0 tabular-nums">{money(line.amount)}</dd>
+              </div>
+            ))}
+            {domain ? (
+              <div className="flex justify-between gap-3">
+                <dt className="min-w-0 truncate text-[var(--muted)]">
+                  {domain.name}
+                  {domain.years > 1 ? ` × ${domain.years}` : ''}
+                </dt>
+                <dd className="shrink-0 tabular-nums">
+                  {money(domain.amount)}
+                </dd>
+              </div>
+            ) : null}
+            {email ? (
+              <div className="flex justify-between gap-3">
+                <dt className="min-w-0 truncate text-[var(--muted)]">
+                  {emailLineLabel(email.months)}
+                </dt>
+                <dd className="shrink-0 tabular-nums">{money(email.amount)}</dd>
+              </div>
+            ) : null}
+          </dl>
+          <div className="mt-4 flex items-baseline justify-between border-t border-[var(--line)] pt-4">
+            <span className="text-sm font-medium">{m.common_total()}</span>
+            <span className="font-display text-2xl tabular-nums">
+              {approx}
+              {money(quote.total)}
             </span>
           </div>
-        ) : null}
-        {savedCard ? (
-          <label className="mt-4 flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={useSavedCard}
-              disabled={paying}
-              onCheckedChange={(value) => setUseSavedCard(value === true)}
-            />
-            {m.checkout_pay_saved_card({ card: cardLabel(savedCard) })}
-          </label>
-        ) : null}
-        <Button
-          type="button"
-          size="lg"
-          className="mt-5 w-full"
-          disabled={!quote.canCheckout || paying || busyLine !== null}
-          onClick={() => void pay(quote)}
-        >
-          {paying ? (
-            <>
-              <LoaderCircle className="size-4 animate-spin" aria-hidden />
-              {m.checkout_starting()}
-            </>
-          ) : (
-            m.invoice_pay_amount({
-              amount: charge
-                ? formatMoney(charge.total, 'IDR')
-                : money(quote.total),
-            })
-          )}
-        </Button>
-        <p className="mt-3 text-xs text-[var(--muted)]">
-          {blocked
-            ? m.checkout_blocked()
-            : payingSaved
-              ? m.checkout_methods_saved_card()
-              : savesCard
-                ? m.checkout_methods_save_card()
-                : quote.currency === 'USD'
-                  ? m.checkout_methods_intl()
-                  : m.checkout_methods()}
-        </p>
-        {charge && !blocked ? (
-          <Disclosure label={m.checkout_how_converted()} className="mt-1">
-            <p className="text-xs leading-relaxed text-[var(--muted)]">
-              {m.checkout_you_pay_help({
-                rate: formatMoney(Math.round(charge.usdToIdr), 'IDR'),
+          {charge ? (
+            <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
+              <span>{m.checkout_you_pay()}</span>
+              <span className="tabular-nums">
+                {formatMoney(charge.total, 'IDR')}
+              </span>
+            </div>
+          ) : null}
+          {savedCard ? (
+            <label className="mt-4 flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={useSavedCard}
+                disabled={paying}
+                onCheckedChange={(value) => setUseSavedCard(value === true)}
+              />
+              {m.checkout_pay_saved_card({ card: cardLabel(savedCard) })}
+            </label>
+          ) : null}
+          <Button
+            type="button"
+            size="lg"
+            className="mt-5 w-full"
+            disabled={!quote.canCheckout || paying || busyLine !== null}
+            onClick={() => void pay(quote)}
+          >
+            {paying ? (
+              <>
+                <LoaderCircle className="size-4 animate-spin" aria-hidden />
+                {m.checkout_starting()}
+              </>
+            ) : (
+              m.invoice_pay_amount({
+                amount: charge
+                  ? formatMoney(charge.total, 'IDR')
+                  : money(quote.total),
+              })
+            )}
+          </Button>
+          <p className="mt-3 text-xs text-[var(--muted)]">
+            {blocked
+              ? m.checkout_blocked()
+              : payingSaved
+                ? m.checkout_methods_saved_card()
+                : savesCard
+                  ? m.checkout_methods_save_card()
+                  : quote.currency === 'USD'
+                    ? m.checkout_methods_intl()
+                    : m.checkout_methods()}
+          </p>
+          {charge && !blocked ? (
+            <Disclosure label={m.checkout_how_converted()} className="mt-1">
+              <p className="text-xs leading-relaxed text-[var(--muted)]">
+                {m.checkout_you_pay_help({
+                  rate: formatMoney(Math.round(charge.usdToIdr), 'IDR'),
+                })}
+              </p>
+            </Disclosure>
+          ) : null}
+          {openCheckout ? (
+            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+              {m.checkout_replace({
+                number: openCheckout.invoiceNumber,
+                amount: formatMoney(openCheckout.amount, openCheckout.currency),
               })}
             </p>
-          </Disclosure>
-        ) : null}
-        {openCheckout ? (
-          <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-            {m.checkout_replace({
-              number: openCheckout.invoiceNumber,
-              amount: formatMoney(openCheckout.amount, openCheckout.currency),
-            })}
+          ) : null}
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+/** A number with one less and one more; null when there is no such step. */
+function Stepper({
+  value,
+  label,
+  less,
+  more,
+  lessLabel,
+  moreLabel,
+  busy,
+  onChange,
+}: {
+  value: number
+  label: string
+  less: number | null
+  more: number | null
+  lessLabel: string
+  moreLabel: string
+  busy: boolean
+  onChange: (value: number) => void
+}) {
+  return (
+    <div
+      className="inline-flex items-center rounded-md border border-[var(--line)]"
+      role="group"
+      aria-label={label}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={busy || less === null}
+        onClick={() => less !== null && onChange(less)}
+        aria-label={lessLabel}
+      >
+        <Minus className="size-3.5" aria-hidden />
+      </Button>
+      <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">
+        {value}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={busy || more === null}
+        onClick={() => more !== null && onChange(more)}
+        aria-label={moreLabel}
+      >
+        <Plus className="size-3.5" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+/** A domain name, for as many years as its ending can be bought at once. */
+function DomainRow({
+  domain,
+  currency,
+  busy,
+  onYears,
+  onRemove,
+}: {
+  domain: NonNullable<CheckoutQuote['domain']>
+  currency: Currency
+  busy: boolean
+  onYears: (years: number) => void
+  onRemove: () => void
+}) {
+  const { years, yearOptions } = domain
+  return (
+    <li className="flex gap-3 py-5 sm:gap-4">
+      <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white sm:size-20">
+        <Globe className="size-5 text-[var(--muted)]" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-[var(--muted)]">
+              {domainLineLabel(years)}
+            </p>
+            <p className="font-medium break-all">{domain.name}</p>
+            {years > 1 && !domain.problem ? (
+              <p className="mt-0.5 text-sm text-[var(--muted)]">
+                {m.domain_price_year({
+                  price: formatMoney(domain.unitPrice, currency),
+                })}
+              </p>
+            ) : null}
+          </div>
+          <p className="shrink-0 font-medium tabular-nums">
+            {formatMoney(domain.amount, currency)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {yearOptions.length > 1 ? (
+            <div className="flex items-center gap-3">
+              <Stepper
+                value={years}
+                label={m.domain_years_of({ name: domain.name })}
+                less={
+                  yearOptions.filter((option) => option < years).at(-1) ?? null
+                }
+                more={yearOptions.find((option) => option > years) ?? null}
+                lessLabel={m.domain_years_less()}
+                moreLabel={m.domain_years_more()}
+                busy={busy}
+                onChange={onYears}
+              />
+              <span className="text-xs text-[var(--muted)]">
+                {years === 1 ? m.domain_year_unit() : m.domain_years_unit()}
+              </span>
+            </div>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onRemove}
+            className="ml-auto text-[var(--muted)]"
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {m.common_remove()}
+          </Button>
+        </div>
+        {domain.problem ? (
+          <p className="flex items-start gap-1.5 text-sm text-red-600">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {domain.problem}
           </p>
         ) : null}
-      </aside>
-    </div>
+      </div>
+    </li>
+  )
+}
+
+/** Email on the domain above it, for its first month or year. */
+function EmailRow({
+  email,
+  currency,
+  busy,
+  onRemove,
+}: {
+  email: NonNullable<CheckoutQuote['email']>
+  currency: Currency
+  busy: boolean
+  onRemove: () => void
+}) {
+  return (
+    <li className="flex gap-3 py-5 sm:gap-4">
+      <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white sm:size-20">
+        <Mail className="size-5 text-[var(--muted)]" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-[var(--muted)]">
+              {emailLineLabel(email.months)}
+            </p>
+            <p className="font-medium break-all">{email.name}</p>
+          </div>
+          <p className="shrink-0 font-medium tabular-nums">
+            {formatMoney(email.amount, currency)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-[var(--muted)]">
+            {storageLabel(email.storageGb)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onRemove}
+            className="text-[var(--muted)]"
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {m.common_remove()}
+          </Button>
+        </div>
+        {email.problem ? (
+          <p className="flex items-start gap-1.5 text-sm text-red-600">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {email.problem}
+          </p>
+        ) : null}
+      </div>
+    </li>
   )
 }
 
@@ -465,36 +804,54 @@ function CheckoutLineRow({
   const period = periodLabel(line.quantity, line.durationDays)
   const onQuantity = (quantity: number) => onChange({ quantity })
   const hasVariants = line.variants.length > 1
+  const image = (
+    <ProductImage
+      product={line.product}
+      className="size-16 rounded-lg border border-[var(--line)] sm:size-20"
+      iconClassName="size-5"
+    />
+  )
 
   return (
     <li className="flex gap-3 py-5 sm:gap-4">
-      <Link
-        to="/products/$productId"
-        params={{ productId: line.product.id }}
-        tabIndex={-1}
-        aria-hidden
-        className="shrink-0"
-      >
-        <ProductImage
-          product={line.product}
-          className="size-16 rounded-lg border border-[var(--line)] sm:size-20"
-          iconClassName="size-5"
-        />
-      </Link>
+      {line.product.websiteTemplate ? (
+        <span className="shrink-0">{image}</span>
+      ) : (
+        <Link
+          to="/products/$productId"
+          params={{ productId: line.product.id }}
+          tabIndex={-1}
+          aria-hidden
+          className="shrink-0"
+        >
+          {image}
+        </Link>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-[var(--muted)]">
-              {PRODUCT_KIND_LABELS[line.product.kind]}
+              {line.product.websiteTemplate
+                ? m.checkout_template()
+                : PRODUCT_KIND_LABELS[line.product.kind]}
             </p>
-            <Link
-              to="/products/$productId"
-              params={{ productId: line.product.id }}
-              className="font-medium text-[var(--ink)] no-underline hover:underline"
-            >
-              {line.product.name}
-            </Link>
+            {line.product.websiteTemplate ? (
+              <p className="font-medium">{line.product.name}</p>
+            ) : (
+              <Link
+                to="/products/$productId"
+                params={{ productId: line.product.id }}
+                className="font-medium text-[var(--ink)] no-underline hover:underline"
+              >
+                {line.product.name}
+              </Link>
+            )}
+            {line.site ? (
+              <p className="mt-0.5 font-mono text-[13px] text-[var(--muted)]">
+                {line.site.name}
+              </p>
+            ) : null}
             {line.quantity > 1 ? (
               <p className="mt-0.5 text-sm text-[var(--muted)]">
                 {formatMoney(line.unitPrice, currency)}
@@ -512,38 +869,18 @@ function CheckoutLineRow({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {isSubscription ? (
             <div className="flex items-center gap-3">
-              <div
-                className="inline-flex items-center rounded-md border border-[var(--line)]"
-                role="group"
-                aria-label={m.checkout_periods_of({ name: line.product.name })}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy || line.quantity <= 1}
-                  onClick={() => onQuantity(line.quantity - 1)}
-                  aria-label={m.checkout_one_less()}
-                >
-                  <Minus className="size-3.5" aria-hidden />
-                </Button>
-                <span
-                  className="w-8 text-center text-sm tabular-nums"
-                  aria-live="polite"
-                >
-                  {line.quantity}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy || line.quantity >= line.maxQuantity}
-                  onClick={() => onQuantity(line.quantity + 1)}
-                  aria-label={m.checkout_one_more()}
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                </Button>
-              </div>
+              <Stepper
+                value={line.quantity}
+                label={m.checkout_periods_of({ name: line.product.name })}
+                less={line.quantity > 1 ? line.quantity - 1 : null}
+                more={
+                  line.quantity < line.maxQuantity ? line.quantity + 1 : null
+                }
+                lessLabel={m.checkout_one_less()}
+                moreLabel={m.checkout_one_more()}
+                busy={busy}
+                onChange={onQuantity}
+              />
               <span className="text-xs text-[var(--muted)]">{period}</span>
             </div>
           ) : (

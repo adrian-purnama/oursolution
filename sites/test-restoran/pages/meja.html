@@ -1,0 +1,9 @@
+<section class="page"><div class="wrap"><h1>Pesan meja</h1><p class="lead">Pilih hari dan jam, lalu ketuk meja yang masih kosong.</p>
+<div class="pesan" data-booking>
+<div class="kolom"><label>Tanggal <input type="date" data-booking-input="date"></label><label>Mulai jam <select data-booking-input="start"></select></label><label>Durasi <select data-booking-input="length"></select></label><label>Jumlah orang <input type="number" min="1" data-booking-input="people"></label></div>
+<div data-booking-map></div>
+<ul data-booking-legend><li data-booking-state="free" data-booking-text="free">Kosong</li><li data-booking-state="taken" data-booking-text="taken">Terisi</li><li data-booking-state="unfit" data-booking-text="unfit">Tidak cocok</li></ul>
+<div class="pilih" data-booking-choice><h3 data-booking-field="place">Meja</h3><p data-booking-field="when">Waktu</p><p data-booking-field="total">Harga</p></div>
+<form class="isi" data-booking-form><label>Nama <input type="text" name="name" autocomplete="name" data-booking-input="name"></label><label>Email <input type="email" name="email" autocomplete="email" data-booking-input="email"></label><label>Nomor HP <input type="tel" name="phone" autocomplete="tel" data-booking-input="phone"></label><label class="lebar">Catatan <textarea name="note" rows="2" data-booking-input="note"></textarea></label><button type="submit" data-booking-submit>Pesan</button></form>
+<p role="status" data-booking-message hidden></p>
+</div></div></section>

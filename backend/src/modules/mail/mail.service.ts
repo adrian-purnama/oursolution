@@ -257,6 +257,61 @@ class MailService {
     }
   }
 
+  /**
+   * The link to choose a password for a new website's admin. The link is a
+   * credential: it is never logged.
+   */
+  async sendWebsiteInvitation(
+    to: string,
+    invitation: { siteAddress: string; link: string; expiresAt: Date },
+  ): Promise<boolean> {
+    const address = escapeHtml(invitation.siteAddress);
+    const link = escapeHtml(invitation.link);
+    const until = escapeHtml(
+      invitation.expiresAt.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        timeZone: "Asia/Jakarta",
+      }),
+    );
+    try {
+      await this.sendMail({
+        subject: "Your website is ready: choose your password",
+        to,
+        html: layout(
+          "Your website is ready",
+          "Your website is ready",
+          `
+            <p style="margin:0 0 8px;font-family:${sans};font-size:15px;line-height:1.6;color:${color.body};">
+              Your website <strong>${address}</strong> is set up. Choose a password for its editor to start adding your pages.
+            </p>
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;">
+              <tr>
+                <td align="center">
+                  <a href="${link}" style="display:inline-block;background-color:${color.navy};color:#ffffff;font-family:${sans};font-size:15px;font-weight:600;text-decoration:none;padding:14px 28px;border-radius:8px;">
+                    Choose your password
+                  </a>
+                </td>
+              </tr>
+            </table>
+            <p style="margin:0;font-family:${sans};font-size:13px;line-height:1.5;color:${color.faint};">
+              The link works once, until ${until}. If it has expired, ask for a new one on your website's page in your dashboard.
+            </p>
+          `,
+        ),
+      });
+      return true;
+    } catch (error) {
+      logger.error(
+        error instanceof Error ? error.message : String(error),
+        this.source,
+        "sendWebsiteInvitation",
+      );
+      return false;
+    }
+  }
+
   /** A notification sent by email; every value is escaped. */
   async sendNotification(
     to: string,

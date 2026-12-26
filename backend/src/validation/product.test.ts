@@ -103,6 +103,7 @@ describe("product deployment", () => {
       variables: [],
       domains: [],
       commands: [],
+      siteSetup: null,
     });
   });
 
@@ -313,6 +314,172 @@ describe("variants", () => {
     assert.throws(
       () => parseUpdateProductDto({ variants: [big] }, "oneTime"),
       /No valid fields/,
+    );
+  });
+});
+
+describe("site setup", () => {
+  const instatic = {
+    type: "dockerCompose",
+    composeFile:
+      "services:\n  instatic:\n    image: example/instatic\n    environment:\n      - INSTATIC_MANAGER_TOKEN=${INSTATIC_MANAGER_TOKEN}\n",
+    projectId: "prj_123",
+    name: "web-${SITE}",
+    variables: [
+      {
+        key: "INSTATIC_MANAGER_TOKEN",
+        value: "${SECRET}",
+        visibility: "hidden",
+      },
+    ],
+    domains: [
+      { serviceName: "instatic", subdomain: "web-${SITE}", port: 3001 },
+    ],
+    siteSetup: "instatic",
+  };
+
+  it("keeps an Instatic site's setup", () => {
+    const dto = parseCreateProductDto({ ...base, deployment: instatic });
+    assert.equal(dto.deployment?.siteSetup, "instatic");
+  });
+
+  it("rejects an unknown setup", () => {
+    assert.throws(
+      () =>
+        parseCreateProductDto({
+          ...base,
+          deployment: { ...instatic, siteSetup: "wordpress" },
+        }),
+      /siteSetup/,
+    );
+  });
+
+  it("needs the manager token hidden and set to ${SECRET}", () => {
+    for (const variables of [
+      [],
+      [{ ...instatic.variables[0], visibility: "readOnly" }],
+      [{ ...instatic.variables[0], value: "same-for-everyone" }],
+    ]) {
+      assert.throws(
+        () =>
+          parseCreateProductDto({
+            ...base,
+            deployment: { ...instatic, variables },
+          }),
+        /INSTATIC_MANAGER_TOKEN/,
+      );
+    }
+  });
+
+  it("needs every name and address per website, never per customer", () => {
+    for (const change of [
+      { name: "web-${USERNAME}" },
+      { name: "web-${USER_ID}" },
+      {
+        domains: [
+          { serviceName: "instatic", subdomain: "web-${USER_ID}", port: 3001 },
+        ],
+      },
+      {
+        composeFile: `${instatic.composeFile}    volumes:\n      - /data/\${USERNAME}:/data\n`,
+      },
+    ]) {
+      assert.throws(
+        () =>
+          parseCreateProductDto({
+            ...base,
+            deployment: { ...instatic, ...change },
+          }),
+        /\$\{SITE\}/,
+      );
+    }
+  });
+
+  it("needs a domain to reach the site on", () => {
+    assert.throws(
+      () =>
+        parseCreateProductDto({
+          ...base,
+          deployment: { ...instatic, domains: [] },
+        }),
+      /domain/,
+    );
+  });
+});
+
+describe("a website's address", () => {
+  const website = (change: {
+    compose?: string;
+    name?: string;
+    subdomain?: string;
+  }) => ({
+    ...base,
+    deployment: {
+      type: "dockerCompose",
+      composeFile:
+        change.compose ??
+        "services:\n  instatic:\n    image: example/instatic\n    environment:\n      - INSTATIC_MANAGER_TOKEN=${INSTATIC_MANAGER_TOKEN}\n      - PUBLIC_ORIGIN=https://${ADDRESS}.${DOMAIN}\n",
+      projectId: "prj_123",
+      name: change.name ?? "web-${SITE}",
+      variables: [
+        {
+          key: "INSTATIC_MANAGER_TOKEN",
+          value: "${SECRET}",
+          visibility: "hidden",
+        },
+      ],
+      domains: [
+        {
+          serviceName: "instatic",
+          subdomain: change.subdomain ?? "${ADDRESS}",
+          port: 3001,
+        },
+      ],
+      siteSetup: "instatic",
+    },
+  });
+  const image =
+    "services:\n  instatic:\n    image: example/instatic\n    environment:\n      - INSTATIC_MANAGER_TOKEN=${INSTATIC_MANAGER_TOKEN}\n";
+
+  it("may be the site's domain", () => {
+    const dto = parseCreateProductDto(website({}));
+    assert.equal(dto.deployment?.domains[0]?.subdomain, "${ADDRESS}");
+    assert.throws(
+      () => parseCreateProductDto(website({ subdomain: "web-${ADDRESS}" })),
+      /must be exactly \$\{ADDRESS\}/,
+    );
+  });
+
+  it("is never its name or a folder, and matches the site's origin", () => {
+    assert.throws(
+      () => parseCreateProductDto(website({ name: "${ADDRESS}" })),
+      /data must stay/,
+    );
+    assert.throws(
+      () =>
+        parseCreateProductDto(
+          website({
+            compose: `${image}    volumes:\n      - /mnt/\${ADDRESS}:/data\n`,
+          }),
+        ),
+      /data must stay/,
+    );
+    assert.throws(
+      () =>
+        parseCreateProductDto(
+          website({
+            compose: `${image}      - PUBLIC_ORIGIN=https://web-\${SITE}.\${DOMAIN}\n`,
+          }),
+        ),
+      /there too/,
+    );
+  });
+
+  it("is for websites only", () => {
+    const { siteSetup: _none, ...plain } = website({}).deployment;
+    assert.throws(
+      () => parseCreateProductDto({ ...base, deployment: plain }),
+      /only a product that hosts websites/,
     );
   });
 });

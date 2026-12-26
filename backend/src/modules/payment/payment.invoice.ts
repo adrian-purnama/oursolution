@@ -22,7 +22,11 @@ export function invoicePageUrl(paymentId: string): string {
 function itemDetail(item: PaymentRecord["items"][number]): string {
   let kind: string;
   if (item.kind === "custom") kind = "";
-  else if (item.kind === "oneTime") kind = "One-time purchase";
+  else if (item.kind === "domain") {
+    kind = `Domain name · ${item.quantity === 1 ? "1 year" : `${item.quantity} years`}`;
+  } else if (item.kind === "email") {
+    kind = item.months === 1 ? "Email · 1 month" : "Email · 1 year";
+  } else if (item.kind === "oneTime") kind = "One-time purchase";
   else {
     const days = item.durationDays ?? 0;
     kind =
@@ -147,11 +151,16 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
   const payment = await mongoPaymentStore.get(paymentId);
   if (!payment) return;
   const total = formatMoney(payment.amount, payment.currency ?? "IDR");
+  const domain = payment.items.find((item) => item.kind === "domain");
+  // A domain is registered by hand; anything else works at once.
+  const next = domain
+    ? `We are now taking care of ${domain.name} and will tell you when it is done.`
+    : "Anything you bought is now active.";
   await notificationService.send(
     {
       userId: payment.userId.toString(),
       title: "Payment received",
-      body: `Invoice ${payment.invoiceNumber} (${total}) is paid. Anything you bought is now active.`,
+      body: `Invoice ${payment.invoiceNumber} (${total}) is paid. ${next}`,
       link: `/billing/${payment.id}`,
       channels: "both",
     },

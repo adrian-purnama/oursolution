@@ -80,6 +80,39 @@ export async function apiUpload<T>(
   return body
 }
 
+/**
+ * Saves a file; the API needs the bearer token, so a plain link won't do.
+ * Throws the API's message, or `failed` when it gives none.
+ */
+export async function apiDownload(
+  path: string,
+  filename: string,
+  failed: string,
+) {
+  const headers = new Headers()
+  const token = getToken()
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  const response = await fetch(`${API_BASE_URL}${path}`, { headers })
+  if (!response.ok) {
+    let message = failed
+    try {
+      const body = (await response.json()) as ApiResponse<null>
+      message = body.message || message
+    } catch {
+      // Not JSON: keep the generic message.
+    }
+    throw new Error(message)
+  }
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+}
+
 export function toAbsoluteMediaUrl(path: string | null): string | null {
   if (!path) return null
   if (path.startsWith('http://') || path.startsWith('https://')) return path

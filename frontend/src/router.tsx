@@ -1,5 +1,6 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
 import { deLocalizeUrl, localizeUrl } from './paraglide/runtime'
+import { trackSupportOrigin } from './lib/support-origin'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
@@ -17,6 +18,7 @@ export function getRouter() {
     },
   })
 
+  trackSupportOrigin(router)
   return router
 }
 

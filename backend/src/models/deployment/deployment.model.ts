@@ -4,6 +4,7 @@ import {
   DeploymentInterface,
   DeploymentMonitor,
   DeploymentOverrides,
+  DeploymentTemplate,
   DeploymentValue,
   DokployLink,
   PushedFingerprint,
@@ -52,10 +53,21 @@ const pushedSchema = new Schema<PushedFingerprint>(
   { _id: false },
 );
 
+const templateSchema = new Schema<DeploymentTemplate>(
+  {
+    productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    applyId: { type: String, required: true },
+    appliedAt: { type: Date, default: null },
+    problem: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const deploymentSchema = new Schema<DeploymentInterface>(
   {
     userId: { type: Schema.Types.ObjectId, ref: "User", required: true },
     productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    slot: { type: Number, default: 0 },
     state: {
       type: String,
       required: true,
@@ -73,11 +85,25 @@ const deploymentSchema = new Schema<DeploymentInterface>(
       default: () => ({ env: [], composeFile: null }),
     },
     pushed: { type: pushedSchema, default: null },
+    template: { type: templateSchema, default: null },
+    address: { type: String, default: null },
+    addressChangedAt: { type: Date, default: null },
+    customDomain: { type: String, default: null },
+    assignedPlugins: {
+      type: [{ type: Schema.Types.ObjectId, ref: "WebsitePlugin" }],
+      default: [],
+    },
   },
   { timestamps: true },
 );
 
-deploymentSchema.index({ userId: 1, productId: 1 }, { unique: true });
+// One per user, product and slot. Records saved before slots have none:
+// the migration (scripts/migrateWebsiteSlots.ts) gives them slot 0 and
+// drops the old one-per-user-and-product index.
+deploymentSchema.index(
+  { userId: 1, productId: 1, slot: 1 },
+  { unique: true, name: "userId_1_productId_1_slot_1" },
+);
 deploymentSchema.index({ routedHosts: 1 });
 
 export const DeploymentModel = model<DeploymentInterface>(

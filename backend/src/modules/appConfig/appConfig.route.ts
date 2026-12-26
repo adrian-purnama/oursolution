@@ -6,5 +6,6 @@ const appConfigController = new AppConfigController();
 
 router.get("/branding", appConfigController.getBranding);
 router.get("/contact", appConfigController.getContact);
+router.get("/domains", appConfigController.getDomains);
 
 export default router;

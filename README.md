@@ -37,7 +37,7 @@ Register the first account straight away: it is the one that becomes the admin.
 | Variable | Where | Notes |
 | --- | --- | --- |
 | `PORT` | backend | Defaults to 8000 |
-| `BUILD` | backend | Also the **database name**, so every app and environment needs its own. `development` or `development-<name>` (for example `development-fedier`) counts as development: debug logs on, short `JWT_SECRET` tolerated |
+| `BUILD` | backend | Also the **database name**, so every app and environment needs its own. `development` or `development-<name>` (for example `development-fedier`) counts as development: debug logs on, short `JWT_SECRET` tolerated. Only `production` (or `prod`) works in a Dokploy project's production environment; every other build only touches its `testing` environment, which is made if missing |
 | `MONGODB_URL` | backend | |
 | `FRONTEND_URL` | backend | Allowed CORS origin and base of the reset-password link |
 | `APP_BASE_URL` | backend | Optional. The site users open; notification emails link to `APP_BASE_URL` + the notification's relative path. Defaults to `FRONTEND_URL` |
@@ -54,7 +54,7 @@ A **product** is something a user can have. It has a name, a color, an image
 `/media/:id`), a pricing text (what visitors read), a price in rupiah (what one
 checkout charges) and a "show on pricing page" switch. A listed product is open to checkout for
 anyone. A hidden subscription can still be extended (from the profile) by
-users who have it running or scheduled, but nobody new can buy it; a hidden
+users who have it or had it before, but nobody new can buy it; a hidden
 one-time product cannot be bought at all. Every product has a **kind**, fixed when it is created:
 
 - **Subscription** (hosting): active for a period. It has the number of days one

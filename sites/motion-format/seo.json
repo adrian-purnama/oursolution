@@ -1,0 +1,21 @@
+{
+  "layout": {
+    "colorScheme": "dark light",
+    "themeColors": [{ "color": "#141E42" }],
+    "favicon": { "href": "/uploads/<id>-favicon.png", "type": "image/png" },
+    "links": [{ "rel": "apple-touch-icon", "href": "/uploads/<id>-ikon-180.png", "sizes": "180x180" }],
+    "openGraph": { "type": "website", "siteName": "Motion Format", "image": "/uploads/<id>-bagikan.jpg", "imageAlt": "Thumbnail video Kenapa Bulan ngikutin kita" },
+    "twitter": { "card": "summary_large_image" }
+  },
+  "index": {
+    "title": "Motion Format · Ngobrol jadi motion",
+    "description": "Motion Format: bikin motion graphic cukup ngobrol dengan Claude, ChatGPT, atau Gemini. Motion Course sudah dibuka.",
+    "openGraph": { "title": "Motion Format · Ngobrol jadi motion", "description": "Bikin motion graphic cukup ngobrol dengan Claude, ChatGPT, atau Gemini. Motion Course sudah dibuka." }
+  },
+  "motion-course": {
+    "title": "Motion Course",
+    "description": "Kelas online bikin motion graphic dan video explainer kartun cuma dengan ngobrol ke Claude, ChatGPT, atau Gemini. Dari laptop atau HP, ramah pemula, tanpa After Effects.",
+    "openGraph": { "title": "Motion Course · Bikin motion graphic cukup ngobrol sama AI", "description": "Pakai Claude, ChatGPT, atau Gemini + skill motion yang tepat. Ramah pemula, tanpa After Effects." }
+  },
+  "404": { "title": "Halaman tidak ditemukan | Motion Format", "description": "Halaman ini tidak ada. Kembali ke halaman depan atau lihat Motion Course.", "robots": "noindex" }
+}

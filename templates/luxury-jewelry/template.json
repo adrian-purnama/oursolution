@@ -1,0 +1,12 @@
+{
+  "name": "Aldrane",
+  "description": "A goldsmith's workshop: velvet, one large ring, and how it is made from wax to stone. Pieces, prices, ring sizes, bookings.",
+  "styleCategories": [
+    "Luxury"
+  ],
+  "businessCategories": [
+    "Jewelry"
+  ],
+  "suggestedPriceUsd": 79,
+  "licences": "Fonts: Noto Serif Display and Commissioner (SIL OFL 1.1). All pictures rendered by us for this template. GSAP: free standard licence."
+}

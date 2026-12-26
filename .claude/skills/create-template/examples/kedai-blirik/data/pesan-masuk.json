@@ -1,0 +1,65 @@
+{
+ "table": {
+  "kind": "data",
+  "name": "Pesan masuk",
+  "slug": "pesan-masuk",
+  "fields": [
+   {
+    "id": "name",
+    "type": "text",
+    "label": "Nama",
+    "required": true
+   },
+   {
+    "id": "telepon",
+    "type": "text",
+    "label": "Telepon",
+    "required": true
+   },
+   {
+    "id": "email",
+    "type": "email",
+    "label": "Email"
+   },
+   {
+    "id": "keperluan",
+    "type": "select",
+    "label": "Keperluan",
+    "options": [
+     {
+      "value": "pesan_meja",
+      "label": "Pesan meja"
+     },
+     {
+      "value": "acara",
+      "label": "Acara"
+     },
+     {
+      "value": "pertanyaan",
+      "label": "Pertanyaan"
+     },
+     {
+      "value": "masukan",
+      "label": "Masukan"
+     }
+    ]
+   },
+   {
+    "id": "tanggal",
+    "type": "date",
+    "label": "Tanggal"
+   },
+   {
+    "id": "jumlah",
+    "type": "number",
+    "label": "Jumlah"
+   },
+   {
+    "id": "pesan",
+    "type": "longText",
+    "label": "Pesan"
+   }
+  ]
+ },
+ "rows": []
+}

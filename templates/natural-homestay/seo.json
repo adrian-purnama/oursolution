@@ -1,0 +1,17 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [{ "color": "#5a2a1e" }],
+    "favicon": { "href": "/uploads/x-natural-favicon.svg", "type": "image/svg+xml" },
+    "links": [{ "rel": "apple-touch-icon", "href": "/uploads/x-natural-icon-180.png", "sizes": "180x180" }],
+    "openGraph": { "type": "website", "siteName": "Fernlatch", "image": "/uploads/x-natural-share.jpg", "imageAlt": "Window with green shutters open onto a green valley" },
+    "twitter": { "card": "summary_large_image" }
+  },
+  "index": { "title": "Fernlatch: homestay with a window on the valley", "description": "Four rooms with shutters and breakfast, from $56 a night. See rooms, prices, house rules and what to do nearby, and ask for dates.", "openGraph": { "title": "Fernlatch: homestay with a window on the valley", "description": "Four rooms with shutters and breakfast, from $56 a night. See rooms, prices, house rules and what to do nearby." } },
+  "rooms": { "title": "Rooms and prices | Fernlatch", "description": "Compare four rooms: who they sleep, beds, bathroom, size, view and price per night with breakfast.", "openGraph": { "title": "Rooms and prices at Fernlatch", "description": "Compare four rooms: who they sleep, beds, bathroom, size, view and price per night with breakfast." } },
+  "nearby": { "title": "Things to do nearby and getting here | Fernlatch", "description": "Walks, swimming, tea hills and a market, nearest first, with time and cost. Plus how to reach us by car, train or bus.", "openGraph": { "title": "Nearby, and how to get to Fernlatch", "description": "Walks, swimming, tea hills and a market, nearest first, with time and cost. Plus how to reach us." } },
+  "house": { "title": "The house, times and house rules | Fernlatch", "description": "Check-in and quiet hours, what guests share, house rules, paying and cancelling.", "openGraph": { "title": "The house and its rules | Fernlatch", "description": "Check-in and quiet hours, what guests share, house rules, paying and cancelling." } },
+  "book": { "title": "Ask for dates | Fernlatch", "description": "Send your dates and see a rough total. We answer the same day, by phone or WhatsApp. No payment on this site.", "openGraph": { "title": "Ask for dates at Fernlatch", "description": "Send your dates and see a rough total. We answer the same day. No payment on this site." } },
+  "404": { "title": "Page not found | Fernlatch", "description": "This page does not exist. See the rooms or go back to the start.", "robots": "noindex" }
+}

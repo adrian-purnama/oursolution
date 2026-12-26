@@ -28,6 +28,10 @@ export type ProductSummary = {
    * toAbsoluteMediaUrl.
    */
   imageUrl: string | null
+  /** A website (an Instatic site): has its own dashboard and wizard. */
+  website: boolean
+  /** A website template: has no page in the shop, so none to link to. */
+  websiteTemplate?: boolean
 }
 
 /** One product image; `url` is relative to the API like `imageUrl`. */
@@ -94,6 +98,12 @@ export type DeploymentCommand = {
   command: string
 }
 
+/**
+ * What sets a site up after deploy, once its address is routed.
+ * "instatic": an Instatic website, bought through the website wizard.
+ */
+export type SiteSetup = 'instatic'
+
 export type ProductDeployment = {
   type: 'dockerCompose'
   /** The Dokploy project every deployment of this product goes into. */
@@ -104,6 +114,8 @@ export type ProductDeployment = {
   variables: DeploymentVariable[]
   domains: DeploymentDomain[]
   commands: DeploymentCommand[]
+  /** Missing on products saved before it existed. */
+  siteSetup?: SiteSetup | null
 }
 
 export type DokployProject = {
@@ -204,6 +216,40 @@ export type ProductNotice = {
   text: string
 }
 
+/** What makes a one-time product a website template. */
+export type ProductTemplate = {
+  categoryIds: string[]
+  version: string
+}
+
+/** "1 page", "3 pages"; admin pages only. */
+export function countText(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/** A template's uploaded site export. */
+export type ProductTemplateFile = {
+  name: string
+  sizeBytes: number
+  uploadedAt: string
+  siteName: string | null
+  pageCount: number
+  pictureCount: number
+  /** Things to fix before customers get it. */
+  warnings: string[]
+}
+
+/** The demo made from a template's ZIP. */
+export type ProductTemplateDemo = {
+  /** Opens at /demo/<slug>; null when there is none yet. */
+  slug: string | null
+  builtAt: string | null
+  /** Why the current ZIP has no demo; an older one may still be up. */
+  error: string | null
+}
+
+export type TemplateDemoInfo = { name: string }
+
 export type Product = ProductSummary & {
   /** In display order; the first is the cover. */
   images: ProductImage[]
@@ -224,6 +270,10 @@ export type Product = ProductSummary & {
   variants: ProductVariant[]
   /** One-time only: where buyers get what they bought. */
   accessUrl: string | null
+  /** Set for a website template (Admin, Websites, Templates). */
+  template: ProductTemplate | null
+  templateFile: ProductTemplateFile | null
+  templateDemo: ProductTemplateDemo | null
   showOnPricingPage: boolean
   /** Set when soft deleted: hidden from pricing and assignment, owners keep it. */
   deletedAt: string | null
@@ -286,6 +336,10 @@ export type ProductPeriod = {
 /** One subscription's row in a user's plan: its periods, oldest first. */
 export type UserProductRow = {
   product: ProductSummary
+  /** Deleted by an admin: it can no longer be extended. */
+  productDeleted: boolean
+  /** Which of the user's websites; 0 for every other product. */
+  slot: number
   active: boolean
   periods: ProductPeriod[]
 }
@@ -314,6 +368,21 @@ export function formatDateTime(iso: string): string {
   }).format(new Date(iso))
 }
 
+/** The day only, for tight spots; show the time with `formatDateTime`. */
+export function formatDate(iso: string): string {
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }).format(
+    new Date(iso),
+  )
+}
+
 export function formatDays(days: number): string {
   return days === 1 ? m.days_one() : m.days_other({ count: days })
+}
+
+/** A file's size, e.g. "3.1 MB". */
+export function sizeText(bytes: number): string {
+  const mb = bytes / 1024 / 1024
+  return mb >= 1
+    ? `${mb.toFixed(1)} MB`
+    : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }

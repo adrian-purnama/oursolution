@@ -1,0 +1,76 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#c8101e"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-bold-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-bold-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Tare Strength",
+      "image": "/uploads/<id>-bold-share.jpg",
+      "imageAlt": "Red 25 kg bumper plate on a red field"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Tare Strength: coached barbell gym in Your City",
+    "description": "Coached barbell classes six days a week and open gym from 06:00. Clear prices, no joining fee, and a free first session.",
+    "openGraph": {
+      "title": "Tare Strength: coached barbell gym in Your City",
+      "description": "Coached barbell classes six days a week and open gym from 06:00. Clear prices, no joining fee, and a free first session."
+    }
+  },
+  "classes": {
+    "title": "Class timetable | Tare Strength",
+    "description": "Barbell basics, squat and press, deadlift, conditioning and mobility. See the week by day, with times, levels and places.",
+    "openGraph": {
+      "title": "Class timetable | Tare Strength",
+      "description": "Barbell basics, squat and press, deadlift, conditioning and mobility. See the week by day, with times, levels and places."
+    }
+  },
+  "prices": {
+    "title": "Prices and memberships | Tare Strength",
+    "description": "Drop-in $18, open gym $49, unlimited classes $135 a month. No joining fee. Compare every membership in one table.",
+    "openGraph": {
+      "title": "Prices and memberships | Tare Strength",
+      "description": "Drop-in $18, open gym $49, unlimited classes $135 a month. No joining fee. Compare every membership in one table."
+    }
+  },
+  "about": {
+    "title": "How we coach | Tare Strength",
+    "description": "Small classes, written training logs and one correction at a time. How the gym works, what is on the floor, and the house rules.",
+    "openGraph": {
+      "title": "How we coach | Tare Strength",
+      "description": "Small classes, written training logs and one correction at a time. How the gym works, what is on the floor, and the house rules."
+    }
+  },
+  "visit": {
+    "title": "Address, hours and booking | Tare Strength",
+    "description": "12 Sample Street, Your City. Opening hours, what to bring, parking, and a form to book your free first session.",
+    "openGraph": {
+      "title": "Address, hours and booking | Tare Strength",
+      "description": "12 Sample Street, Your City. Opening hours, what to bring, parking, and a form to book your free first session."
+    }
+  },
+  "404": {
+    "title": "Page not found | Tare Strength",
+    "description": "This page does not exist. Go to the home page or see the class timetable.",
+    "robots": "noindex"
+  }
+}

@@ -51,7 +51,8 @@ export default function ProductsAdminForm() {
         toast.error(response.message || 'Failed to load products')
         return
       }
-      setProducts(response.data)
+      // Website templates have their own page, under Websites.
+      setProducts(response.data.filter((product) => !product.template))
     } catch {
       setFailed(true)
       toast.error('Unable to reach the server')
@@ -188,7 +189,14 @@ export default function ProductsAdminForm() {
                   <span className="hidden shrink-0 rounded-full border border-[var(--line)] px-2 py-0.5 text-xs text-[var(--muted)] sm:inline">
                     {PRODUCT_KIND_LABELS[product.kind]}
                   </span>
-                  {product.deployment ? (
+                  {product.deployment?.siteSetup ? (
+                    <Link
+                      to="/admin/websites"
+                      className="hidden shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-xs text-sky-800 no-underline hover:border-sky-400 sm:inline"
+                    >
+                      Website hosting
+                    </Link>
+                  ) : product.deployment ? (
                     <span className="hidden shrink-0 rounded-full border border-[var(--line)] px-2 py-0.5 text-xs text-[var(--muted)] sm:inline">
                       Docker Compose
                     </span>

@@ -10,6 +10,7 @@ import { Toaster } from 'react-hot-toast'
 import Footer from '../components/Footer'
 import Header from '../components/Header'
 import NotFound from '../components/NotFound'
+import WhatsAppFloat from '../components/WhatsAppFloat'
 import { AuthProvider } from '../context/authContext'
 import { BrandingProvider } from '../context/brandingContext'
 
@@ -103,6 +104,22 @@ function AppThemeShell({ children }: { children: React.ReactNode }) {
   )
 }
 
+/** The site around a page; a template's demo fills the window instead. */
+function SiteChrome({ children }: { children: React.ReactNode }) {
+  const isDemo = useRouterState({
+    select: (state) => state.location.pathname.startsWith('/demo/'),
+  })
+  if (isDemo) return <AppThemeShell>{children}</AppThemeShell>
+  return (
+    <>
+      <Header />
+      <AppThemeShell>{children}</AppThemeShell>
+      <Footer />
+      <WhatsAppFloat />
+    </>
+  )
+}
+
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
     <html lang={getLocale()}>
@@ -114,9 +131,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-[var(--surface)] text-[var(--ink)] antialiased">
         <AuthProvider>
           <BrandingProvider>
-            <Header />
-            <AppThemeShell>{children}</AppThemeShell>
-            <Footer />
+            <SiteChrome>{children}</SiteChrome>
           </BrandingProvider>
         </AuthProvider>
         <Toaster

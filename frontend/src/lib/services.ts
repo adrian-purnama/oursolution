@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   Boxes,
   Code2,
   DatabaseBackup,
@@ -11,6 +12,7 @@ import {
   Server,
   ShieldCheck,
   ShoppingCart,
+  Store,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { ANSWR_URL, BRAND_NAME, CONTACT_URL } from '#/lib/config'
@@ -19,7 +21,7 @@ import { m } from '#/paraglide/messages'
 export type ServiceSlug = 'software' | 'hosting' | 'answr'
 
 type Action =
-  | { label: string; to: '/pricing' }
+  | { label: string; to: '/pricing' | '/websites/new' }
   | { label: string; href: string; external?: boolean }
 
 export type Service = {
@@ -48,6 +50,8 @@ export type Service = {
     icon: LucideIcon
     title: string
     body: string
+    /** One line under the title in the header menu. */
+    hint?: string
     /** Anchor on the service's page; set, the offering is also listed in the header menu. */
     id?: string
   }[]
@@ -87,10 +91,11 @@ export const SERVICES: Service[] = [
     fullLogo: '/oursolution-logo.png',
     get points() {
       return [
-        m.svc_software_point_1(),
-        m.svc_software_point_2(),
-        m.svc_software_point_3(),
-        m.svc_software_point_4(),
+        m.svc_software_o1_title(),
+        m.svc_software_o5_title(),
+        m.svc_software_o2_title(),
+        m.svc_software_o3_title(),
+        m.svc_software_o4_title(),
       ]
     },
     get intro() {
@@ -108,24 +113,35 @@ export const SERVICES: Service[] = [
           id: 'website',
           icon: Globe,
           title: m.svc_software_o1_title(),
+          hint: m.svc_software_o1_hint(),
           body: m.svc_software_o1_body(),
+        },
+        {
+          id: 'umkm-catalog',
+          icon: Store,
+          title: m.svc_software_o5_title(),
+          hint: m.svc_software_o5_hint(),
+          body: m.svc_software_o5_body(),
         },
         {
           id: 'web-store',
           icon: ShoppingCart,
           title: m.svc_software_o2_title(),
+          hint: m.svc_software_o2_hint(),
           body: m.svc_software_o2_body(),
         },
         {
           id: 'erp-crm',
           icon: Boxes,
           title: m.svc_software_o3_title(),
+          hint: m.svc_software_o3_hint(),
           body: m.svc_software_o3_body(),
         },
         {
-          id: 'custom-software',
-          icon: Code2,
+          id: 'business-automation',
+          icon: Bot,
           title: m.svc_software_o4_title(),
+          hint: m.svc_software_o4_hint(),
           body: m.svc_software_o4_body(),
         },
       ]

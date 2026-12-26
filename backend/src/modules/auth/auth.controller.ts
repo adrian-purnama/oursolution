@@ -7,7 +7,8 @@ import type {
 import { LoginInDto, LoginOutDto } from "../../dto/login.dto";
 import { RegisterOutDto, RegisterInDto } from "../../dto/register.dto";
 import { ResetPasswordOutDto } from "../../dto/resetPassword.dto";
-import type { UserRole } from "../../models/user/user.interface";
+import type { PostalAddress, UserRole } from "../../models/user/user.interface";
+import { postalAddressOut } from "../../validation/personalDetails";
 import { normalizeEmail } from "../../utils/email";
 import { userProductService } from "../userProduct/userProduct.service";
 import { AuthService } from "./auth.service";
@@ -102,12 +103,33 @@ export class AuthController {
       products: ProductSummaryDto[];
       /** True when a Google account can sign this user in. */
       googleLinked: boolean;
+      /** Null until given, e.g. in the website wizard. */
+      fullName: string | null;
+      /** E.164; null until given. */
+      phone: string | null;
+      address: PostalAddress | null;
     }>(res, "Token is valid", {
       email: req.user!.email,
       role: req.user!.role,
       products,
       googleLinked: Boolean(req.user!.googleId),
+      fullName: req.user!.fullName ?? null,
+      phone: req.user!.phone ?? null,
+      address: req.user!.address ? postalAddressOut(req.user!.address) : null,
     });
+  };
+
+  updateContact = async (req: Request, res: Response) => {
+    try {
+      const data = await this.authService.updateContact(req.user!.id, {
+        fullName: req.body?.fullName,
+        phone: req.body?.phone,
+        address: req.body?.address,
+      });
+      return ok<{ fullName: string; phone: string }>(res, "Saved", data);
+    } catch (error) {
+      return fail(res, error, "Saving your details failed");
+    }
   };
 
   googleConfig = (_req: Request, res: Response) => {

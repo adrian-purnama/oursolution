@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import {
   isCustomerSet,
   isSetOnce,
@@ -12,17 +12,27 @@ import {
   type ComposeIssueSeverity,
 } from "./dockerCompose";
 import { mountVariables } from "./deploymentFolders";
+import { defaultAddressOf, MAX_SLOTS } from "./slot";
 
 /**
  * Set for every deployment, and usable in the compose file, the name,
  * subdomains and variable values. DOMAIN is the same for everyone (from
- * DEPLOY_DOMAIN); the rest come from the customer's account.
+ * DEPLOY_DOMAIN); SECRET is this customer's deployment's own secret (see
+ * `deploymentSecret`); SITE is USERNAME for a customer's first website and
+ * "USERNAME-2", "-3"… for the next (see utils/slot), and USERNAME for any
+ * other product; ADDRESS is a website's subdomain, "web-SITE" until the
+ * customer chooses one, and only websites have it; the rest come from the
+ * customer's account.
  */
 export const BUILT_IN_VARIABLES = [
   "USERNAME",
+  "SITE",
+  "ADDRESS",
+  "ORIGINS",
   "EMAIL",
   "USER_ID",
   "DOMAIN",
+  "SECRET",
 ] as const;
 export type BuiltInVariable = (typeof BUILT_IN_VARIABLES)[number];
 
@@ -50,6 +60,28 @@ export function usernameFromEmail(email: string): string {
     .replace(/[^a-z0-9]/g, "")
     .slice(0, MAX_USERNAME_BASE_LENGTH);
   return safe || "user";
+}
+
+/**
+ * ${SECRET}: 64 hex characters, the same at every deploy of one customer's
+ * product (one website, for a website product) and different for every
+ * other, made from DEPLOY_SECRET so nothing is stored. Empty without a
+ * key. Keep it in hidden variables: it can be a credential, such as an
+ * Instatic site's Manager API token. A first website keeps the secret it
+ * had before websites were numbered.
+ */
+export function deploymentSecret(
+  key: string | null,
+  userId: string,
+  productId: string,
+  slot = 0,
+): string {
+  if (!key) return "";
+  const subject =
+    slot === 0
+      ? `deployment-secret:${userId}:${productId}`
+      : `deployment-secret:${userId}:${productId}:${slot}`;
+  return createHmac("sha256", key).update(subject).digest("hex");
 }
 
 export function isBuiltIn(name: string): name is BuiltInVariable {
@@ -130,6 +162,11 @@ export function resolveDeployment(
   customerValues: Readonly<Record<string, string>>,
 ): ResolvedDeployment {
   const env: Record<string, string> = { ...builtIns };
+  // Only websites have one: other products' .env stays as it was.
+  if (!builtIns.ADDRESS) {
+    delete env.ADDRESS;
+    delete env.ORIGINS;
+  }
   // What names and hosts may use: nothing the customer can change.
   const fixed: Record<string, string> = { ...builtIns };
   for (const variable of deployment.variables) {
@@ -143,14 +180,22 @@ export function resolveDeployment(
       fixed[variable.key] = byAdmin;
     }
   }
+  const domains = deployment.domains.map((domain) => ({
+    serviceName: domain.serviceName,
+    host: `${renderTemplate((domain.subdomain ?? "").trim(), fixed)}.${builtIns.DOMAIN}`,
+    port: domain.port,
+  }));
+  // A website on its customer's own domain also opens on its free address.
+  const [main] = domains;
+  if (main) {
+    for (const origin of builtIns.ORIGINS.split(",").slice(1)) {
+      domains.push({ ...main, host: new URL(origin).host });
+    }
+  }
   return {
     name: renderTemplate(deployment.name.trim(), fixed),
     env,
-    domains: deployment.domains.map((domain) => ({
-      serviceName: domain.serviceName,
-      host: `${renderTemplate((domain.subdomain ?? "").trim(), fixed)}.${builtIns.DOMAIN}`,
-      port: domain.port,
-    })),
+    domains,
   };
 }
 
@@ -232,7 +277,8 @@ export function overridesProblem(overrides: OverridesInput): string | null {
     if (!VARIABLE_NAME.test(key)) {
       return `${key || "A blank name"} is not a variable name`;
     }
-    if (isBuiltIn(key)) return `${key} is set by the app and cannot be overridden`;
+    if (isBuiltIn(key))
+      return `${key} is set by the app and cannot be overridden`;
     if (seen.has(key)) return `${key} is overridden twice`;
     seen.add(key);
     const { error } = scanTemplate(value);
@@ -317,15 +363,26 @@ export function checkDeployment(
   // per customer, and the second has the longest possible username.
   const sampleA: Record<BuiltInVariable, string> = {
     USERNAME: "janedoe42",
+    SITE: "janedoe42",
+    ADDRESS: defaultAddressOf("janedoe42"),
+    ORIGINS: `https://${defaultAddressOf("janedoe42")}.${domain}`,
     EMAIL: "jane.doe42@example.com",
     USER_ID: "000000000000000000000001",
     DOMAIN: domain,
+    SECRET: "a".repeat(64),
   };
   const sampleB: Record<BuiltInVariable, string> = {
     USERNAME: "x".repeat(MAX_USERNAME_LENGTH),
+    // The longest a website's name gets: its username and its number.
+    SITE: `${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`,
+    ADDRESS: defaultAddressOf(
+      `${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`,
+    ),
+    ORIGINS: `https://${defaultAddressOf(`${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`)}.${domain}`,
     EMAIL: `${"x".repeat(MAX_USERNAME_LENGTH)}@example.com`,
     USER_ID: "000000000000000000000002",
     DOMAIN: domain,
+    SECRET: "b".repeat(64),
   };
 
   const compose = checkDockerCompose(draft.composeFile);

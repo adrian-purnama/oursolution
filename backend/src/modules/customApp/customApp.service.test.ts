@@ -98,7 +98,7 @@ function setup() {
       async deleteMonitor(monitorId) {
         monitors.delete(monitorId);
       },
-      async status() {
+      status() {
         return {
           state: "up" as const,
           uptime: 1,

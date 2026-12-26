@@ -27,6 +27,7 @@ import {
 import { useAuth } from '#/context/authContext'
 import VariantSelect from '#/components/forms/admin/VariantSelect'
 import { apiFetch } from '#/lib/api'
+import type { Deployment } from '#/lib/deployment'
 import { formatDateTime, BASE_VARIANT_ID } from '#/lib/product'
 import type {
   AdminProduct,
@@ -40,24 +41,39 @@ import { cardClassName, hintClassName } from '#/lib/ui-classes'
 type Mode = 'now' | 'next'
 type EndChoice = 'days' | 'currentEnd' | 'none'
 
-type Scheduled = { product: ProductSummary; period: ProductPeriod }
+type Scheduled = {
+  product: ProductSummary
+  slot: number
+  period: ProductPeriod
+}
+
+/** A product on the plan: which website too, for a website product. */
+type Stopping = { product: ProductSummary; slot: number }
+
+/** "Website 2 (web-jane-2)": admins count websites from 1. */
+function websiteName(slot: number, name: string | null): string {
+  return name ? `Website ${slot + 1} (${name})` : `Website ${slot + 1}`
+}
 
 export default function UserProductsForm({ userId }: { userId: string }) {
   const { refreshAuth } = useAuth()
 
   const [plan, setPlan] = useState<UserPlan | null>(null)
   const [products, setProducts] = useState<AdminProduct[]>([])
+  // The user's websites, by product: time can go to any of them.
+  const [websites, setWebsites] = useState<Deployment[]>([])
   const [loading, setLoading] = useState(true)
 
   const [productId, setProductId] = useState('')
   const [variantId, setVariantId] = useState(BASE_VARIANT_ID)
+  const [slot, setSlot] = useState(0)
   const [mode, setMode] = useState<Mode>('now')
   const [endChoice, setEndChoice] = useState<EndChoice>('days')
   const [days, setDays] = useState('30')
   const [saving, setSaving] = useState(false)
 
   const [deleting, setDeleting] = useState<Scheduled | null>(null)
-  const [stopping, setStopping] = useState<ProductSummary | null>(null)
+  const [stopping, setStopping] = useState<Stopping | null>(null)
   const [confirmBusy, setConfirmBusy] = useState(false)
 
   useEffect(() => {
@@ -66,9 +82,10 @@ export default function UserProductsForm({ userId }: { userId: string }) {
 
     void (async () => {
       try {
-        const [planRes, productsRes] = await Promise.all([
+        const [planRes, productsRes, deploymentsRes] = await Promise.all([
           apiFetch<UserPlan>(`/admin/users/${userId}/plan`),
           apiFetch<AdminProduct[]>('/admin/products'),
+          apiFetch<Deployment[]>(`/admin/users/${userId}/deployments`),
         ])
         if (run.cancelled) return
         if (!planRes.success || !planRes.data) {
@@ -76,6 +93,9 @@ export default function UserProductsForm({ userId }: { userId: string }) {
           return
         }
         setPlan(planRes.data)
+        if (deploymentsRes.success && deploymentsRes.data) {
+          setWebsites(deploymentsRes.data.filter((item) => item.site))
+        }
         if (productsRes.success && productsRes.data) {
           // Only subscriptions live on the plan timeline, and a custom app
           // is only for the user it was set up for.
@@ -117,6 +137,7 @@ export default function UserProductsForm({ userId }: { userId: string }) {
   function pickProduct(id: string) {
     setProductId(id)
     setVariantId(BASE_VARIANT_ID)
+    setSlot(0)
     const product = products.find((item) => item.id === id)
     if (product) setDays(String(product.durationDays))
   }
@@ -128,7 +149,7 @@ export default function UserProductsForm({ userId }: { userId: string }) {
       return
     }
 
-    const body: Record<string, unknown> = { productId, variantId }
+    const body: Record<string, unknown> = { productId, variantId, slot }
     if (effectiveEndChoice === 'days') {
       const count = Number(days)
       if (!Number.isInteger(count) || count < 1) {
@@ -166,9 +187,11 @@ export default function UserProductsForm({ userId }: { userId: string }) {
         if (done) setDeleting(null)
       } else if (stopping) {
         const done = await call(
-          `/admin/users/${userId}/plan/products/${stopping.id}/end`,
+          `/admin/users/${userId}/plan/products/${stopping.product.id}/end${
+            stopping.slot ? `?slot=${stopping.slot}` : ''
+          }`,
           { method: 'POST' },
-          `${stopping.name} stopped`,
+          `${stopping.product.name} stopped`,
         )
         if (done) setStopping(null)
       }
@@ -202,12 +225,30 @@ export default function UserProductsForm({ userId }: { userId: string }) {
         .filter(
           (period) => period.endsAt === null || Date.parse(period.endsAt) > now,
         )
-        .map((period) => ({ product: row.product, period })),
+        .map((period) => ({ product: row.product, slot: row.slot, period })),
     )
     .sort((a, b) => a.period.startsAt.localeCompare(b.period.startsAt))
 
   // The chosen product's running and scheduled periods decide what is possible.
-  const selectedRow = plan.rows.find((row) => row.product.id === productId)
+  const selectedRow = plan.rows.find(
+    (row) => row.product.id === productId && row.slot === slot,
+  )
+  const selectedProduct = products.find((item) => item.id === productId)
+  const isWebsiteProduct = Boolean(selectedProduct?.deployment?.siteSetup)
+  // Website 1 always; others once the user has started them.
+  const websiteChoices = [
+    ...new Map(
+      [
+        { slot: 0, name: null as string | null },
+        ...websites
+          .filter((item) => item.product.id === productId && item.site)
+          .map((item) => ({
+            slot: item.slot,
+            name: item.site?.address ?? null,
+          })),
+      ].map((choice) => [choice.slot, choice]),
+    ).values(),
+  ].sort((a, b) => a.slot - b.slot)
   const livePeriods =
     selectedRow?.periods.filter(
       (period) => period.endsAt === null || Date.parse(period.endsAt) > now,
@@ -246,7 +287,9 @@ export default function UserProductsForm({ userId }: { userId: string }) {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setStopping(row.product)}
+              onClick={() =>
+                setStopping({ product: row.product, slot: row.slot })
+              }
             >
               Stop
             </Button>
@@ -264,6 +307,11 @@ export default function UserProductsForm({ userId }: { userId: string }) {
                 className={`${cardClassName} flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:px-4 sm:py-3`}
               >
                 <ProductBadge product={item.product} />
+                {item.product.website ? (
+                  <span className="text-xs text-[var(--muted)]">
+                    Website {item.slot + 1}
+                  </span>
+                ) : null}
                 <span className="min-w-0 flex-1 basis-40 text-xs text-[var(--muted)] sm:text-sm">
                   {item.period.isCurrent ? (
                     <span className="mr-1.5 font-medium text-[var(--ink)]">
@@ -319,6 +367,31 @@ export default function UserProductsForm({ userId }: { userId: string }) {
             </p>
           ) : null}
         </div>
+
+        {isWebsiteProduct ? (
+          <div className="space-y-1.5">
+            <Label htmlFor="assign-website">Website</Label>
+            <Select
+              value={String(slot)}
+              onValueChange={(value) => setSlot(Number(value))}
+            >
+              <SelectTrigger id="assign-website" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {websiteChoices.map((choice) => (
+                  <SelectItem key={choice.slot} value={String(choice.slot)}>
+                    {websiteName(choice.slot, choice.name)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className={`text-xs ${hintClassName}`}>
+              A second website exists once the user starts it in the website
+              wizard.
+            </p>
+          </div>
+        ) : null}
 
         <VariantSelect
           id="assign-variant"
@@ -436,7 +509,7 @@ export default function UserProductsForm({ userId }: { userId: string }) {
             <DialogTitle>
               {deleting
                 ? `Delete the ${deleting.period.isCurrent ? 'running' : 'scheduled'} ${deleting.product.name} period?`
-                : `Stop ${stopping?.name ?? ''} now?`}
+                : `Stop ${stopping?.product.name ?? ''}${stopping?.product.website ? ` (website ${stopping.slot + 1})` : ''} now?`}
             </DialogTitle>
             <DialogDescription>
               {deleting

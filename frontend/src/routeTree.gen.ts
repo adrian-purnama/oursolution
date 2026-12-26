@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SendingRulesRouteImport } from './routes/sending-rules'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
@@ -31,6 +32,7 @@ import { Route as AdminDeploymentsRouteImport } from './routes/admin/deployments
 import { Route as AdminEmailsRouteImport } from './routes/admin/emails'
 import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminRedeemCodesRouteImport } from './routes/admin/redeem-codes'
+import { Route as DemoSlugRouteImport } from './routes/demo.$slug'
 import { Route as ProductsProductIdRouteImport } from './routes/products/$productId'
 import { Route as ServicesIndexRouteImport } from './routes/services/index'
 import { Route as ServicesSlugRouteImport } from './routes/services/$slug'
@@ -41,6 +43,7 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedSupportIndexRouteImport } from './routes/_authenticated/support/index'
 import { Route as AuthenticatedSupportTicketIdRouteImport } from './routes/_authenticated/support/$ticketId'
+import { Route as AuthenticatedWebsitesNewRouteImport } from './routes/_authenticated/websites/new'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin/products/index'
 import { Route as AdminProductsProductIdRouteImport } from './routes/admin/products/$productId'
 import { Route as AdminProductsNewRouteImport } from './routes/admin/products/new'
@@ -48,9 +51,13 @@ import { Route as AdminTicketsIndexRouteImport } from './routes/admin/tickets/in
 import { Route as AdminTicketsTicketIdRouteImport } from './routes/admin/tickets/$ticketId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 import { Route as AdminUsersUserIdRouteImport } from './routes/admin/users/$userId'
+import { Route as AdminWebsitesIndexRouteImport } from './routes/admin/websites/index'
 import { Route as AuthGoogleCallbackRouteImport } from './routes/auth/google/callback'
 import { Route as ServicesSoftwareOfferingRouteImport } from './routes/services/software.$offering'
 import { Route as AuthenticatedDashboardDeploymentsProductIdRouteImport } from './routes/_authenticated/dashboard/deployments/$productId'
+import { Route as AuthenticatedDashboardWebsitesProductIdRouteImport } from './routes/_authenticated/dashboard/websites/$productId'
+import { Route as AdminWebsitesTemplatesTemplateIdRouteImport } from './routes/admin/websites/templates/$templateId'
+import { Route as AdminWebsitesTemplatesNewRouteImport } from './routes/admin/websites/templates/new'
 import { Route as AuthenticatedDashboardAppsAppIdIndexRouteImport } from './routes/_authenticated/dashboard/apps/$appId/index'
 import { Route as AuthenticatedDashboardAppsAppIdResourceIdRouteImport } from './routes/_authenticated/dashboard/apps/$appId/$resourceId'
 
@@ -90,6 +97,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SendingRulesRoute = SendingRulesRouteImport.update({
+  id: '/sending-rules',
+  path: '/sending-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -162,6 +174,11 @@ const AdminRedeemCodesRoute = AdminRedeemCodesRouteImport.update({
   path: '/redeem-codes',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const DemoSlugRoute = DemoSlugRouteImport.update({
+  id: '/demo/$slug',
+  path: '/demo/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProductsProductIdRoute = ProductsProductIdRouteImport.update({
   id: '/products/$productId',
   path: '/products/$productId',
@@ -219,6 +236,12 @@ const AuthenticatedSupportTicketIdRoute =
     path: '/support/$ticketId',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedWebsitesNewRoute =
+  AuthenticatedWebsitesNewRouteImport.update({
+    id: '/websites/new',
+    path: '/websites/new',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -254,6 +277,11 @@ const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
   path: '/users/$userId',
   getParentRoute: () => AdminRouteRoute,
 } as any)
+const AdminWebsitesIndexRoute = AdminWebsitesIndexRouteImport.update({
+  id: '/websites/',
+  path: '/websites/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
 const AuthGoogleCallbackRoute = AuthGoogleCallbackRouteImport.update({
   id: '/auth/google/callback',
   path: '/auth/google/callback',
@@ -270,6 +298,24 @@ const AuthenticatedDashboardDeploymentsProductIdRoute =
     id: '/dashboard/deployments/$productId',
     path: '/dashboard/deployments/$productId',
     getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedDashboardWebsitesProductIdRoute =
+  AuthenticatedDashboardWebsitesProductIdRouteImport.update({
+    id: '/dashboard/websites/$productId',
+    path: '/dashboard/websites/$productId',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AdminWebsitesTemplatesTemplateIdRoute =
+  AdminWebsitesTemplatesTemplateIdRouteImport.update({
+    id: '/websites/templates/$templateId',
+    path: '/websites/templates/$templateId',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
+const AdminWebsitesTemplatesNewRoute =
+  AdminWebsitesTemplatesNewRouteImport.update({
+    id: '/websites/templates/new',
+    path: '/websites/templates/new',
+    getParentRoute: () => AdminRouteRoute,
   } as any)
 const AuthenticatedDashboardAppsAppIdIndexRoute =
   AuthenticatedDashboardAppsAppIdIndexRouteImport.update({
@@ -291,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -304,12 +351,14 @@ export interface FileRoutesByFullPath {
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
+  '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/services/': typeof ServicesIndexRoute
   '/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
+  '/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -324,7 +373,11 @@ export interface FileRoutesByFullPath {
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/websites/': typeof AdminWebsitesIndexRoute
   '/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/dashboard/websites/$productId': typeof AuthenticatedDashboardWebsitesProductIdRoute
+  '/admin/websites/templates/$templateId': typeof AdminWebsitesTemplatesTemplateIdRoute
+  '/admin/websites/templates/new': typeof AdminWebsitesTemplatesNewRoute
   '/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
   '/dashboard/apps/$appId/': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
@@ -334,6 +387,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -347,12 +401,14 @@ export interface FileRoutesByTo {
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
+  '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/admin': typeof AdminIndexRoute
   '/services': typeof ServicesIndexRoute
   '/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
+  '/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -367,7 +423,11 @@ export interface FileRoutesByTo {
   '/admin/products': typeof AdminProductsIndexRoute
   '/admin/tickets': typeof AdminTicketsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
+  '/admin/websites': typeof AdminWebsitesIndexRoute
   '/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/dashboard/websites/$productId': typeof AuthenticatedDashboardWebsitesProductIdRoute
+  '/admin/websites/templates/$templateId': typeof AdminWebsitesTemplatesTemplateIdRoute
+  '/admin/websites/templates/new': typeof AdminWebsitesTemplatesNewRoute
   '/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
   '/dashboard/apps/$appId': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
@@ -381,6 +441,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -394,12 +455,14 @@ export interface FileRoutesById {
   '/admin/emails': typeof AdminEmailsRoute
   '/admin/payments': typeof AdminPaymentsRoute
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
+  '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/admin/': typeof AdminIndexRoute
   '/services/': typeof ServicesIndexRoute
   '/_authenticated/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/_authenticated/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
+  '/_authenticated/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -414,7 +477,11 @@ export interface FileRoutesById {
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
+  '/admin/websites/': typeof AdminWebsitesIndexRoute
   '/_authenticated/dashboard/deployments/$productId': typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  '/_authenticated/dashboard/websites/$productId': typeof AuthenticatedDashboardWebsitesProductIdRoute
+  '/admin/websites/templates/$templateId': typeof AdminWebsitesTemplatesTemplateIdRoute
+  '/admin/websites/templates/new': typeof AdminWebsitesTemplatesNewRoute
   '/_authenticated/dashboard/apps/$appId/$resourceId': typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
   '/_authenticated/dashboard/apps/$appId/': typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
@@ -427,6 +494,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
@@ -440,12 +508,14 @@ export interface FileRouteTypes {
     | '/admin/emails'
     | '/admin/payments'
     | '/admin/redeem-codes'
+    | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
     | '/admin/'
     | '/services/'
     | '/billing/$paymentId'
     | '/support/$ticketId'
+    | '/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -460,7 +530,11 @@ export interface FileRouteTypes {
     | '/admin/products/'
     | '/admin/tickets/'
     | '/admin/users/'
+    | '/admin/websites/'
     | '/dashboard/deployments/$productId'
+    | '/dashboard/websites/$productId'
+    | '/admin/websites/templates/$templateId'
+    | '/admin/websites/templates/new'
     | '/dashboard/apps/$appId/$resourceId'
     | '/dashboard/apps/$appId/'
   fileRoutesByTo: FileRoutesByTo
@@ -470,6 +544,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
@@ -483,12 +558,14 @@ export interface FileRouteTypes {
     | '/admin/emails'
     | '/admin/payments'
     | '/admin/redeem-codes'
+    | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
     | '/admin'
     | '/services'
     | '/billing/$paymentId'
     | '/support/$ticketId'
+    | '/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -503,7 +580,11 @@ export interface FileRouteTypes {
     | '/admin/products'
     | '/admin/tickets'
     | '/admin/users'
+    | '/admin/websites'
     | '/dashboard/deployments/$productId'
+    | '/dashboard/websites/$productId'
+    | '/admin/websites/templates/$templateId'
+    | '/admin/websites/templates/new'
     | '/dashboard/apps/$appId/$resourceId'
     | '/dashboard/apps/$appId'
   id:
@@ -516,6 +597,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/_auth/forgot-password'
@@ -529,12 +611,14 @@ export interface FileRouteTypes {
     | '/admin/emails'
     | '/admin/payments'
     | '/admin/redeem-codes'
+    | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
     | '/admin/'
     | '/services/'
     | '/_authenticated/billing/$paymentId'
     | '/_authenticated/support/$ticketId'
+    | '/_authenticated/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -549,7 +633,11 @@ export interface FileRouteTypes {
     | '/admin/products/'
     | '/admin/tickets/'
     | '/admin/users/'
+    | '/admin/websites/'
     | '/_authenticated/dashboard/deployments/$productId'
+    | '/_authenticated/dashboard/websites/$productId'
+    | '/admin/websites/templates/$templateId'
+    | '/admin/websites/templates/new'
     | '/_authenticated/dashboard/apps/$appId/$resourceId'
     | '/_authenticated/dashboard/apps/$appId/'
   fileRoutesById: FileRoutesById
@@ -563,8 +651,10 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SendingRulesRoute: typeof SendingRulesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
+  DemoSlugRoute: typeof DemoSlugRoute
   ProductsProductIdRoute: typeof ProductsProductIdRoute
   ServicesSlugRoute: typeof ServicesSlugRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
@@ -628,6 +718,13 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sending-rules': {
+      id: '/sending-rules'
+      path: '/sending-rules'
+      fullPath: '/sending-rules'
+      preLoaderRoute: typeof SendingRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -728,6 +825,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminRedeemCodesRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/demo/$slug': {
+      id: '/demo/$slug'
+      path: '/demo/$slug'
+      fullPath: '/demo/$slug'
+      preLoaderRoute: typeof DemoSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/products/$productId': {
       id: '/products/$productId'
       path: '/products/$productId'
@@ -798,6 +902,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSupportTicketIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/websites/new': {
+      id: '/_authenticated/websites/new'
+      path: '/websites/new'
+      fullPath: '/websites/new'
+      preLoaderRoute: typeof AuthenticatedWebsitesNewRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/admin/products/': {
       id: '/admin/products/'
       path: '/products'
@@ -847,6 +958,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminUsersUserIdRouteImport
       parentRoute: typeof AdminRouteRoute
     }
+    '/admin/websites/': {
+      id: '/admin/websites/'
+      path: '/websites'
+      fullPath: '/admin/websites/'
+      preLoaderRoute: typeof AdminWebsitesIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
     '/auth/google/callback': {
       id: '/auth/google/callback'
       path: '/auth/google/callback'
@@ -867,6 +985,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/dashboard/deployments/$productId'
       preLoaderRoute: typeof AuthenticatedDashboardDeploymentsProductIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/dashboard/websites/$productId': {
+      id: '/_authenticated/dashboard/websites/$productId'
+      path: '/dashboard/websites/$productId'
+      fullPath: '/dashboard/websites/$productId'
+      preLoaderRoute: typeof AuthenticatedDashboardWebsitesProductIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/admin/websites/templates/$templateId': {
+      id: '/admin/websites/templates/$templateId'
+      path: '/websites/templates/$templateId'
+      fullPath: '/admin/websites/templates/$templateId'
+      preLoaderRoute: typeof AdminWebsitesTemplatesTemplateIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/websites/templates/new': {
+      id: '/admin/websites/templates/new'
+      path: '/websites/templates/new'
+      fullPath: '/admin/websites/templates/new'
+      preLoaderRoute: typeof AdminWebsitesTemplatesNewRouteImport
+      parentRoute: typeof AdminRouteRoute
     }
     '/_authenticated/dashboard/apps/$appId/': {
       id: '/_authenticated/dashboard/apps/$appId/'
@@ -906,12 +1045,14 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingPaymentIdRoute: typeof AuthenticatedBillingPaymentIdRoute
   AuthenticatedSupportTicketIdRoute: typeof AuthenticatedSupportTicketIdRoute
+  AuthenticatedWebsitesNewRoute: typeof AuthenticatedWebsitesNewRoute
   AuthenticatedBillingIndexRoute: typeof AuthenticatedBillingIndexRoute
   AuthenticatedCheckoutIndexRoute: typeof AuthenticatedCheckoutIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedProfileIndexRoute: typeof AuthenticatedProfileIndexRoute
   AuthenticatedSupportIndexRoute: typeof AuthenticatedSupportIndexRoute
   AuthenticatedDashboardDeploymentsProductIdRoute: typeof AuthenticatedDashboardDeploymentsProductIdRoute
+  AuthenticatedDashboardWebsitesProductIdRoute: typeof AuthenticatedDashboardWebsitesProductIdRoute
   AuthenticatedDashboardAppsAppIdResourceIdRoute: typeof AuthenticatedDashboardAppsAppIdResourceIdRoute
   AuthenticatedDashboardAppsAppIdIndexRoute: typeof AuthenticatedDashboardAppsAppIdIndexRoute
 }
@@ -919,6 +1060,7 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingPaymentIdRoute: AuthenticatedBillingPaymentIdRoute,
   AuthenticatedSupportTicketIdRoute: AuthenticatedSupportTicketIdRoute,
+  AuthenticatedWebsitesNewRoute: AuthenticatedWebsitesNewRoute,
   AuthenticatedBillingIndexRoute: AuthenticatedBillingIndexRoute,
   AuthenticatedCheckoutIndexRoute: AuthenticatedCheckoutIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
@@ -926,6 +1068,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSupportIndexRoute: AuthenticatedSupportIndexRoute,
   AuthenticatedDashboardDeploymentsProductIdRoute:
     AuthenticatedDashboardDeploymentsProductIdRoute,
+  AuthenticatedDashboardWebsitesProductIdRoute:
+    AuthenticatedDashboardWebsitesProductIdRoute,
   AuthenticatedDashboardAppsAppIdResourceIdRoute:
     AuthenticatedDashboardAppsAppIdResourceIdRoute,
   AuthenticatedDashboardAppsAppIdIndexRoute:
@@ -951,6 +1095,9 @@ interface AdminRouteRouteChildren {
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
   AdminTicketsIndexRoute: typeof AdminTicketsIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
+  AdminWebsitesIndexRoute: typeof AdminWebsitesIndexRoute
+  AdminWebsitesTemplatesTemplateIdRoute: typeof AdminWebsitesTemplatesTemplateIdRoute
+  AdminWebsitesTemplatesNewRoute: typeof AdminWebsitesTemplatesNewRoute
 }
 
 const AdminRouteRouteChildren: AdminRouteRouteChildren = {
@@ -969,6 +1116,9 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminProductsIndexRoute: AdminProductsIndexRoute,
   AdminTicketsIndexRoute: AdminTicketsIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
+  AdminWebsitesIndexRoute: AdminWebsitesIndexRoute,
+  AdminWebsitesTemplatesTemplateIdRoute: AdminWebsitesTemplatesTemplateIdRoute,
+  AdminWebsitesTemplatesNewRoute: AdminWebsitesTemplatesNewRoute,
 }
 
 const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
@@ -984,8 +1134,10 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SendingRulesRoute: SendingRulesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
+  DemoSlugRoute: DemoSlugRoute,
   ProductsProductIdRoute: ProductsProductIdRoute,
   ServicesSlugRoute: ServicesSlugRoute,
   ServicesIndexRoute: ServicesIndexRoute,

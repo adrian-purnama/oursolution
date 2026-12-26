@@ -20,6 +20,7 @@ const PUBLIC_PAGES = [
   '/contact',
   '/privacy',
   '/terms',
+  '/sending-rules',
 ]
 
 const urlPatterns = [

@@ -1,0 +1,12 @@
+{
+  "name": "Mop & Tub",
+  "description": "A shaggy sheepdog goes from filthy to fluffy as you scroll. For pet groomers, with a price picker by size and coat.",
+  "styleCategories": [
+    "Playful"
+  ],
+  "businessCategories": [
+    "Pet Grooming"
+  ],
+  "priceUSD": 69,
+  "licences": "Fonts Rammetto One and Rethink Sans: OFL. All pictures drawn by us. GSAP: free on commercial websites."
+}

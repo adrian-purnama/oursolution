@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import ProductBadge from '#/components/ProductBadge'
-import { formatDateTime } from '#/lib/product'
+import { formatDate, formatDateTime } from '#/lib/product'
 import type { ProductPeriod, UserPlan, UserProductRow } from '#/lib/product'
 import { hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
@@ -12,15 +12,22 @@ const MAX_TICK_LABELS = 10
 
 type Range = { start: number; end: number }
 
-/** The time span drawn: every period, today, and some room ahead. */
-function chartWindow(plan: UserPlan, now: number): Range {
+/**
+ * The time span drawn: every period, today, and some room ahead. With
+ * `historyDays`, nothing older than that many days before today.
+ */
+function chartWindow(plan: UserPlan, now: number, historyDays?: number): Range {
   const points = plan.rows.flatMap((row) =>
     row.periods.flatMap((period) => [
       Date.parse(period.startsAt),
       ...(period.endsAt ? [Date.parse(period.endsAt)] : []),
     ]),
   )
-  const start = Math.min(now - 7 * DAY_MS, ...points)
+  const first = Math.min(now - 7 * DAY_MS, ...points)
+  const start =
+    historyDays === undefined
+      ? first
+      : Math.max(first, now - historyDays * DAY_MS)
   const end = Math.max(now + 30 * DAY_MS, ...points)
   const pad = (end - start) * 0.03
   return { start: start - pad, end: end + pad }
@@ -106,24 +113,28 @@ function describePeriod(period: ProductPeriod): string {
 }
 
 /** One line on where a product stands: running, coming, or stopped. */
-function rowStatus(row: UserProductRow, now: number): string {
+function rowStatus(
+  row: UserProductRow,
+  now: number,
+  format: (iso: string) => string,
+): string {
   if (row.product.kind === 'oneTime') {
     const owned = row.periods.at(0)
     return owned
-      ? m.plan_owned_since({ date: formatDateTime(owned.startsAt) })
+      ? m.plan_owned_since({ date: format(owned.startsAt) })
       : m.plan_owned()
   }
   const current = row.periods.find((period) => period.isCurrent)
   if (current) {
     return current.endsAt
-      ? m.plan_active_until({ date: formatDateTime(current.endsAt) })
+      ? m.plan_active_until({ date: format(current.endsAt) })
       : m.plan_active_no_end()
   }
   const next = row.periods.find((period) => Date.parse(period.startsAt) > now)
-  if (next) return m.plan_starts({ date: formatDateTime(next.startsAt) })
+  if (next) return m.plan_starts({ date: format(next.startsAt) })
   const last = row.periods.at(-1)
   return last?.endsAt
-    ? m.plan_ended({ date: formatDateTime(last.endsAt) })
+    ? m.plan_ended({ date: format(last.endsAt) })
     : m.plan_inactive()
 }
 
@@ -134,11 +145,14 @@ function rowStatus(row: UserProductRow, now: number): string {
 export default function PlanGantt({
   plan,
   rowActions,
+  historyDays,
   emptyText = m.plan_empty(),
 }: {
   plan: UserPlan
   /** Extra controls on a product's row, e.g. an admin "Stop now". */
   rowActions?: (row: UserProductRow) => ReactNode
+  /** Cut the timeline this many days before today; default: show it all. */
+  historyDays?: number
   emptyText?: string
 }) {
   if (plan.rows.length === 0) {
@@ -146,14 +160,14 @@ export default function PlanGantt({
   }
 
   const now = Date.parse(plan.now)
-  const range = chartWindow(plan, now)
+  const range = chartWindow(plan, now, historyDays)
   const nowAt = percent(now, range)
   const marks = ticks(range)
 
   return (
     <div className="space-y-1">
       {/* Axis: labels sit over the timeline column only. */}
-      <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-[15rem_1fr] sm:gap-4">
         <div className="hidden sm:block" />
         <div className="relative h-5 text-[10px] text-[var(--muted)]">
           {marks.map((tick) => (
@@ -171,19 +185,25 @@ export default function PlanGantt({
       <ul className="space-y-3 sm:space-y-1.5">
         {plan.rows.map((row) => (
           <li
-            key={row.product.id}
-            className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[12rem_1fr] sm:gap-4"
+            key={`${row.product.id}:${row.slot}`}
+            className="grid grid-cols-1 items-center gap-1.5 sm:grid-cols-[15rem_1fr] sm:gap-4"
           >
             <div className="flex min-w-0 items-center justify-between gap-2">
               <div className="min-w-0">
                 <ProductBadge product={row.product} />
+                {row.product.website ? (
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
+                    {m.plan_website_number({ number: row.slot + 1 })}
+                  </p>
+                ) : null}
                 <p
+                  title={rowStatus(row, now, formatDateTime)}
                   className={cn(
                     'mt-0.5 truncate text-[11px]',
                     row.active ? 'text-[var(--ink)]' : 'text-[var(--muted)]',
                   )}
                 >
-                  {rowStatus(row, now)}
+                  {rowStatus(row, now, formatDate)}
                 </p>
               </div>
               {rowActions ? (
@@ -208,6 +228,13 @@ export default function PlanGantt({
               ))}
 
               {row.periods.map((period, index) => {
+                // Over before the timeline starts: nothing to draw.
+                if (
+                  period.endsAt !== null &&
+                  Date.parse(period.endsAt) <= range.start
+                ) {
+                  return null
+                }
                 const joined = joins(row.periods, index)
                 const left = percent(Date.parse(period.startsAt), range)
                 const right = period.endsAt
@@ -250,7 +277,7 @@ export default function PlanGantt({
         ))}
       </ul>
 
-      <div className="grid grid-cols-1 sm:grid-cols-[12rem_1fr] sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-[15rem_1fr] sm:gap-4">
         <div className="hidden sm:block" />
         <div className="relative h-4 text-[10px] font-medium text-[var(--ink)]">
           <span

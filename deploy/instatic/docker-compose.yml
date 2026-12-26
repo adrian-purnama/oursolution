@@ -1,0 +1,85 @@
+# Instatic website (our fork, Our Solution branding): one site per customer,
+# deployed by Dokploy. MIT.
+#
+# Product settings: deploy/instatic/product.json (Website hosting)
+# Data: /mnt/nas-sda/instatic/<site>/ (<site> is the username, then username-2, -3… for more websites) (SQLite database, uploads, and this
+# site's own secret key). "Erase data" empties it.
+#
+# Nobody can claim a fresh site from the browser (INSTATIC_PUBLIC_SETUP=off).
+# Once the address is routed, Fedier sets the site up through its Manager API:
+# our Owner account, the Customer role and the customer's invitation.
+# INSTATIC_MANAGER_TOKEN is ${SECRET}, per website.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
+services:
+  # Makes the folders the site (user bun, uid 1000) writes to, and this
+  # site's own encryption key on the first start. Nobody types or sees the
+  # key; erasing the data deletes it with the database it encrypts.
+  site-init:
+    image: busybox:1.36
+    restart: "no"
+    network_mode: none
+    command:
+      - sh
+      - -ec
+      - |
+        mkdir -p /site/data /site/uploads /site/secrets
+        [ -s /site/secrets/secret_key ] || head -c 32 /dev/urandom | base64 > /site/secrets/secret_key
+        chown -R 1000:1000 /site/data /site/uploads /site/secrets
+        chmod 700 /site/secrets
+        chmod 400 /site/secrets/secret_key
+    volumes:
+      - /mnt/nas-sda/instatic/${SITE}:/site
+
+  instatic:
+    # Fork commit e646ed21.
+    image: ghcr.io/adrian-purnama/instatic:1.0.0-fedier.11
+    restart: unless-stopped
+    entrypoint:
+      - sh
+      - -ec
+      - |
+        INSTATIC_SECRET_KEY="$$(cat /secrets/secret_key)"
+        export INSTATIC_SECRET_KEY
+        exec bun run server/index.ts
+    environment:
+      - PORT=3001
+      - DATABASE_URL=sqlite:/app/data/cms.db
+      - UPLOADS_DIR=/app/uploads
+      - STATIC_DIR=/app/dist
+      - RUNTIME_CACHE_DIR=/app/data/runtime-cache
+      - PUBLIC_ORIGIN=${ORIGINS}
+      - INSTATIC_MANAGER_TOKEN=${INSTATIC_MANAGER_TOKEN}
+      - INSTATIC_PUBLIC_SETUP=off
+    expose:
+      - "3001"
+    volumes:
+      - /mnt/nas-sda/instatic/${SITE}/data:/app/data
+      - /mnt/nas-sda/instatic/${SITE}/uploads:/app/uploads
+      - /mnt/nas-sda/instatic/${SITE}/secrets:/secrets:ro
+    depends_on:
+      site-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "bun", "run", "server/healthcheck.ts"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+          pids: 200
+        reservations:
+          memory: 128M
+    logging: *logging

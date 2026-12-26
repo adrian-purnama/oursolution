@@ -16,6 +16,7 @@ import {
   type VariantApplyMode,
 } from "../models/userProductPeriod/userProductPeriod.interface";
 import { MAX_CHECKOUT_LINES } from "../modules/payment/checkout.rules";
+import { parseSlot } from "../utils/slot";
 
 const VARIANT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -85,26 +86,58 @@ function parseItems(value: unknown): CheckoutItemInDto[] {
       applyVariant: parseApplyVariant(raw.applyVariant),
       placement: parsePlacement(raw.placement),
       autoRenew: raw.autoRenew === true,
+      // Website products: which of the user's websites; others ignore it.
+      slot: parseSlot(raw.slot),
     };
   });
 }
 
+/** The domain or its email on a checkout, or null when there is none. */
+function parseOptionalId(
+  value: unknown,
+  field: "domainId" | "emailId",
+): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "string" || !Types.ObjectId.isValid(value)) {
+    throw new Error(`${field} is not valid`);
+  }
+  return value;
+}
+
+/** Which numbers are sold depends on the domain; checked when priced. */
+function parseDomainYears(value: unknown): number {
+  if (value === undefined) return 1;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new Error("domainYears must be a whole number of at least 1");
+  }
+  return value;
+}
+
 /**
  * Body: `{ items: [{ productId, quantity, variantId?, applyVariant?,
- * placement?, autoRenew? }], fromBasket?, payWithSavedCard? }`.
+ * placement?, autoRenew?, slot? }], domainId?, domainYears?, emailId?,
+ * fromBasket?, payWithSavedCard? }`.
  */
 export function parseCheckoutInDto(body: unknown): CheckoutInDto {
   const raw = asRecord(body);
   return {
     items: parseItems(raw.items),
+    domainId: parseOptionalId(raw.domainId, "domainId"),
+    domainYears: parseDomainYears(raw.domainYears),
+    emailId: parseOptionalId(raw.emailId, "emailId"),
     fromBasket: raw.fromBasket === true,
     payWithSavedCard: raw.payWithSavedCard === true,
   };
 }
 
-/** Body: `{ items: [{ productId, quantity }] }`. */
+/** Body: `{ items: [{ productId, quantity }], domainId?, domainYears? }`. */
 export function parseCheckoutQuoteInDto(body: unknown): CheckoutQuoteInDto {
-  return { items: parseItems(asRecord(body).items) };
+  const raw = asRecord(body);
+  return {
+    items: parseItems(raw.items),
+    domainId: parseOptionalId(raw.domainId, "domainId"),
+    domainYears: parseDomainYears(raw.domainYears),
+  };
 }
 
 /** Body: `{ productId, quantity?, variantId?, applyVariant? }`. */

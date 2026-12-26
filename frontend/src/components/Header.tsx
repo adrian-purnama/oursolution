@@ -31,6 +31,7 @@ import {
   useUnreadTickets,
 } from '#/components/forms/ticket/SupportButton'
 import OfferingLink from '#/components/services/OfferingLink'
+import OfferingMenuContent from '#/components/services/OfferingMenuContent'
 import ServiceIcon from '#/components/services/ServiceIcon'
 import UserAvatar from '#/components/UserAvatar'
 import { useAuth } from '#/context/authContext'
@@ -48,6 +49,16 @@ import {
 } from '#/components/LanguageSwitcher'
 
 const DRAWER_TRANSITION_MS = 300
+
+/**
+ * The tree that ties a service's offerings to its icon. The list draws the
+ * piece up to the icon; each offering draws its own piece of the trunk and a
+ * branch, and the last one stops at its branch so nothing trails below it.
+ */
+const treeStemClass =
+  'relative before:pointer-events-none before:absolute before:bottom-full before:w-0.5 before:bg-[var(--accent)]/20'
+const treeBranchClass =
+  'relative before:pointer-events-none before:absolute before:top-1/2 before:h-0.5 before:-translate-y-1/2 before:bg-[var(--accent)]/20 after:pointer-events-none after:absolute after:top-0 after:h-full after:w-0.5 after:bg-[var(--accent)]/20 last:after:h-[calc(50%+1px)]'
 
 export default function Header() {
   const navigate = useNavigate()
@@ -398,6 +409,17 @@ export default function Header() {
                       <FileText className="size-5" aria-hidden />
                       {m.nav_terms()}
                     </Link>
+                    <Link
+                      to="/sending-rules"
+                      className={drawerSubLinkClass}
+                      activeProps={{
+                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
+                      }}
+                      onClick={closeMenu}
+                    >
+                      <Mail className="size-5" aria-hidden />
+                      {m.nav_sending()}
+                    </Link>
                   </>
                   <Link
                     to="/services"
@@ -423,23 +445,28 @@ export default function Header() {
                       {service.name}
                     </Link>,
                     serviceOfferings(service).length ? (
-                      // A line from the service's icon ties its offerings to it.
                       <div
                         key={`${service.slug}-offerings`}
-                        className="relative mb-1 ml-[49px] border-l-2 border-[var(--accent)]/20 before:pointer-events-none before:absolute before:bottom-full before:-left-0.5 before:h-2.5 before:w-0.5 before:bg-[var(--accent)]/20"
+                        className={cn(
+                          treeStemClass,
+                          'mb-1 before:left-[49px] before:h-2.5',
+                        )}
                       >
                         {serviceOfferings(service).map((offering) => (
                           <OfferingLink
                             key={offering.id}
                             id={offering.id}
-                            className="relative flex items-center gap-2.5 py-2 pr-6 pl-5 text-sm text-[var(--muted)] no-underline transition before:absolute before:top-1/2 before:left-0 before:h-0.5 before:w-3 before:bg-[var(--accent)]/20 hover:bg-[var(--surface)] hover:text-[var(--ink)]"
+                            className={cn(
+                              treeBranchClass,
+                              'group/offering flex items-center gap-3 py-2 pr-4 pl-16 no-underline transition before:left-[51px] before:w-2.5 after:left-[49px] hover:bg-[var(--surface)]',
+                            )}
                             onClick={closeMenu}
                           >
-                            <offering.icon
-                              className="size-4 shrink-0 text-[var(--accent)]"
-                              aria-hidden
+                            <OfferingMenuContent
+                              icon={offering.icon}
+                              title={offering.title}
+                              hint={offering.hint}
                             />
-                            {offering.title}
                           </OfferingLink>
                         ))}
                       </div>
@@ -589,6 +616,11 @@ function DashboardMenu({
   const legal = [
     { to: '/privacy' as const, label: m.nav_privacy(), icon: ShieldCheck },
     { to: '/terms' as const, label: m.nav_terms(), icon: FileText },
+    {
+      to: '/sending-rules' as const,
+      label: m.nav_sending(),
+      icon: Mail,
+    },
   ]
   const current = items.find((item) =>
     item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),
@@ -709,7 +741,7 @@ function ServicesMenu({ className }: { className: string }) {
       <DropdownMenuContent
         align="center"
         sideOffset={10}
-        className="w-80 rounded-2xl border-[var(--line)] p-2 shadow-[0_24px_48px_-20px_rgba(12,12,11,0.25)]"
+        className="w-96 rounded-2xl border-[var(--line)] p-2 shadow-[0_24px_48px_-20px_rgba(12,12,11,0.25)]"
       >
         {SERVICES.flatMap((service) => [
           <DropdownMenuItem
@@ -737,26 +769,31 @@ function ServicesMenu({ className }: { className: string }) {
             </Link>
           </DropdownMenuItem>,
           serviceOfferings(service).length ? (
-            // A line from the service's icon ties its offerings to it.
             <div
               key={`${service.slug}-offerings`}
-              className="relative -mt-1 mb-1 ml-[29px] border-l-2 border-[var(--accent)]/20 pt-1 before:pointer-events-none before:absolute before:bottom-full before:-left-0.5 before:h-[31px] before:w-0.5 before:bg-[var(--accent)]/20"
+              className={cn(
+                treeStemClass,
+                'mb-1 ml-[52px] before:-left-[23px] before:h-[31px]',
+              )}
             >
               {serviceOfferings(service).map((offering) => (
                 <DropdownMenuItem
                   key={offering.id}
                   asChild
-                  className="cursor-pointer rounded-lg p-0"
+                  className="cursor-pointer rounded-xl p-0"
                 >
                   <OfferingLink
                     id={offering.id}
-                    className="relative ml-3 flex items-center gap-2.5 py-1.5 pr-3 pl-2 text-sm text-[var(--muted)] no-underline before:absolute before:top-1/2 before:-left-3 before:h-0.5 before:w-2.5 before:bg-[var(--accent)]/20 hover:text-[var(--ink)]"
+                    className={cn(
+                      treeBranchClass,
+                      'group/offering flex items-center gap-3 p-2 no-underline before:-left-[21px] before:w-[21px] after:-left-[23px]',
+                    )}
                   >
-                    <offering.icon
-                      className="size-4 shrink-0 text-[var(--accent)]"
-                      aria-hidden
+                    <OfferingMenuContent
+                      icon={offering.icon}
+                      title={offering.title}
+                      hint={offering.hint}
                     />
-                    {offering.title}
                   </OfferingLink>
                 </DropdownMenuItem>
               ))}
