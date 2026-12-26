@@ -1,0 +1,8 @@
+{
+ "name": "Quarterfold",
+ "description": "A laundry site where a shirt folds itself as you scroll and a growing pile works out the price.",
+ "styleCategories": ["Minimalist"],
+ "businessCategories": ["Laundry"],
+ "suggestedPriceUsd": 79,
+ "licences": "Fonts: Red Hat Display and Red Hat Text (OFL 1.1). Drawings: made for this template. GSAP: free on commercial websites."
+}

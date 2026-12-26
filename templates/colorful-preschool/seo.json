@@ -1,0 +1,76 @@
+{
+  "404": {
+    "title": "Page not found | Merrystack Preschool",
+    "description": "This page does not exist. Go back to the home page.",
+    "robots": "noindex"
+  },
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#c4aaf5"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/x-colorful-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/x-colorful-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Merrystack Preschool",
+      "image": "/uploads/x-colorful-share.jpg",
+      "imageAlt": "A school built of painted wooden blocks, with peg dolls at the door"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Merrystack Preschool | For children from 1 to 6",
+    "description": "A small preschool at 12 Sample Street. See a whole day hour by hour, the fees per day, lunch, settling in, and book a visit.",
+    "openGraph": {
+      "title": "Merrystack Preschool | For children from 1 to 6",
+      "description": "A small preschool at 12 Sample Street. See a whole day hour by hour, the fees per day, lunch, settling in, and book a visit."
+    }
+  },
+  "groups": {
+    "title": "Groups and fees | Merrystack Preschool",
+    "description": "Rounds, Squares and Arches: ages, group sizes, adults per group and the price per day. Holiday care too.",
+    "openGraph": {
+      "title": "Groups and fees | Merrystack Preschool",
+      "description": "Rounds, Squares and Arches: ages, group sizes, adults per group and the price per day. Holiday care too."
+    }
+  },
+  "parents": {
+    "title": "For parents | Merrystack Preschool",
+    "description": "What goes in the bag, when to keep your child at home, who may pick up, and all dates of the school year.",
+    "openGraph": {
+      "title": "For parents | Merrystack Preschool",
+      "description": "What goes in the bag, when to keep your child at home, who may pick up, and all dates of the school year."
+    }
+  },
+  "about": {
+    "title": "About us | Merrystack Preschool",
+    "description": "How we work, what the building looks like and who is with your child during the day.",
+    "openGraph": {
+      "title": "About us | Merrystack Preschool",
+      "description": "How we work, what the building looks like and who is with your child during the day."
+    }
+  },
+  "visit": {
+    "title": "Find us and book a visit | Merrystack Preschool",
+    "description": "12 Sample Street, Your City. Opening hours, how to get here, and a short form to book a visit or ask for a place.",
+    "openGraph": {
+      "title": "Find us and book a visit | Merrystack Preschool",
+      "description": "12 Sample Street, Your City. Opening hours, how to get here, and a short form to book a visit or ask for a place."
+    }
+  }
+}

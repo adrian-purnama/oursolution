@@ -1,0 +1,37 @@
+<canvas id=c></canvas><script type=module>
+const q=new URLSearchParams(location.search),g=(k,d)=>+(q.get(k)??d),v3=(k,d)=>(q.get(k)??d).split(',').map(Number);
+const W=g('w',1440),H=g('h',900),N=g('n',64),scene=q.get('scene')??'car';
+const body=await (await fetch('body.glsl')).text(),extra=await (await fetch(scene+'.glsl')).text();
+c.width=W;c.height=H;const gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false,premultipliedAlpha:false});gl.getExtension('EXT_color_buffer_float');gl.getExtension('OES_texture_float_linear');
+import {domes,N as DN} from './domes.js';const dm=(scene=='beads'||scene=='suds')&&domes(scene);
+const VS=`#version 300 es
+void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
+const P=fs=>{const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,'#version 300 es\nprecision highp float;precision highp int;\n'+fs]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw window.done='x,'+btoa(gl.getShaderInfoLog(o));gl.attachShader(p,o)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw window.done='x,'+btoa(gl.getProgramInfoLog(p));return p};
+const T=P(`uniform vec2 R;uniform float F;uniform vec3 eye,look;uniform float fov;uniform sampler2D prev;out vec4 o;
+uint S;float rnd(){S=S*747796405u+2891336453u;uint w=((S>>((S>>28u)+4u))^S)*277803737u;return float((w>>22u)^w)/4294967296.;}
+const float PI=3.14159265;
+${body}
+${dm?`const float G[3]=float[3](${dm.G.map(x=>x.toFixed(4))});`:''}
+${extra}
+void main(){S=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u+uint(F)*26699u|1u;rnd();rnd();
+ vec2 px=gl_FragCoord.xy+vec2(rnd()+rnd(),rnd()+rnd())-.5-.5;
+ vec2 u=(px-.5*R)/R.y*2.*tan(fov*PI/360.);
+ vec3 f=normalize(look-eye),r=normalize(cross(vec3(0,1,0),f)),k=cross(f,r);
+ float lr=${g('lens',0).toFixed(5)}*sqrt(rnd()),la=rnd()*6.28318;vec3 off=lr*(cos(la)*r+sin(la)*k),foc=eye+(f+u.x*r+u.y*k)*${g('focus',1).toFixed(5)};vec3 L=radiance(eye+off,normalize(foc-eye-off));float al=1.;if(L.x<0.){L=vec3(0);al=0.;}if(any(isnan(L))||any(isinf(L)))L=vec3(0);L=min(L,vec3(${g('clamp',12)}));
+ o=mix(texelFetch(prev,ivec2(gl_FragCoord.xy),0),vec4(L,al),1./(F+1.));}`);
+const D=P(`uniform sampler2D a;uniform float ex,mode;uniform vec2 R;out vec4 o;
+void main(){vec4 T=texelFetch(a,ivec2(gl_FragCoord.xy),0);vec3 L=T.rgb*ex;
+ if(mode>1.5){o=T.a<.002?vec4(0):vec4(sqrt(clamp(L/T.a/3.,0.,1.)),T.a);return;}
+ if(mode>.5){o=vec4(sqrt(clamp(L/.5,0.,1.))+(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.,1);return;}
+ L=L*(1.+L/9.)/(1.+L);L=pow(clamp(L,0.,1.),vec3(1./2.2));
+ float n=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));o=vec4(L+(n-.5)/255.,1);}`);
+const tx=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA32F,W,H);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return[t,f]};
+let A=tx(),B=tx();if(dm){gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,DN,DN*3,0,gl.RGBA,gl.FLOAT,dm.data);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.useProgram(T);gl.uniform1i(gl.getUniformLocation(T,'dome'),1);gl.activeTexture(gl.TEXTURE0);}const U=(p,n)=>gl.getUniformLocation(p,n);gl.viewport(0,0,W,H);gl.enable(gl.SCISSOR_TEST);
+gl.useProgram(T);gl.uniform2f(U(T,'R'),W,H);gl.uniform3fv(U(T,'eye'),v3('eye','-.95,1.55,-.75'));gl.uniform3fv(U(T,'look'),v3('look','.15,.88,.75'));gl.uniform1f(U(T,'fov'),g('fov',40));
+const px=new Float32Array(4),t=200;
+for(let i=0;i<N;i++){gl.useProgram(T);gl.bindFramebuffer(gl.FRAMEBUFFER,B[1]);gl.bindTexture(gl.TEXTURE_2D,A[0]);gl.uniform1f(U(T,'F'),i);
+ const th=g('tile',400);for(let y=0;y<H;y+=th){gl.scissor(0,y,W,th);gl.drawArrays(gl.TRIANGLES,0,3);if(th<400)gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);else gl.flush()}
+ [A,B]=[B,A];gl.readPixels(0,0,1,1,gl.RGBA,gl.FLOAT,px);if(i%4==0)await new Promise(r=>setTimeout(r))}
+gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.scissor(0,0,W,H);gl.useProgram(D);gl.bindTexture(gl.TEXTURE_2D,A[0]);gl.uniform1f(U(D,'ex'),g('ex',1));gl.uniform1f(U(D,'mode'),g('mode',0));gl.drawArrays(gl.TRIANGLES,0,3);
+window.gpu=gl.getParameter(gl.RENDERER)+' err'+gl.getError();window.done=c.toDataURL('image/png');
+</script>

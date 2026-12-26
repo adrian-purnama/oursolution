@@ -1,0 +1,17 @@
+{
+ "language": "en",
+ "layout": {
+  "colorScheme": "light",
+  "themeColors": [{ "color": "#c9dcfb" }],
+  "favicon": { "href": "/uploads/<id>-minimalist-favicon.svg", "type": "image/svg+xml" },
+  "links": [{ "rel": "apple-touch-icon", "href": "/uploads/<id>-minimalist-icon-180.png", "sizes": "180x180" }],
+  "openGraph": { "type": "website", "siteName": "Quarterfold", "image": "/uploads/<id>-minimalist-share.jpg", "imageAlt": "A pile of folded laundry on pale blue, with one red sock hanging out" },
+  "twitter": { "card": "summary_large_image" }
+ },
+ "index": { "title": "Quarterfold: laundry washed, folded and back tomorrow", "description": "Wash, dry and fold for $4.50 a kilo, collected at your door or dropped off at 12 Sample Street. Work out the price before you book.", "openGraph": { "title": "Quarterfold: laundry washed, folded and back tomorrow", "description": "Wash, dry and fold for $4.50 a kilo, collected at your door or dropped off at 12 Sample Street. Work out the price before you book." } },
+ "prices": { "title": "Laundry prices per kilo and per piece | Quarterfold", "description": "Every price on one page: wash and fold by the kilo, shirts, suits, duvets and curtains by the piece, and when each is ready.", "openGraph": { "title": "Laundry prices per kilo and per piece", "description": "Every price on one page: wash and fold by the kilo, shirts, suits, duvets and curtains by the piece, and when each is ready." } },
+ "how-we-wash": { "title": "How we wash | Quarterfold", "description": "Sorted by colour, one customer per machine, unscented soap and counted twice. What happens to your laundry, and why.", "openGraph": { "title": "How Quarterfold washes", "description": "Sorted by colour, one customer per machine, unscented soap and counted twice. What happens to your laundry, and why." } },
+ "pickup": { "title": "Book a laundry pickup | Quarterfold", "description": "We collect Monday to Saturday in the morning, within 6 km. $5.00 for both trips, free from 8 kg. See which day it comes back.", "openGraph": { "title": "Book a laundry pickup", "description": "We collect Monday to Saturday in the morning, within 6 km. $5.00 for both trips, free from 8 kg. See which day it comes back." } },
+ "visit": { "title": "Address, opening hours and contact | Quarterfold", "description": "12 Sample Street, Your City. Open Monday to Saturday from early morning. Parking, access, payment and a contact form.", "openGraph": { "title": "Visit Quarterfold", "description": "12 Sample Street, Your City. Open Monday to Saturday from early morning. Parking, access, payment and a contact form." } },
+ "404": { "title": "Page not found | Quarterfold", "description": "This page does not exist. Go to the home page or see the prices.", "robots": "noindex" }
+}

@@ -1,0 +1,61 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [{ "color": "#ffffff" }],
+    "favicon": { "href": "media/vintage-favicon.svg", "type": "image/svg+xml" },
+    "links": [{ "rel": "apple-touch-icon", "href": "media/vintage-icon-180.png", "sizes": "180x180" }],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Peggy Loaf",
+      "image": "media/vintage-share.jpg",
+      "imageAlt": "Three loaves standing in a mint and white striped paper bag"
+    },
+    "twitter": { "card": "summary_large_image" }
+  },
+  "index": {
+    "title": "Peggy Loaf: neighbourhood bakery, warm bread from seven",
+    "description": "Bread, buns, savouries and cakes to order on Sample Street. See what comes out of the oven at which time, on which days and at what price.",
+    "openGraph": {
+      "title": "Peggy Loaf: neighbourhood bakery, warm bread from seven",
+      "description": "Bread, buns, savouries and cakes to order on Sample Street. See what comes out of the oven at which time, on which days and at what price."
+    }
+  },
+  "bakes": {
+    "title": "Bread, sweet things and savouries with prices | Peggy Loaf",
+    "description": "Everything we bake, with the price, the days, the time it leaves the oven and the allergens.",
+    "openGraph": {
+      "title": "Bread, sweet things and savouries at Peggy Loaf",
+      "description": "Everything we bake, with the price, the days, the time it leaves the oven and the allergens."
+    }
+  },
+  "cakes": {
+    "title": "Celebration cakes to order | Peggy Loaf",
+    "description": "Birthday and wedding cakes with sizes, portions and prices. Order three days ahead, or two weeks for tiers.",
+    "openGraph": {
+      "title": "Celebration cakes to order at Peggy Loaf",
+      "description": "Birthday and wedding cakes with sizes, portions and prices. Order three days ahead, or two weeks for tiers."
+    }
+  },
+  "about": {
+    "title": "How we bake | Peggy Loaf",
+    "description": "Dough that rests for twelve hours, ovens on at four, and what goes in the bag.",
+    "openGraph": {
+      "title": "How we bake at Peggy Loaf",
+      "description": "Dough that rests for twelve hours, ovens on at four, and what goes in the bag."
+    }
+  },
+  "visit": {
+    "title": "Address, opening hours and messages | Peggy Loaf",
+    "description": "12 Sample Street. Opening hours, how to get here, answers before you come, and a form to put bread aside.",
+    "openGraph": {
+      "title": "Address, opening hours and messages at Peggy Loaf",
+      "description": "12 Sample Street. Opening hours, how to get here, answers before you come, and a form to put bread aside."
+    }
+  },
+  "404": {
+    "title": "Page not found | Peggy Loaf",
+    "description": "This page is not here. See today's bakes or go back to the home page.",
+    "robots": "noindex"
+  }
+}

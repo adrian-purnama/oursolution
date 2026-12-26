@@ -1,0 +1,150 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Things to do",
+  "slug": "activity-list",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "distance",
+    "type": "text",
+    "label": "Distance"
+   },
+   {
+    "id": "duration",
+    "type": "text",
+    "label": "Duration"
+   },
+   {
+    "id": "season",
+    "type": "text",
+    "label": "Best time"
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Birds from the terrace",
+   "featuredMedia": "media/natural-bird.webp",
+   "alt": "Hummingbird on a mossy branch above a valley",
+   "distance": "At the door",
+   "duration": "As long as your coffee",
+   "season": "6 to 8 am, all year",
+   "price": "Free",
+   "note": "They come to the flowers by the wall before breakfast. Binoculars hang by the door.",
+   "details": "They come to the flowers along the wall between six and eight. Binoculars and a bird book hang by the door, borrow both.",
+   "home": true,
+   "sort": 1
+  },
+  {
+   "title": "The forest steps",
+   "featuredMedia": "media/natural-steps.webp",
+   "alt": "Wooden walkway through tall green trees",
+   "distance": "5 minutes on foot",
+   "duration": "45 minutes, round trip",
+   "season": "Any day, slippery after rain",
+   "price": "Free",
+   "note": "A wooden walkway through the trees and back along the field. Fine for children.",
+   "details": "A wooden walkway down through the trees and back along the field. Children manage it easily. After heavy rain, take the field path both ways.",
+   "home": true,
+   "sort": 2
+  },
+  {
+   "title": "Swimming in the stream",
+   "featuredMedia": "media/natural-stream.webp",
+   "alt": "Clear stream between mossy boulders in the forest",
+   "distance": "20 minutes on foot",
+   "duration": "Half a day",
+   "season": "Warm months, not after a storm",
+   "price": "Free",
+   "note": "Clear, cold and waist-deep between the boulders. We pack lunch if you ask.",
+   "details": "Clear, cold and about waist-deep between the boulders. Bring shoes that can get wet. Ask us about the water level first, and stay out after a storm.",
+   "home": true,
+   "sort": 3
+  },
+  {
+   "title": "Tea hills walk",
+   "featuredMedia": "media/natural-tea.webp",
+   "alt": "Green tea hills under low cloud",
+   "distance": "40 minutes on foot",
+   "duration": "3 hours with a stop",
+   "season": "Early, before the heat",
+   "price": "Free, tea tasting $5",
+   "note": "Up through the tea rows to the ridge. The small factory pours a tasting for $5.",
+   "details": "Up through the tea rows to the ridge, with the whole valley behind you. Halfway there is a small factory that pours a tasting for $5.",
+   "home": true,
+   "sort": 4
+  },
+  {
+   "title": "Saturday market",
+   "featuredMedia": "media/natural-market.webp",
+   "alt": "Ripe persimmons piled at a market stall",
+   "distance": "10 minutes by car",
+   "duration": "An hour or two",
+   "season": "Saturday, 7 am to noon",
+   "price": "Bring cash",
+   "note": "Fruit, cheese and hot bread. Go before nine and come back for breakfast.",
+   "details": "Fruit, cheese and hot bread, and most of the village. Go before nine, park behind the school and bring cash.",
+   "home": false,
+   "sort": 5
+  },
+  {
+   "title": "The waterfall",
+   "featuredMedia": "media/natural-falls.webp",
+   "alt": "Tall waterfall in a misty green valley",
+   "distance": "25 minutes by car",
+   "duration": "Half a day",
+   "season": "After rain it is loudest",
+   "price": "$4 entry",
+   "note": "Twenty minutes down from the car park, and a little longer back up.",
+   "details": "Twenty minutes down from the car park and a little longer back up. After rain you hear it before you see it. Take a rain jacket either way.",
+   "home": false,
+   "sort": 6
+  }
+ ]
+}

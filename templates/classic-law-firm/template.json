@@ -1,0 +1,13 @@
+{
+  "name": "Tarrow & Lisle",
+  "slug": "classic-law-firm",
+  "description": "A calm, printed-page website for a small law office, with open fees and a contract clause explained as you scroll.",
+  "styleCategories": [
+    "Classic"
+  ],
+  "businessCategories": [
+    "Law Firm"
+  ],
+  "priceUsd": 79,
+  "licences": "Fonts STIX Two Text and Public Sans: SIL OFL 1.1. All pictures made by us with three.js. GSAP: free standard licence."
+}

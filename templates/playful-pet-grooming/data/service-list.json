@@ -1,0 +1,263 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Services",
+  "slug": "service-list",
+  "routeBase": "",
+  "singularLabel": "Service",
+  "pluralLabel": "Services",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price from"
+   },
+   {
+    "id": "price_small",
+    "type": "text",
+    "label": "Price, small"
+   },
+   {
+    "id": "price_medium",
+    "type": "text",
+    "label": "Price, medium"
+   },
+   {
+    "id": "price_large",
+    "type": "text",
+    "label": "Price, large"
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Category",
+    "options": [
+     {
+      "id": "dogs",
+      "value": "dogs",
+      "label": "Dogs"
+     },
+     {
+      "id": "cats",
+      "value": "cats",
+      "label": "Cats"
+     },
+     {
+      "id": "small_pets",
+      "value": "small_pets",
+      "label": "Small pets"
+     },
+     {
+      "id": "extras",
+      "value": "extras",
+      "label": "Extras"
+     }
+    ]
+   },
+   {
+    "id": "duration",
+    "type": "text",
+    "label": "Duration"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Short coat",
+   "price": "$45",
+   "price_small": "$45",
+   "price_medium": "$55",
+   "price_large": "$70",
+   "category": "dogs",
+   "duration": "45 min / 1 h / 1 h 15",
+   "note": "Boxers, beagles, most mixed breeds. A bath, a rubber brush and far less hair on your sofa.",
+   "featuredMedia": "media/playful-coat-short.webp",
+   "alt": "A smooth red dog with ink-blue ears",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Double coat",
+   "price": "$55",
+   "price_small": "$55",
+   "price_medium": "$75",
+   "price_large": "$100",
+   "category": "dogs",
+   "duration": "1 h / 1 h 30 / 2 h",
+   "note": "Spitz, husky, retriever. We blow out the loose undercoat and trim, but never shave it.",
+   "featuredMedia": "media/playful-coat-double.webp",
+   "alt": "A thick-coated yellow dog with upright ears",
+   "home": true,
+   "sort": 20
+  },
+  {
+   "title": "Long coat",
+   "price": "$60",
+   "price_small": "$60",
+   "price_medium": "$80",
+   "price_large": "$110",
+   "category": "dogs",
+   "duration": "1 h 15 / 1 h 45 / 2 h",
+   "note": "Sheepdogs, collies, silky terriers. Brushed by hand from the skin out, then clipped to length.",
+   "featuredMedia": "media/playful-coat-long.webp",
+   "alt": "A shaggy sheepdog with his tongue out",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Curly coat",
+   "price": "$65",
+   "price_small": "$65",
+   "price_medium": "$85",
+   "price_large": "$120",
+   "category": "dogs",
+   "duration": "1 h 30 / 2 h / 2 h 30",
+   "note": "Poodles, doodles, water dogs. Scissored, because curls show every clipper line.",
+   "featuredMedia": "media/playful-coat-curly.webp",
+   "alt": "An ink-blue poodle with a yellow collar",
+   "home": true,
+   "sort": 40
+  },
+  {
+   "title": "Comb-out and nails",
+   "price": "$30",
+   "category": "cats",
+   "duration": "30 min",
+   "note": "Loose hair out, nails trimmed, ears checked.",
+   "home": true,
+   "sort": 110
+  },
+  {
+   "title": "Long coat, full brush",
+   "price": "$55",
+   "category": "cats",
+   "duration": "1 h",
+   "note": "By hand, with breaks. Small mats included.",
+   "home": false,
+   "sort": 120
+  },
+  {
+   "title": "Belly or bottom clip",
+   "price": "$25",
+   "category": "cats",
+   "duration": "20 min",
+   "note": "For cats that can no longer reach.",
+   "home": false,
+   "sort": 130
+  },
+  {
+   "title": "Moult brush-out",
+   "price": "$25",
+   "category": "small_pets",
+   "duration": "40 min",
+   "note": "For rabbits. Best done every two weeks while they shed.",
+   "home": true,
+   "sort": 210
+  },
+  {
+   "title": "Rabbit nails",
+   "price": "$20",
+   "category": "small_pets",
+   "duration": "15 min",
+   "note": "All four paws, with a tooth and tail check.",
+   "home": false,
+   "sort": 220
+  },
+  {
+   "title": "Guinea pig nails",
+   "price": "$15",
+   "category": "small_pets",
+   "duration": "10 min",
+   "note": "A second one from the same home is $8.",
+   "home": false,
+   "sort": 230
+  },
+  {
+   "title": "Nails only",
+   "price": "$15",
+   "category": "extras",
+   "duration": "10 min",
+   "note": "Dogs of any size. No booking on Fridays.",
+   "home": false,
+   "sort": 310
+  },
+  {
+   "title": "Knots brushed out",
+   "price": "$12",
+   "category": "extras",
+   "duration": "per 15 min",
+   "note": "We tell you before we start.",
+   "home": false,
+   "sort": 320
+  },
+  {
+   "title": "Teeth brushed",
+   "price": "$10",
+   "category": "extras",
+   "duration": "10 min",
+   "note": "With pet toothpaste, on a dog that lets us.",
+   "home": false,
+   "sort": 330
+  },
+  {
+   "title": "Bath and dry, no clip",
+   "price": "$35",
+   "category": "extras",
+   "duration": "from 45 min",
+   "note": "For the week the lake was too inviting. Large dogs $55.",
+   "home": false,
+   "sort": 340
+  },
+  {
+   "title": "First puppy visit",
+   "price": "$30",
+   "category": "extras",
+   "duration": "1 h",
+   "note": "Tub, dryer and table, at the speed of the puppy.",
+   "home": false,
+   "sort": 350
+  }
+ ]
+}

@@ -1,0 +1,152 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0"><script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/examples/jsm/postprocessing/Pass.js":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/postprocessing/Pass.js",
+"three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js",
+"pt":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js"}}</script>
+<script type="module">
+// Competition bumper plates and a bar, path traced with three.js. One unit is
+// 100 mm. Colours follow the real code: 25 red, 20 blue, 15 yellow, 10 green, 5 white.
+import * as THREE from "three";
+import { WebGLPathTracer } from "pt";
+import font from "./glyphs.js";
+const q = new URLSearchParams(location.search), Q = (k, d) => (q.has(k) ? (isNaN(q.get(k)) ? q.get(k) : +q.get(k)) : d);
+const W = Q("w", 900), H = Q("h", 900), N = Q("n", 60);
+const KIND = {
+  25: { c: "#c70f1d", l: "#f2f1ec", t: 0.62 }, 20: { c: "#0a45b4", l: "#f2f1ec", t: 0.54 }, 15: { c: "#ffc600", l: "#17171a", t: 0.44 },
+  10: { c: "#0b7a3b", l: "#f2f1ec", t: 0.34 }, 5: { c: "#e9e8e2", l: "#17171a", t: 0.26 },
+};
+let seed = Q("seed", 7); const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+function noise(size, cells) { // tiling value noise
+  const g = new Float32Array(cells * cells).map(rnd), out = new Float32Array(size * size), s = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const fx = (x / size) * cells, fy = (y / size) * cells, ix = fx | 0, iy = fy | 0, u = s(fx - ix), v = s(fy - iy), at = (a, b) => g[(b % cells) * cells + (a % cells)];
+    out[y * size + x] = (at(ix, iy) * (1 - u) + at(ix + 1, iy) * u) * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v;
+  }
+  return out;
+}
+const canvas = (s) => { const c = document.createElement("canvas"); c.width = c.height = s; return [c, c.getContext("2d")]; };
+const S = Q("tex", 1024);
+function rubber(hex) {
+  const [c, g] = canvas(S); g.fillStyle = hex; g.fillRect(0, 0, S, S);
+  const mm = S / 600, C = S / 2, wear = Q("wear", 1);
+  // chalk rubbed into the rim and a few scuffs that follow the turn
+  g.lineCap = "round";
+  for (let i = 0; i < 150 * wear; i++) { const r = (i % 3 ? 186 + rnd() * 36 : 118 + rnd() * 60) * mm, a = rnd() * 6.283, l = 0.01 + rnd() * 0.09; g.strokeStyle = rnd() < 0.62 ? `rgba(255,255,255,${0.03 + rnd() * 0.1})` : `rgba(0,0,0,${0.03 + rnd() * 0.12})`; g.lineWidth = (0.6 + rnd() * 2.2) * S / 2048; g.beginPath(); g.arc(C, C, r, a, a + l); g.stroke(); }
+  for (let i = 0; i < 26 * wear; i++) { const a = rnd() * 6.283, r = (196 + rnd() * 26) * mm; g.save(); g.translate(C + Math.cos(a) * r, C + Math.sin(a) * r); g.rotate(a + 1.57); g.scale(3 + rnd() * 3, 1); const R = (10 + rnd() * 30) * S / 2048, f = g.createRadialGradient(0, 0, 0, 0, 0, R); f.addColorStop(0, `rgba(255,255,255,${0.05 + rnd() * 0.09})`); f.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = f; g.fillRect(-R, -R, 2 * R, 2 * R); g.restore(); }
+  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+  const a = noise(S, 7), b = noise(S, 40), f = noise(S, (S * 0.35) | 0), [r, rg] = canvas(S), im = rg.createImageData(S, S), [n, ng] = canvas(S), jm = ng.createImageData(S, S);
+  const hgt = (i) => f[i] * 1 + b[i] * 1.6;
+  for (let i = 0; i < S * S; i++) {
+    const v = 255 * Math.min(1, Q("rough", 0.5) + a[i] * 0.16 + b[i] * 0.1 - 0.1);
+    im.data.set([0, v, 0, 255], i * 4);
+    const x = i % S, y = (i / S) | 0, dx = hgt(y * S + ((x + 1) % S)) - hgt(i), dy = hgt(((y + 1) % S) * S + x) - hgt(i), k = 0.16;
+    jm.data.set([127.5 - dx * k * 127, 127.5 + dy * k * 127, 255, 255], i * 4);
+  }
+  rg.putImageData(im, 0, 0); ng.putImageData(jm, 0, 0);
+  return new THREE.MeshPhysicalMaterial({ map, roughnessMap: new THREE.CanvasTexture(r), roughness: 1, normalMap: new THREE.CanvasTexture(n), normalScale: new THREE.Vector2(0.55, 0.55), metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.35, ior: 1.5 });
+}
+const steel = (rough, col = "#c9ccd0") => new THREE.MeshPhysicalMaterial({ color: col, metalness: 1, roughness: rough });
+// Turned steel: fine rings, so light spreads out from the centre.
+function turned(rough, col, amp) {
+  const s = S, [c, g] = canvas(s), im = g.createImageData(s, s), ring = new Float32Array(s).map(() => rnd() * 2 - 1);
+  for (let i = 0; i < s * s; i++) { const x = (i % s) - s / 2, y = s / 2 - ((i / s) | 0), r = Math.hypot(x, y) || 1, t = ring[Math.min(s - 1, (r * 1.4 * 2048 / s) | 0)] * amp; im.data.set([127.5 + (x / r) * t * 127, 127.5 + (y / r) * t * 127, 255, 255], i * 4); }
+  g.putImageData(im, 0, 0); const n = new THREE.CanvasTexture(c); n.anisotropy = 8; const m = steel(rough, col); m.normalMap = n; return m;
+}
+const dark = new THREE.MeshPhysicalMaterial({ color: "#0c0c0d", roughness: 0.7 });
+const lathe = (pts, seg = Q("seg", 220)) => new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), seg).rotateX(Math.PI / 2);
+const flatUV = (geo, h) => { const p = geo.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { const r = Math.hypot(p.getX(i), p.getY(i)), k = r > 2.1 ? (r + h - p.getZ(i)) / r : 1; uv[2 * i] = (p.getX(i) * k) / 6 + 0.5; uv[2 * i + 1] = (p.getY(i) * k) / 6 + 0.5; } geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); return geo; };
+// rounds the corners of a profile: [r, z, radius]
+function round(pts) { const out = []; pts.forEach((p, i) => { const R = p[2] ?? 0; if (!R || !i || i === pts.length - 1) return out.push([p[0], p[1]]); const v = (o) => { const dx = o[0] - p[0], dy = o[1] - p[1], l = Math.hypot(dx, dy); return [p[0] + (dx / l) * R, p[1] + (dy / l) * R]; }, A = v(pts[i - 1]), B = v(pts[i + 1]); for (let k = 0; k <= 7; k++) { const t = k / 7; out.push([(1 - t) ** 2 * A[0] + 2 * t * (1 - t) * p[0] + t * t * B[0], (1 - t) ** 2 * A[1] + 2 * t * (1 - t) * p[1] + t * t * B[1]]); } }); return out; }
+function word(text, size, r, mid, depth, bottom) { // raised letters along a circle
+  const parts = [], k = size / font.upm, gap = 0.03; let total = 0; const w = [...text].map((c) => (c === " " ? 0.3 : font.g[c].w * k * 0.98) + gap); total = w.reduce((a, b) => a + b, 0);
+  let x = -total / 2;
+  [...text].forEach((c, i) => {
+    if (c !== " ") {
+      const sp = new THREE.ShapePath();
+      for (const [op, a] of font.g[c].p) { const P = a.map(([u, v]) => [u * k - (font.g[c].w * k) / 2, v * k - size * 0.345]);
+        if (op === "moveTo") sp.moveTo(...P[0]); else if (op === "lineTo") sp.lineTo(...P[0]); else if (op === "curveTo") sp.bezierCurveTo(...P[0], ...P[1], ...P[2]);
+        else if (op === "qCurveTo") { for (let j = 0; j < P.length - 1; j++) { const e = j === P.length - 2 ? P[j + 1] : [(P[j][0] + P[j + 1][0]) / 2, (P[j][1] + P[j + 1][1]) / 2]; sp.quadraticCurveTo(...P[j], ...e); } } }
+      const geo = new THREE.ExtrudeGeometry(sp.toShapes(true).length ? sp.toShapes(false).length > sp.toShapes(true).length ? sp.toShapes(true) : sp.toShapes(false) : [], { depth, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 10 });
+      const a = mid - ((x + w[i] / 2) / r) * (bottom ? -1 : 1);
+      geo.rotateZ(bottom ? a + Math.PI / 2 : a - Math.PI / 2); geo.translate(Math.cos(a) * r, Math.sin(a) * r, 0); parts.push(geo);
+    }
+    x += w[i];
+  });
+  return parts;
+}
+const mats = {}, once = (k, f) => (mats[k] ??= f());
+// A plate, axis along z, its face at z = +t/2.
+function plate(kg, hubs = true) {
+  const K = KIND[kg], g = new THREE.Group(), h = K.t / 2, m = once(kg, () => rubber(K.c)), paint = new THREE.MeshPhysicalMaterial({ color: K.l, roughness: 0.5 });
+  const R = 2.25, e = 0.07;
+  const side = (s) => [[1.04, h - 0.03, 0.0], [1.06, h - 0.005, 0.01], [1.17, h - 0.005, 0.02], [1.22, h - e, 0.03], [1.79, h - e, 0.04], [1.87, h, 0.03], [2.19, h, 0.05]].map(([r, z, d]) => [r, z * s, d]);
+  const prof = round([...side(-1), [R, -h + 0.07, 0.04], [R, h - 0.07, 0.04], ...side(1).reverse()]);
+  g.add(new THREE.Mesh(flatUV(lathe(prof), h), m));
+  const st = once("hub", () => turned(Q("steel", 0.3), "#b9bdc2", Q("ring", 0.3))), st2 = steel(0.36, "#b4b7bb");
+  if (hubs) for (const s of [1, -1]) { // steel hub: a disc, a dished ring, the bore collar
+    const hub = lathe(round([[1.045, (h - 0.04), 0], [1.045, (h - 0.008), 0.012], [0.93, (h - 0.008), 0.012], [0.9, (h - 0.035), 0.01], [0.5, (h - 0.035), 0.02], [0.46, h + 0.02, 0.02], [0.3, h + 0.02, 0.03], [0.256, h - 0.03, 0.01], [0.254, 0, 0]]));
+    { const p = hub.attributes.position, uv = hub.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 2.2 + 0.5, p.getY(i) / 2.2 + 0.5); hub.computeVertexNormals(); }
+    if (s < 0) hub.rotateY(Math.PI); g.add(new THREE.Mesh(hub, st));
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.2832 + 0.52, x = Math.cos(a) * 0.7, y = Math.sin(a) * 0.7;
+      const b = lathe(round([[0, 0.02, 0], [0.045, 0.02, 0.004], [0.045, 0.045, 0.004], [0.075, 0.045, 0.012], [0.085, 0, 0]]), 40); b.translate(x * s, y, h - 0.036); if (s < 0) b.rotateY(Math.PI); g.add(new THREE.Mesh(b, st2));
+      const hx = new THREE.CylinderGeometry(0.044, 0.044, 0.004, 6).rotateX(Math.PI / 2); hx.translate(x * s, y, h - 0.036 + 0.021); if (s < 0) hx.rotateY(Math.PI); g.add(new THREE.Mesh(hx, dark)); }
+  }
+  for (const [mid, bot] of [[Math.PI / 2, false], [-Math.PI / 2, true]]) if (!Q("plain", 0)) for (const geo of word(`${kg} KG`, 0.46, 1.5, mid, 0.028, bot)) { geo.translate(0, 0, h - e); g.add(new THREE.Mesh(geo, paint)); }
+  return g;
+}
+// The bar, axis along z, tip towards +z. z = 0 is the outer face of the collar.
+function bar(len = 14) {
+  const g = new THREE.Group(), s = steel(0.17, "#d6d8da"), k = steel(0.3, "#b9bcc0");
+  g.add(new THREE.Mesh(lathe(round([[0.14, -len, 0], [0.14, -0.5, 0]]), 90), k));
+  g.add(new THREE.Mesh(lathe(round([[0.14, -0.5, 0], [0.2, -0.5, 0.02], [0.22, -0.36, 0.03], [0.375, -0.3, 0.03], [0.375, 0, 0.025], [0.25, 0, 0.004], [0.25, 0.02, 0]]), 160), s));
+  g.add(new THREE.Mesh(lathe(round([[0.25, 0, 0], [0.25, 4.11, 0.02], [0.225, 4.15, 0.01], [0.19, 4.15, 0.005], [0.185, 4.1, 0.01], [0.15, 4.1, 0.005], [0.145, 4.13, 0.008], [0, 4.13, 0]]), 160), s));
+  return g;
+}
+const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: false });
+window.gpu = (() => { const gl = renderer.getContext(), e = gl.getExtension("WEBGL_debug_renderer_info"); return e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL); })();
+renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.setClearColor(0, 0); renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = Q("exp", 1); document.body.append(renderer.domElement);
+const scene = new THREE.Scene(); let cam;
+// A studio: a soft grey room, one long box from the upper left, a strip on the right, a low fill.
+{ const w = 512, h = 256, d = new Float32Array(w * h * 4), box = (u, v, cu, cv, ru, rv, soft) => { let du = Math.abs(u - cu); du = Math.min(du, 1 - du); const x = Math.max(du - ru, 0) / soft, y = Math.max(Math.abs(v - cv) - rv, 0) / soft; return Math.exp(-(x * x + y * y)); };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w, v = y / h; // v 0 is the top
+    const l = Q("amb", 0.3) * (0.35 + 0.9 * (1 - v)) + Q("key", 13) * box(u, v, Q("ku", 0.97), Q("kv", 0.2), 0.05, 0.06, 0.025) + Q("rim", 7) * box(u, v, Q("ru", 0.33), 0.38, 0.02, 0.2, 0.015) + Q("fill", 1.1) * box(u, v, Q("fu", 0.7), 0.5, 0.05, 0.12, 0.05) + Q("top", 2) * box(u, v, 0.5, 0.04, 0.5, 0.03, 0.05);
+    d.set([l, l * 0.995, l * 0.98, 1], ((h - 1 - y) * w + x) * 4); }
+  const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.mapping = THREE.EquirectangularReflectionMapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; scene.environment = t; scene.environmentRotation.y = Q("env", 0); }
+const ortho = (w) => { cam = new THREE.OrthographicCamera(-w / 2, w / 2, (w * H) / W / 2, (-w * H) / W / 2, 0.1, 100); };
+const D = Math.PI / 180, ORDER = [25, 20, 15, 10, 5];
+const what = Q("scene", "face");
+if (what === "face") { // one plate, nearly square on
+  const p = plate(Q("kg", 25)); p.rotation.set(Q("rx", -14) * D, Q("ry", -24) * D, Q("rz", 0) * D, "XYZ"); scene.add(p);
+  cam = new THREE.PerspectiveCamera(Q("fov", 24), W / H, 0.1, 100); cam.position.set(0, 0, Q("dist", 11.6)); cam.lookAt(0, 0, 0);
+}
+if (what === "load") { // layers of the loading scene: part=bar or a weight, all in place
+  const part = q.get("part"), A = Q("a", 50) * D; ortho(Q("span", 9)); const mid = Q("mid", 1.2);
+  cam.position.set(0, 0, 0).add(new THREE.Vector3(-Math.sin(A), 0, Math.cos(A)).multiplyScalar(30)); const c = new THREE.Vector3(0, 0, mid); cam.position.add(c); cam.lookAt(c);
+  if (part === "bar" || part === "all") scene.add(bar());
+  let z = 0.012; for (const kg of ORDER) { if (part === "all" || part === String(kg)) { const p = plate(kg); p.position.z = z + KIND[kg].t / 2; p.rotation.z = [-0.2, 0.16, -0.1, 0.24, -0.14][ORDER.indexOf(kg)]; scene.add(p); } z += KIND[kg].t + 0.012; }
+}
+if (what === "pile" || what === "row") {
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshPhysicalMaterial({ color: Q("floor", "f1f1ee").toString().replace(/^/, "#"), roughness: 0.9 })); if (!Q("bare", 0)) scene.add(floor);
+  if (what === "row") { // plates standing on edge in a row, seen from the front of the rack
+    let x = -Q("start", 6); const seq = String(q.get("seq") ?? "25,25,25,20,20,20,20,15,15,10,10,10,5,5,5,5").split(",").map(Number);
+    seq.forEach((kg, i) => { const p = plate(kg, i === seq.length - 1), t = KIND[kg].t; p.rotation.set(0, Math.PI / 2 , 0); p.position.set(x + t / 2, 2.25, (rnd() - 0.5) * 0.08); x += t + 0.02 + (rnd() < 0.2 ? 0.05 : 0); scene.add(p); });
+    cam = new THREE.PerspectiveCamera(Q("fov", 26), W / H, 0.1, 100); cam.position.set(Q("cx", 9), Q("cy", 5), Q("cz", 13)); cam.lookAt(Q("tx", 0), Q("ty", 2), 0);
+  } else { // plates lying on the floor, seen from above
+    const lay = JSON.parse(q.get("lay")); // [kg, x, z, y, turn, tiltx, tiltz]
+    for (const [kg, x, z, y, t, a = 0, b = 0] of lay) { const p = plate(kg), g = new THREE.Group(); p.rotation.set(-Math.PI / 2, 0, t); g.add(p); g.rotation.set(a * D, 0, b * D); g.position.set(x, y + KIND[kg].t / 2 + 0.03, z); scene.add(g); }
+    if (Q("bar", 0)) { const b = bar(20); b.rotation.y = Q("bara", 0.6); b.position.set(Q("bx", 0), Q("by", 0.4), Q("bz", 0)); scene.add(b); }
+    cam = new THREE.PerspectiveCamera(Q("fov", 24), W / H, 0.1, 100); cam.position.set(Q("cx", 0), Q("cy", 22), Q("cz", 5)); cam.lookAt(Q("tx", 0), 0, Q("tz", 0));
+  }
+}
+if (!q.get("bg")) scene.background = null;
+scene.updateMatrixWorld(true); cam.updateMatrixWorld(true);
+if (Q("fast", 0)) { renderer.render(scene, cam); window.done = renderer.domElement.toDataURL("image/png"); }
+else {
+  const pt = new WebGLPathTracer(renderer); pt.bounces = Q("b", 5); pt.filterGlossyFactor = 0.4; pt.tiles.set(Q("tiles", 4), Q("tiles", 4)); pt.renderToCanvas = false; pt.dynamicLowRes = false; pt.fadeDuration = 0; pt.renderDelay = 0; pt.minSamples = 1; pt.textureSize.set(S, S); pt.rasterizeScene = false;
+  pt.setScene(scene, cam);
+  renderer.domElement.addEventListener("webglcontextlost", () => console.error("context lost at", pt.samples));
+  const loop = () => { pt.renderSample(); window.at = pt.samples; if (pt.samples < N) return setTimeout(loop); pt.renderToCanvas = true; pt.renderSample(); window.done = renderer.domElement.toDataURL("image/png"); };
+  loop();
+}
+</script>

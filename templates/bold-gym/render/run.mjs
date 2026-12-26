@@ -1,0 +1,12 @@
+// node run.mjs out.png "scene=face&kg=25&w=1400&h=1400&n=200" ...pairs, all in one Chrome
+import {spawn} from "node:child_process";import {mkdtempSync,writeFileSync} from "node:fs";import {tmpdir} from "node:os";import {join,resolve} from "node:path";import {pathToFileURL} from "node:url";
+const b=spawn("C:/Program Files/Google/Chrome/Application/chrome.exe",["--headless=new","--remote-debugging-port=0","--no-first-run","--use-angle="+(process.env.ANGLE??"vulkan"),"--enable-gpu","--disable-gpu-watchdog","--ignore-gpu-blocklist","--allow-file-access-from-files","--user-data-dir="+mkdtempSync(join(tmpdir(),"r-")),"about:blank"]);
+const a=await new Promise(k=>{let t="";b.stderr.on("data",d=>{t+=d;const m=t.match(/ws:\/\/\S+/);m&&k(m[0])})});
+const w=new WebSocket(a);await new Promise(k=>w.onopen=k);let n=0,bad=false;const W=new Map();w.onmessage=e=>{const m=JSON.parse(e.data);if(m.method==="Runtime.exceptionThrown"){bad=true}if(m.method==="Runtime.exceptionThrown")console.log(m.params.exceptionDetails.exception?.description?.slice(0,600));if(m.method==="Runtime.consoleAPICalled"&&m.params.type==="error"&&/context lost/.test(m.params.args[0]?.value??""))bad=true;if(m.method==="Runtime.consoleAPICalled"&&m.params.type==="error")console.log(m.params.args.map(x=>x.value??x.description).join(" ").slice(0,900));W.get(m.id)?.(m)};
+const s=(method,params={},sessionId)=>new Promise(k=>{W.set(++n,k);w.send(JSON.stringify({id:n,method,params,sessionId}))});
+const A=process.argv.slice(2),t0=Date.now();
+for(let i=0;i<A.length;i+=2){const {result:{targetId}}=await s("Target.createTarget",{url:"about:blank"});const {result:{sessionId}}=await s("Target.attachToTarget",{targetId,flatten:true});await s("Runtime.enable",{},sessionId);await s("Page.navigate",{url:pathToFileURL(resolve(import.meta.dirname,"plates.html")).href+"?"+A[i+1]},sessionId);
+ const ev=x=>s("Runtime.evaluate",{expression:x,returnByValue:true},sessionId).then(r=>r.result?.result?.value);let v;bad=false;const t1=Date.now();
+ while(!(v=await ev("window.done"))){if(bad){break}if(Date.now()-t1>(process.env.MAX??100)*1000){console.log("timeout at sample",await ev("window.at"));break}await new Promise(k=>setTimeout(k,300))}
+ if(v&&v.length<+(process.env.MIN??40)*1000){console.log("blank");bad=true;v=null}if(v)writeFileSync(A[i],Buffer.from(v.split(",")[1],"base64"));console.log(A[i],await ev("window.gpu"),((Date.now()-t1)/1000).toFixed(1)+"s");await s("Target.closeTarget",{targetId})}
+s("Browser.close");setTimeout(()=>process.exit(bad?1:0),500);

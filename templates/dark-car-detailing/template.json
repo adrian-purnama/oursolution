@@ -1,0 +1,8 @@
+{
+  "name": "Lampblack",
+  "description": "Car detailing site: a lamp glides over live-drawn blue paint and swirl marks vanish. Prices by car size, aftercare, booking.",
+  "styleCategories": ["Dark"],
+  "businessCategories": ["Car Detailing"],
+  "suggestedPriceUsd": 79,
+  "licences": "Fonts: Science Gothic and Anek Latin (SIL OFL 1.1). All pictures and the live paint made by us. GSAP: free standard licence."
+}

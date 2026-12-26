@@ -1,0 +1,273 @@
+{
+ "table": {
+  "kind": "postType",
+  "name": "Packages",
+  "slug": "package-list",
+  "routeBase": "",
+  "singularLabel": "Package",
+  "pluralLabel": "Packages",
+  "primaryFieldId": "title",
+  "fields": [
+   {
+    "id": "title",
+    "type": "text",
+    "label": "Title",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "slug",
+    "type": "text",
+    "label": "Slug",
+    "required": true,
+    "builtIn": true
+   },
+   {
+    "id": "featuredMedia",
+    "type": "media",
+    "label": "Photo",
+    "mediaKind": "image",
+    "builtIn": true
+   },
+   {
+    "id": "category",
+    "type": "select",
+    "label": "Category",
+    "options": [
+     {
+      "id": "wash",
+      "value": "wash",
+      "label": "Wash"
+     },
+     {
+      "id": "correct",
+      "value": "correct",
+      "label": "Paint correction"
+     },
+     {
+      "id": "protect",
+      "value": "protect",
+      "label": "Protection"
+     },
+     {
+      "id": "interior",
+      "value": "interior",
+      "label": "Interior"
+     }
+    ]
+   },
+   {
+    "id": "price",
+    "type": "text",
+    "label": "Price from"
+   },
+   {
+    "id": "price_small",
+    "type": "text",
+    "label": "Price, small car"
+   },
+   {
+    "id": "price_medium",
+    "type": "text",
+    "label": "Price, saloon or estate"
+   },
+   {
+    "id": "price_large",
+    "type": "text",
+    "label": "Price, SUV or van"
+   },
+   {
+    "id": "duration",
+    "type": "text",
+    "label": "Time in the workshop"
+   },
+   {
+    "id": "lasts",
+    "type": "text",
+    "label": "How long it lasts"
+   },
+   {
+    "id": "note",
+    "type": "text",
+    "label": "Short note"
+   },
+   {
+    "id": "details",
+    "type": "longText",
+    "label": "Longer text"
+   },
+   {
+    "id": "home",
+    "type": "boolean",
+    "label": "Show on home page"
+   },
+   {
+    "id": "sort",
+    "type": "number",
+    "label": "Order (small first)"
+   }
+  ]
+ },
+ "rows": [
+  {
+   "title": "Safe hand wash",
+   "category": "wash",
+   "price": "from $65",
+   "price_small": "$65",
+   "price_medium": "$75",
+   "price_large": "$95",
+   "duration": "2 hours",
+   "lasts": "Clean for 2 to 4 weeks",
+   "note": "Two buckets, a wool mitt, filtered water",
+   "details": "Rinse, foam, hand wash with two buckets, wheels and door shuts, dried with towels. Includes a quick vacuum.",
+   "featuredMedia": "media/dark-suds.webp",
+   "alt": "Soap bubbles standing on dark blue paint",
+   "home": true,
+   "sort": 10
+  },
+  {
+   "title": "Decontamination wash",
+   "category": "wash",
+   "price": "from $140",
+   "price_small": "$140",
+   "price_medium": "$160",
+   "price_large": "$195",
+   "duration": "Half a day",
+   "lasts": "Do it once a year",
+   "note": "Takes out tar, rust specks and old wax",
+   "details": "The hand wash, then tar remover, rust remover and a clay bar, until the paint feels like glass. Needed before any polish.",
+   "featuredMedia": "media/dark-suds.webp",
+   "alt": "Soap bubbles standing on dark blue paint",
+   "home": false,
+   "sort": 20
+  },
+  {
+   "title": "One-step polish",
+   "category": "correct",
+   "price": "from $420",
+   "price_small": "$420",
+   "price_medium": "$480",
+   "price_large": "$580",
+   "duration": "1 day",
+   "lasts": "Lasts until it is scratched again",
+   "note": "Takes out most light swirl marks",
+   "details": "One pass with a fine compound. Removes about 70 in 100 marks and brings the gloss back. Right for most daily cars.",
+   "featuredMedia": "media/dark-mark-swirls.webp",
+   "alt": "Fine rings of scratches around the light",
+   "home": true,
+   "sort": 30
+  },
+  {
+   "title": "Full correction",
+   "category": "correct",
+   "price": "from $890",
+   "price_small": "$890",
+   "price_medium": "$1,040",
+   "price_large": "$1,260",
+   "duration": "2 to 3 days",
+   "lasts": "Lasts until it is scratched again",
+   "note": "Two or three passes, for nearly every mark",
+   "details": "Cut, refine, finish. Removes about 95 in 100 marks. For dark cars, show cars, and before a ceramic coating.",
+   "featuredMedia": "media/dark-pack-correct.webp",
+   "alt": "Paint under the lamp, clear on one side and swirled on the other",
+   "home": true,
+   "sort": 40
+  },
+  {
+   "title": "Single panel",
+   "category": "correct",
+   "price": "from $140",
+   "price_small": "$140",
+   "price_medium": "$140",
+   "price_large": "$170",
+   "duration": "3 hours",
+   "lasts": "Lasts until it is scratched again",
+   "note": "One door or bonnet, matched to the rest",
+   "details": "For one bad panel: a key mark that did not go through, or a door that met a hedge.",
+   "featuredMedia": "media/dark-mark-swirls.webp",
+   "alt": "Fine rings of scratches around the light",
+   "home": false,
+   "sort": 50
+  },
+  {
+   "title": "Sealant",
+   "category": "protect",
+   "price": "from $120",
+   "price_small": "$120",
+   "price_medium": "$140",
+   "price_large": "$170",
+   "duration": "2 hours, after a wash",
+   "lasts": "6 months",
+   "note": "A clear layer that lasts one winter",
+   "details": "Sprayed on, buffed off. Water runs off and dirt lets go more easily. Good value on a car that lives outside.",
+   "featuredMedia": "media/dark-beads.webp",
+   "alt": "Water beading on dark blue paint",
+   "home": false,
+   "sort": 60
+  },
+  {
+   "title": "Ceramic, one layer",
+   "category": "protect",
+   "price": "from $520",
+   "price_small": "$520",
+   "price_medium": "$590",
+   "price_large": "$690",
+   "duration": "1 day and a night",
+   "lasts": "2 years",
+   "note": "Hard, clear coating for paint and wheels",
+   "details": "Wiped on by hand, panel by panel, then left indoors overnight to harden. Paint, wheel faces and headlights.",
+   "featuredMedia": "media/dark-beads.webp",
+   "alt": "Water beading on dark blue paint",
+   "home": true,
+   "sort": 70
+  },
+  {
+   "title": "Ceramic, two layers",
+   "category": "protect",
+   "price": "from $820",
+   "price_small": "$820",
+   "price_medium": "$920",
+   "price_large": "$1,080",
+   "duration": "2 days",
+   "lasts": "4 years",
+   "note": "The same coating, twice, plus the glass",
+   "details": "A second layer after the first has set, and a rain coating on every window. Yearly check included for the first year.",
+   "featuredMedia": "media/dark-beads.webp",
+   "alt": "Water beading on dark blue paint",
+   "home": false,
+   "sort": 80
+  },
+  {
+   "title": "Interior deep clean",
+   "category": "interior",
+   "price": "from $180",
+   "price_small": "$180",
+   "price_medium": "$210",
+   "price_large": "$260",
+   "duration": "5 hours",
+   "lasts": "Do it twice a year",
+   "note": "Seats, carpets, vents and every seam",
+   "details": "Vacuum, steam, carpets washed and dried with warm air, plastics cleaned to a matt finish, glass inside.",
+   "featuredMedia": "media/dark-leather.webp",
+   "alt": "A stitched seam in tan leather",
+   "home": true,
+   "sort": 90
+  },
+  {
+   "title": "Leather clean and feed",
+   "category": "interior",
+   "price": "from $130",
+   "price_small": "$130",
+   "price_medium": "$150",
+   "price_large": "$180",
+   "duration": "3 hours",
+   "lasts": "6 months",
+   "note": "Matt, soft and not slippery",
+   "details": "Cleaned with a soft brush, dried, then a light cream that leaves no shine. Small colour scuffs touched in.",
+   "featuredMedia": "media/dark-leather.webp",
+   "alt": "A stitched seam in tan leather",
+   "home": false,
+   "sort": 100
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+<canvas id=c></canvas><script type=module>
+// One still of the live paint: the same shader the site runs.
+const q=new URLSearchParams(location.search),g=(k,d)=>+(q.get(k)??d),v3=(k,d)=>(q.get(k)??d).split(',').map(Number);
+const W=g('w',1440),H=g('h',900),ss=g('ss',1);c.width=W*ss;c.height=H*ss;
+const gl=c.getContext('webgl2',{preserveDrawingBuffer:true,antialias:false});
+const get=async n=>(await fetch(n)).text();const body=await get('body.glsl'),src=await get('live.glsl');
+const HAZE=`{vec2 w=P.xz*24.;w+=1.1*vec2(sin(w.y*1.3+1.),sin(w.x*1.1));float c1=.5+.25*sin(w.x+.7*sin(w.y))+.25*sin(w.y*1.7+1.3*sin(w.x*.6)),streak=.5+.5*sin(P.x*130.+9.*sin(P.z*11.)+4.*sin(P.z*37.));
+ float ds=.55*smoothstep(.150,.055,rho)+.45*smoothstep(.27,.03,rho);
+ add=tint*warm*fall*(1.0*pow(nh,24.)+.5*pow(nh,8.)+.12)+vec3(.62,.70,.78)*warm*fall*(.012+.030*c1*c1+.006*streak)+vec3(1.,.82,.58)*power*ds*(1.05-.22*c1-.06*streak);}`;
+const SPOTS=`{float ring=0.,film=0.;vec2 q0=P.xz;for(int l=0;l<2;l++){float g=l==0?.047:.0155;vec2 c=floor(q0/g);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 k=c+vec2(i,j);float a=h1(k+5.+3.*float(l)),b=h1(k+17.),e=h1(k+31.);if(e>(l==0?.66:.42))continue;
+ float ra=g*(l==0?.13+.19*b*b:.09+.15*b);vec2 m=(k+.5+(vec2(a,h1(k+9.))-.5)*(1.-2.2*ra/g))*g;
+ if(l==1){vec2 K=floor(m/.047);bool hit=false;for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){vec2 z=K+vec2(x,y);if(h1(z+31.)>.66)continue;float B=h1(z+17.),R0=.047*(.13+.19*B*B);vec2 M=(z+.5+(vec2(h1(z+5.),h1(z+9.))-.5)*(1.-2.2*R0/.047))*.047;if(length(m-M)<R0+ra+.0006)hit=true;}if(hit)continue;}
+ vec2 v=q0-m;float an=atan(v.y,v.x),d=length(v)-ra*(1.+.035*sin(an*2.+a*9.)+.018*sin(an*5.+b*9.)),th2=.00055+.0004*a;
+ ring+=exp(-d*d/(th2*th2))*(.45+.55*(.5+.5*sin(an+a*20.)))*(.55+.6*a);film+=smoothstep(.0002,-.0010,d)*(.25+.6*a)*(.55+.45*smoothstep(-ra,0.,d));}}
+ add*=1.-.30*min(film,1.);add+=vec3(.86,.90,.92)*warm*fall*(.150*min(ring,1.3)+.030*min(film,1.));}`;
+const SCRATCH=`{vec2 a=vec2(-.15,.36),b=vec2(.16,.585),v=P.xz-a,w=b-a;float s=clamp(dot(v,w)/dot(w,w),0.,1.);vec2 e2=v-w*s;float d=(e2.x*w.y-e2.y*w.x)/length(w)+.0035*sin(s*9.)+.0008*sin(s*47.);if(s<=0.||s>=1.)d=1.;
+ float wd=.00125*smoothstep(0.,.25,s)*smoothstep(1.,.86,s)*(.75+.5*h1(vec2(floor(s*160.),2.)))+.0002,ax=length(vec2(dot(dx,vec2(w.y,-w.x)),dot(dy,vec2(w.y,-w.x))))/length(w);
+ float core=smoothstep(wd+ax,wd-ax,abs(d)),lip=smoothstep(wd*2.1+ax,wd*2.1-ax,abs(d))-core;
+ L*=1.-.8*core;add*=1.-.92*core;add+=core*vec3(.70,.74,.76)*warm*fall*(.20+.12*h1(floor(P.xz*1800.)))+lip*warm*fall*(d>0.?.30:.05);}`;
+const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw window.done='x,'+btoa(gl.getShaderInfoLog(o));return o};
+const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'));
+gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'#version 300 es\nprecision highp float;\n'+src.replace('const float PI',body+'\nconst float PI').replace('//#marks',{haze:HAZE,spots:SPOTS,scratch:SCRATCH}[q.get('mark')]??'')));gl.linkProgram(p);gl.useProgram(p);
+const u=n=>gl.getUniformLocation(p,n);const D=q.get('dir')??'raw';
+const load=async(n,i,name)=>{const m=new Image;m.src=n;await m.decode();const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,1);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,name=='lampPic');gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,m);for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);if(name=='lampPic'){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}gl.uniform1i(u(name),i);return m};
+const pl=await load(D+'/'+q.get('plate')+'.webp',0,'plate');await load(D+'/lamp.webp',1,'lampPic');
+const PH=pl.height/2,pa=pl.width/PH,ca=W/H,sx=ca>pa?1:ca/pa,sy=ca>pa?pa/ca:1,ox=g('ox',.5),oy=g('oy',.5);
+const zm=g('zoom',1),fx=sx/zm,fy=sy/zm;const fit=[(1-fx)*ox,(1-fy)*oy,fx,fy];
+const eye=v3('eye'),look=v3('look'),fov=g('fov',40),lamp=v3('lamp','.1,1.5,.6');
+const sub=(a,b)=>a.map((x,i)=>x-b[i]),nm=a=>{const l=Math.hypot(...a);return a.map(x=>x/l)},cr=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dt=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const f=nm(sub(look,eye)),r=nm(cr([0,1,0],f)),k=cr(f,r),tn=Math.tan(fov*Math.PI/360);
+const proj=P=>{const d=sub(P,eye),z=dt(d,f);const uv=[dt(d,r)/z/tn/2/pa+.5,dt(d,k)/z/tn/2+.5];return[(uv[0]-fit[0])/fit[2]*W*ss,(uv[1]-fit[1])/fit[3]*H*ss,z]};
+const L=proj(lamp),hs=.17/L[2]/tn/2/fit[3]*H*ss,top=proj([.2,2.9,.9]);
+gl.viewport(0,0,c.width,c.height);gl.uniform2f(u('R'),c.width,c.height);gl.uniform4f(u('fit'),...fit);gl.uniform2f(u('plateSize'),pl.width,PH);
+gl.uniform3f(u('eye'),...eye);gl.uniform3f(u('look'),...look);gl.uniform1f(u('fov'),fov);gl.uniform3f(u('lamp'),...lamp);gl.uniform4f(u('head'),L[0],L[1],hs,0);
+for(const[n,d]of Object.entries({power:.55,wear:1,line:0,soft:.02,worn:0,sharp:1,reach:.3}))gl.uniform1f(u(n),g(n,d));
+gl.drawArrays(gl.TRIANGLES,0,3);window.gpu='err'+gl.getError();window.done=c.toDataURL('image/png');
+</script>

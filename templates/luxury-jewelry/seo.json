@@ -1,0 +1,84 @@
+{
+  "language": "en",
+  "layout": {
+    "colorScheme": "light",
+    "themeColors": [
+      {
+        "color": "#2b0710"
+      }
+    ],
+    "favicon": {
+      "href": "/uploads/<id>-luxury-favicon.svg",
+      "type": "image/svg+xml"
+    },
+    "links": [
+      {
+        "rel": "apple-touch-icon",
+        "href": "/uploads/<id>-luxury-icon-180.png",
+        "sizes": "180x180"
+      }
+    ],
+    "openGraph": {
+      "type": "website",
+      "siteName": "Aldrane",
+      "image": "/uploads/<id>-luxury-share.jpg",
+      "imageAlt": "A gold ring with a cut-corner grey stone in a bordeaux velvet tray"
+    },
+    "twitter": {
+      "card": "summary_large_image"
+    }
+  },
+  "index": {
+    "title": "Aldrane: gold rings, made one at a time",
+    "description": "A small goldsmith's workshop at 12 Sample Street, Your City. Finished pieces and bespoke rings, by appointment. Prices stated openly.",
+    "openGraph": {
+      "title": "Aldrane: gold rings, made one at a time",
+      "description": "A small goldsmith's workshop at 12 Sample Street, Your City. Finished pieces and bespoke rings, by appointment. Prices stated openly."
+    }
+  },
+  "pieces": {
+    "title": "Pieces and prices | Aldrane",
+    "description": "Rings, earrings, necklaces and bracelets in 18k gold, finished and ready to try on. Every price, weight and size is listed.",
+    "openGraph": {
+      "title": "Pieces and prices | Aldrane",
+      "description": "Rings, earrings, necklaces and bracelets in 18k gold, finished and ready to try on. Every price, weight and size is listed."
+    }
+  },
+  "bespoke": {
+    "title": "Bespoke rings, from drawing to wax to gold | Aldrane",
+    "description": "How a bespoke piece is made in five weeks, what a budget of $2,400 to $7,000 gets you, and how old gold can be used again.",
+    "openGraph": {
+      "title": "Bespoke rings, from drawing to wax to gold | Aldrane",
+      "description": "How a bespoke piece is made in five weeks, what a budget of $2,400 to $7,000 gets you, and how old gold can be used again."
+    }
+  },
+  "ring-size": {
+    "title": "Ring size chart in mm, US, UK and EU | Aldrane",
+    "description": "Measure a ring or a strip of paper and read your size: US 3 to 13 with inside diameter in millimetres, UK letters and EU sizes.",
+    "openGraph": {
+      "title": "Ring size chart in mm, US, UK and EU | Aldrane",
+      "description": "Measure a ring or a strip of paper and read your size: US 3 to 13 with inside diameter in millimetres, UK letters and EU sizes."
+    }
+  },
+  "workshop": {
+    "title": "The workshop, the gold and how to care for it | Aldrane",
+    "description": "Three people at one bench. Where the gold and stones come from, and how to look after a piece of jewelry.",
+    "openGraph": {
+      "title": "The workshop, the gold and how to care for it | Aldrane",
+      "description": "Three people at one bench. Where the gold and stones come from, and how to look after a piece of jewelry."
+    }
+  },
+  "appointment": {
+    "title": "Book an appointment | Aldrane",
+    "description": "A free hour at the bench, one visitor at a time. Opening hours, address, what to bring and how to pay.",
+    "openGraph": {
+      "title": "Book an appointment | Aldrane",
+      "description": "A free hour at the bench, one visitor at a time. Opening hours, address, what to bring and how to pay."
+    }
+  },
+  "404": {
+    "title": "Page not found | Aldrane",
+    "description": "This page is not here. See the pieces or go back to the home page.",
+    "robots": "noindex"
+  }
+}
