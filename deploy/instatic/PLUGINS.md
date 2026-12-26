@@ -1,6 +1,6 @@
 # Website plugins: plan
 
-Updated 24 December 2026. An admin uploads a plugin once (Admin, Websites,
+Updated 25 December 2026. An admin uploads a plugin once (Admin, Websites,
 Plugins). Customers then add it from their website's Plugins tab.
 
 ## Rules for every plugin
@@ -16,8 +16,8 @@ Plugins). Customers then add it from their website's Plugins tab.
 | Plugin | State | Next step |
 |---|---|---|
 | Online Store | 1.0.0 on the trial site, 1.2.0 tested locally | Put 1.2.0 on the trial site |
-| **Form Alerts** | Planned | Build first |
-| **Booking** | Planned | Build after Form Alerts |
+| Form Alerts | Built and tested locally | Try it with a real Telegram bot, then put it on the trial site |
+| Booking | 1.0.0 built and tested locally | Try a Midtrans test payment on the trial site |
 | Website Analytics (Umami) | Works, code pasted by hand | Automatic setup, numbers in Fedier |
 | Translation | Works, with AI help | None |
 | Google login | 1.2.0 (setup steps behind an ⓘ) built and tested locally; an older version on the trial site | Move the site to image `1.0.0-fedier.11` (pushed), upload 1.2.0 |
@@ -52,34 +52,25 @@ Not included: an automatic reply to the person who filled in the form.
 
 ## 2. Booking
 
-**One plugin for every kind of booking.** The owner chooses how each thing is booked:
+**Built, 1.0.0, tested locally.** Visitors book a place on a map the owner draws
+(tables, rooms, courts), by time or by night. The tutorial is in the plugin's
+README.
 
-| Type | Visitor picks | For |
-|---|---|---|
-| By time | Date, time, number of people | Restaurant, barbershop, clinic |
-| By night | Check-in and check-out | Hotel room, villa, homestay |
-
-**Payment is optional**, set per service or room:
-
-| Choice | What happens |
+| Choice | How it works |
 |---|---|
-| None | Confirmed at once, or after the owner approves |
-| Down payment | A fixed amount or a percentage now, the rest on site |
-| Full payment | Everything now |
+| Payment, per place | None, a down payment (amount or percentage) or the full price, by the owner's own Midtrans account |
+| Timers | One while the visitor pays, one per place while they are there. The owner starts, extends and ends it |
+| Sign-in | The owner decides whether guests can book |
+| Approval | Per place without a payment: the owner says yes first |
 
-Payment works as in the store, with the owner's own Midtrans account. A slot is
-held while the visitor pays, and opens again if they do not pay in time. Two
-visitors can never take the last place.
+A place is held while the visitor pays, and opens again if they do not pay in
+time. Two visitors can never get the same place.
 
-**The owner sets:** services or rooms, opening hours, closed days, how many fit
-in one slot, time zone, and the wording for visitors.
+**Not included yet:** prices per weekday or season, a PDF invoice, automatic
+refunds, visits without an end time.
 
-**Steps**
-
-1. By time, without payment: free slots, booking list, emails.
-2. Down payment and full payment.
-3. By night: calendar and price per night.
-4. Reminders before the booking.
+**Better with `TRUSTED_PROXY_CIDRS`** (see below): until sites see each visitor's
+real address, all guests share one limit of 60 bookings in ten minutes.
 
 ## 3. Finish what is started
 
@@ -102,8 +93,6 @@ codes, courier prices and sizes belong in the store, not in new plugins.
 
 | Question | Suggestion |
 |---|---|
-| Can rooms (by night) wait until after booking by time? | Yes, unless a hotel or villa is already waiting |
-| Is a down payment returned when a visitor cancels? | The owner writes their own rule, and refunds in Midtrans |
 | Which plugins are paid? | Store, Booking and Translation paid; the rest free |
 | What happens when a paid plugin's time runs out? | Turn it off, keep its data |
 

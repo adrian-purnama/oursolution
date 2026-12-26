@@ -33,6 +33,7 @@ import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import {
   downloadInvoice,
+  domainLineLabel,
   formatDateTime,
   formatMoney,
   periodLabel,
@@ -325,10 +326,7 @@ export default function InvoiceDetail({
       <div
         className={cn(
           'grid gap-5 sm:gap-8',
-          // Embedded (the website wizard) is too narrow for two columns.
-          payHere &&
-            !embedded &&
-            'lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start',
+          payHere && 'lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start',
         )}
       >
         <div className="space-y-4 sm:space-y-5">
@@ -360,7 +358,11 @@ export default function InvoiceDetail({
               ) : (
                 <LoaderCircle className="size-4 animate-spin" aria-hidden />
               )}
-              {payment.grantedAt ? m.invoice_granted() : m.invoice_granting()}
+              {!payment.grantedAt
+                ? m.invoice_granting()
+                : payment.items.every((item) => item.kind === 'email')
+                  ? m.email_invoice_paid()
+                  : m.invoice_granted()}
               {payment.grantedAt ? (
                 <Link
                   to="/profile"
@@ -398,10 +400,7 @@ export default function InvoiceDetail({
         {payHere ? (
           <section
             aria-label={m.invoice_pay_aria()}
-            className={cn(
-              'order-first overflow-hidden rounded-xl border border-[var(--line)] bg-white',
-              !embedded && 'lg:order-none',
-            )}
+            className="order-first overflow-hidden rounded-xl border border-[var(--line)] bg-white lg:order-none"
           >
             <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
               <p className="text-sm font-medium text-[var(--ink)]">
@@ -493,9 +492,15 @@ function ItemsTable({ payment }: { payment: Payment }) {
                 <p className="font-medium">{item.name}</p>
                 {item.kind === 'custom' ? null : (
                   <p className="text-xs text-[var(--muted)]">
-                    {item.kind === 'oneTime'
-                      ? m.product_kind_onetime()
-                      : periodLabel(item.quantity, item.durationDays)}
+                    {item.kind === 'domain'
+                      ? domainLineLabel(item.quantity)
+                      : item.kind === 'email'
+                        ? item.months === 1
+                          ? m.email_line_kind_month()
+                          : m.email_line_kind()
+                        : item.kind === 'oneTime'
+                          ? m.product_kind_onetime()
+                          : periodLabel(item.quantity, item.durationDays)}
                   </p>
                 )}
                 {item.quantity > 1 ? (

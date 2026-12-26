@@ -60,7 +60,7 @@ function useTemplateActions({ deployment, onChanged }: Props) {
 
   return {
     busy,
-    addTemplate: (templateId: string, target: 'branch' | 'main') =>
+    addTemplate: (templateId: string | null, target: 'branch' | 'main') =>
       run(() => addTemplateToWebsite(productId, slot, templateId, target)),
     startBlank: () => run(() => setWebsiteTemplate(productId, slot, null)),
   }
@@ -122,7 +122,8 @@ export function FailedTemplateNotice({ deployment, onChanged }: Props) {
 function LatestUse({ deployment }: { deployment: Deployment }) {
   const run = deployment.runs.find((item) => item.template)
   if (!run?.template) return null
-  const { name, branchName, target, problem } = run.template
+  const { id, branchName, target, problem } = run.template
+  const name = id === null ? m.website_template_blank() : run.template.name
   const host = deployment.hosts[0]
 
   if (run.status === 'running') {
@@ -189,10 +190,11 @@ function LatestUse({ deployment }: { deployment: Deployment }) {
   )
 }
 
-/** The website page's Templates section: use one in a branch, or buy one. */
+/** The website page's Templates section: use one or a blank site in a
+ * branch, or buy one. */
 export default function WebsiteTemplates({ deployment, onChanged }: Props) {
   const { busy, addTemplate } = useTemplateActions({ deployment, onChanged })
-  const [asking, setAsking] = useState<GalleryTemplate | null>(null)
+  const [asking, setAsking] = useState<GalleryTemplate | 'blank' | null>(null)
   const running = deployment.state === 'running'
   const { template } = deployment
 
@@ -226,6 +228,18 @@ export default function WebsiteTemplates({ deployment, onChanged }: Props) {
     )
   }
 
+  const useButton = (item: GalleryTemplate | 'blank') => (
+    <Button
+      type="button"
+      size="sm"
+      disabled={busy || !running}
+      onClick={() => setAsking(item)}
+    >
+      <GitBranch aria-hidden />
+      {m.website_template_use()}
+    </Button>
+  )
+
   return (
     <section className="space-y-5">
       <div className="space-y-1">
@@ -244,17 +258,10 @@ export default function WebsiteTemplates({ deployment, onChanged }: Props) {
 
       <TemplateGallery
         ownedFirst
+        blankAction={useButton('blank')}
         action={(item) =>
           item.owned ? (
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy || !running}
-              onClick={() => setAsking(item)}
-            >
-              <GitBranch aria-hidden />
-              {m.website_template_use()}
-            </Button>
+            useButton(item)
           ) : (
             <Button
               asChild
@@ -283,10 +290,14 @@ export default function WebsiteTemplates({ deployment, onChanged }: Props) {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {m.website_template_use_title({ name: asking?.name ?? '' })}
+              {asking === 'blank'
+                ? m.website_template_blank_title()
+                : m.website_template_use_title({ name: asking?.name ?? '' })}
             </DialogTitle>
             <DialogDescription>
-              {m.website_template_use_body()}
+              {asking === 'blank'
+                ? m.website_template_blank_use_body()
+                : m.website_template_use_body()}
             </DialogDescription>
           </DialogHeader>
           <p className="text-sm">{m.website_template_use_merge()}</p>
@@ -303,7 +314,10 @@ export default function WebsiteTemplates({ deployment, onChanged }: Props) {
               disabled={busy}
               onClick={() => {
                 if (!asking) return
-                void addTemplate(asking.id, 'branch').then((started) => {
+                void addTemplate(
+                  asking === 'blank' ? null : asking.id,
+                  'branch',
+                ).then((started) => {
                   if (started) setAsking(null)
                 })
               }}

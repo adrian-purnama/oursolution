@@ -12,7 +12,7 @@ import {
   type ComposeIssueSeverity,
 } from "./dockerCompose";
 import { mountVariables } from "./deploymentFolders";
-import { MAX_SLOTS } from "./slot";
+import { defaultAddressOf, MAX_SLOTS } from "./slot";
 
 /**
  * Set for every deployment, and usable in the compose file, the name,
@@ -20,11 +20,15 @@ import { MAX_SLOTS } from "./slot";
  * DEPLOY_DOMAIN); SECRET is this customer's deployment's own secret (see
  * `deploymentSecret`); SITE is USERNAME for a customer's first website and
  * "USERNAME-2", "-3"… for the next (see utils/slot), and USERNAME for any
- * other product; the rest come from the customer's account.
+ * other product; ADDRESS is a website's subdomain, "web-SITE" until the
+ * customer chooses one, and only websites have it; the rest come from the
+ * customer's account.
  */
 export const BUILT_IN_VARIABLES = [
   "USERNAME",
   "SITE",
+  "ADDRESS",
+  "ORIGINS",
   "EMAIL",
   "USER_ID",
   "DOMAIN",
@@ -158,6 +162,11 @@ export function resolveDeployment(
   customerValues: Readonly<Record<string, string>>,
 ): ResolvedDeployment {
   const env: Record<string, string> = { ...builtIns };
+  // Only websites have one: other products' .env stays as it was.
+  if (!builtIns.ADDRESS) {
+    delete env.ADDRESS;
+    delete env.ORIGINS;
+  }
   // What names and hosts may use: nothing the customer can change.
   const fixed: Record<string, string> = { ...builtIns };
   for (const variable of deployment.variables) {
@@ -171,14 +180,22 @@ export function resolveDeployment(
       fixed[variable.key] = byAdmin;
     }
   }
+  const domains = deployment.domains.map((domain) => ({
+    serviceName: domain.serviceName,
+    host: `${renderTemplate((domain.subdomain ?? "").trim(), fixed)}.${builtIns.DOMAIN}`,
+    port: domain.port,
+  }));
+  // A website on its customer's own domain also opens on its free address.
+  const [main] = domains;
+  if (main) {
+    for (const origin of builtIns.ORIGINS.split(",").slice(1)) {
+      domains.push({ ...main, host: new URL(origin).host });
+    }
+  }
   return {
     name: renderTemplate(deployment.name.trim(), fixed),
     env,
-    domains: deployment.domains.map((domain) => ({
-      serviceName: domain.serviceName,
-      host: `${renderTemplate((domain.subdomain ?? "").trim(), fixed)}.${builtIns.DOMAIN}`,
-      port: domain.port,
-    })),
+    domains,
   };
 }
 
@@ -347,6 +364,8 @@ export function checkDeployment(
   const sampleA: Record<BuiltInVariable, string> = {
     USERNAME: "janedoe42",
     SITE: "janedoe42",
+    ADDRESS: defaultAddressOf("janedoe42"),
+    ORIGINS: `https://${defaultAddressOf("janedoe42")}.${domain}`,
     EMAIL: "jane.doe42@example.com",
     USER_ID: "000000000000000000000001",
     DOMAIN: domain,
@@ -356,6 +375,10 @@ export function checkDeployment(
     USERNAME: "x".repeat(MAX_USERNAME_LENGTH),
     // The longest a website's name gets: its username and its number.
     SITE: `${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`,
+    ADDRESS: defaultAddressOf(
+      `${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`,
+    ),
+    ORIGINS: `https://${defaultAddressOf(`${"x".repeat(MAX_USERNAME_LENGTH)}-${MAX_SLOTS}`)}.${domain}`,
     EMAIL: `${"x".repeat(MAX_USERNAME_LENGTH)}@example.com`,
     USER_ID: "000000000000000000000002",
     DOMAIN: domain,

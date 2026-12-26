@@ -30,5 +30,14 @@ export const credentialRateLimit = limiter(20);
  * (deployment.rules.ts); this only keeps a script from hammering the route.
  */
 export const deploymentRateLimit = limiter(60);
+/**
+ * Checking website addresses while typing, each of which may ask
+ * Cloudflare. Its own count, so typing never uses up changes.
+ */
+export const addressCheckRateLimit = limiter(150);
+/** Searching domain names, each of which may ask Hostinger (90 a minute). */
+export const domainSearchRateLimit = limiter(60);
+/** Changes to email and mailboxes, each of which asks Faivelo. */
+export const emailRateLimit = limiter(60);
 /** Redeeming codes: low, so codes cannot be found by trying many. */
 export const redeemRateLimit = limiter(10);

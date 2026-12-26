@@ -12,6 +12,8 @@ type CheckoutSearch = {
   renew?: boolean
   /** A website product: which of the user's websites to extend. */
   slot?: number
+  /** A domain chosen for a website, to buy alone. */
+  domainId?: string
 }
 
 export const Route = createFileRoute('/_authenticated/checkout/')({
@@ -29,6 +31,13 @@ export const Route = createFileRoute('/_authenticated/checkout/')({
       /^[A-Za-z0-9_-]{1,40}$/.test(search.variantId)
         ? search.variantId
         : undefined
+    if (
+      !productId &&
+      typeof search.domainId === 'string' &&
+      /^[0-9a-f]{24}$/i.test(search.domainId)
+    ) {
+      return { domainId: search.domainId }
+    }
     return productId
       ? {
           productId,
@@ -43,11 +52,12 @@ export const Route = createFileRoute('/_authenticated/checkout/')({
 })
 
 function CheckoutPage() {
-  const { productId, quantity, variantId, renew, slot } = Route.useSearch()
+  const { productId, quantity, variantId, renew, slot, domainId } =
+    Route.useSearch()
   return (
     <main className="mx-auto mt-0 mb-8 w-full sm:mb-12 max-w-5xl px-4 py-6 text-[var(--ink)] sm:mt-12 sm:px-6 sm:py-10">
       <h1 className="mb-8 text-2xl font-medium">
-        {productId ? 'Checkout' : 'Basket'}
+        {productId || domainId ? 'Checkout' : 'Basket'}
       </h1>
       <CheckoutForm
         productId={productId}
@@ -55,6 +65,7 @@ function CheckoutPage() {
         variantId={variantId}
         renew={renew}
         slot={slot}
+        domainId={domainId}
       />
     </main>
   )

@@ -17,6 +17,7 @@ import { Route as ContactRouteImport } from './routes/contact'
 import { Route as PricingRouteImport } from './routes/pricing'
 import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SendingRulesRouteImport } from './routes/sending-rules'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
@@ -96,6 +97,11 @@ const PrivacyRoute = PrivacyRouteImport.update({
 const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
   id: '/robots.txt',
   path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SendingRulesRoute = SendingRulesRouteImport.update({
+  id: '/sending-rules',
+  path: '/sending-rules',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
@@ -331,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -380,6 +387,7 @@ export interface FileRoutesByTo {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
@@ -433,6 +441,7 @@ export interface FileRoutesById {
   '/pricing': typeof PricingRoute
   '/privacy': typeof PrivacyRoute
   '/robots.txt': typeof RobotsDottxtRoute
+  '/sending-rules': typeof SendingRulesRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/terms': typeof TermsRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
@@ -485,6 +494,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/forgot-password'
@@ -586,6 +597,7 @@ export interface FileRouteTypes {
     | '/pricing'
     | '/privacy'
     | '/robots.txt'
+    | '/sending-rules'
     | '/sitemap.xml'
     | '/terms'
     | '/_auth/forgot-password'
@@ -639,6 +651,7 @@ export interface RootRouteChildren {
   PricingRoute: typeof PricingRoute
   PrivacyRoute: typeof PrivacyRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SendingRulesRoute: typeof SendingRulesRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TermsRoute: typeof TermsRoute
   DemoSlugRoute: typeof DemoSlugRoute
@@ -705,6 +718,13 @@ declare module '@tanstack/react-router' {
       path: '/robots.txt'
       fullPath: '/robots.txt'
       preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sending-rules': {
+      id: '/sending-rules'
+      path: '/sending-rules'
+      fullPath: '/sending-rules'
+      preLoaderRoute: typeof SendingRulesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/sitemap.xml': {
@@ -1114,6 +1134,7 @@ const rootRouteChildren: RootRouteChildren = {
   PricingRoute: PricingRoute,
   PrivacyRoute: PrivacyRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
+  SendingRulesRoute: SendingRulesRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TermsRoute: TermsRoute,
   DemoSlugRoute: DemoSlugRoute,

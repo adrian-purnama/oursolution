@@ -15,6 +15,7 @@ import type {
   ServiceStatusOutDto,
   SetWebsiteTemplateOutDto,
   UseTemplateInDto,
+  WebsiteAddressCheckOutDto,
   VariantRefOutDto,
   WebsiteStatusDto,
 } from "../../dto/deployment.dto";
@@ -92,6 +93,7 @@ import {
   toProductSummary,
 } from "../product/product.service";
 import {
+  defaultAddressOf,
   FIRST_SLOT,
   firstFreeSlot,
   siteNameOf,
@@ -99,12 +101,26 @@ import {
   slotOf,
   type Slot,
 } from "../../utils/slot";
-import { websiteSetupProblem } from "../../validation/product";
+import {
+  hasChosenAddress,
+  websiteSetupProblem,
+} from "../../validation/product";
+import {
+  nextAddressChange,
+  normalizeAddress,
+} from "../../utils/websiteAddress";
 import { purchaseService } from "../purchase/purchase.service";
 import {
   paidInvoicesForWebsite,
   paymentService,
 } from "../payment/payment.service";
+import {
+  ADDRESS_PROBLEM_MESSAGES,
+  addressBlocker,
+  claimAddress,
+  freeAddressesOf,
+  releaseAddress,
+} from "./websiteAddress";
 import { neverTurnedOn } from "./websiteName";
 import {
   deploymentFor,
@@ -118,8 +134,12 @@ import {
   instaticSiteUrl,
   type InstaticInvitation,
 } from "../siteSetup/instaticSite";
+import { BLANK_SITE_NAME, blankSiteBundle } from "../siteSetup/blankSite";
 import { websiteTemplateService } from "../websiteTemplate/websiteTemplate.service";
 import { templateBranchName, templateProblemFor } from "./deployment.templates";
+import { splitDomain } from "../domain/domain.rules";
+import { forgetChosenDomain } from "../domain/domain.orders";
+import { dropEmailOrder } from "../email/email.orders";
 import { publicFetch } from "../siteSetup/publicFetch";
 import { uptimeKumaService } from "../uptimeKuma/uptimeKuma.service";
 import {
@@ -258,20 +278,41 @@ function valuesOf(deployment: DeploymentDoc | null): Record<string, string> {
   );
 }
 
-/** The built-in variables of one deployment: `slot` tells websites apart. */
+/**
+ * The built-in variables of one deployment: `slot` tells websites apart,
+ * and `deployment` has the address its customer chose. On a domain of its
+ * own, "kopisenja.my.id" is ADDRESS "kopisenja" on DOMAIN "my.id", so
+ * ${ADDRESS}.${DOMAIN} is always the website's real address. ${ORIGINS} is
+ * every address it opens on, that one first: on their own domain, the free
+ * one keeps working too.
+ */
 function builtInsFor(
   user: UserDoc,
   username: string,
-  productId: string,
-  slot: Slot = FIRST_SLOT,
+  product: ProductDoc,
+  slot: Slot,
+  deployment: Pick<DeploymentInterface, "address" | "customDomain"> | null,
 ): Record<BuiltInVariable, string> {
+  const site = siteNameOf(username, slot);
+  const own =
+    isWebsite(product) && deployment?.customDomain
+      ? splitDomain(deployment.customDomain)
+      : null;
+  const free = `${deployment?.address ?? defaultAddressOf(site)}.${env.deployDomain ?? ""}`;
+  const hosts = own ? [`${own.label}.${own.ending}`, free] : [free];
   return {
     USERNAME: username,
-    SITE: siteNameOf(username, slot),
+    SITE: site,
+    ADDRESS: isWebsite(product)
+      ? (own?.label ?? deployment?.address ?? defaultAddressOf(site))
+      : "",
+    ORIGINS: isWebsite(product)
+      ? hosts.map((host) => `https://${host}`).join(",")
+      : "",
     EMAIL: user.email,
     USER_ID: user.id,
-    DOMAIN: env.deployDomain ?? "",
-    SECRET: deploymentSecret(env.deploySecret, user.id, productId, slot),
+    DOMAIN: own?.ending ?? env.deployDomain ?? "",
+    SECRET: deploymentSecret(env.deploySecret, user.id, product.id, slot),
   };
 }
 
@@ -329,8 +370,9 @@ function updateOf(
   const builtIns = builtInsFor(
     user,
     user.deployUsername ?? usernameFromEmail(user.email),
-    product.id,
+    product,
     slotOf(deployment.slot),
+    deployment,
   );
   const expected = fingerprintOf(
     composeFileOf(overridesOf(deployment), variantCompose),
@@ -392,6 +434,8 @@ function instaticSiteOf(
 const NOBODY = {
   USERNAME: "-",
   SITE: "-",
+  ADDRESS: "-",
+  ORIGINS: "-",
   EMAIL: "-@-",
   USER_ID: "-",
   SECRET: "-",
@@ -437,7 +481,7 @@ function toRunOut(run: RunDoc, view: DeploymentView): DeploymentRunOutDto {
     commandLabel: run.command?.label ?? null,
     template: run.template
       ? {
-          id: String(run.template.productId),
+          id: run.template.productId ? String(run.template.productId) : null,
           name: run.template.name,
           target: run.template.target,
           branchName: run.template.branchName,
@@ -684,8 +728,9 @@ export class DeploymentService {
       ? builtInsFor(
           user,
           user.deployUsername ?? usernameFromEmail(user.email),
-          productId,
+          product,
           slot,
+          deployment,
         )
       : null;
     const replaced: { key: string; before: string; after: string }[] = [];
@@ -1216,11 +1261,15 @@ export class DeploymentService {
         DeploymentRunModel.exists({ deploymentId: record._id }),
       ]);
       if (timed.includes(slot) || turnedOn) continue;
-      await DeploymentModel.deleteOne({
+      if (!(await this.dropEmailOrder(record._id))) continue;
+      const { deletedCount } = await DeploymentModel.deleteOne({
         _id: record._id,
         state: "notDeployed",
         dokploy: null,
       }).exec();
+      if (deletedCount === 0) continue;
+      await freeAddressesOf(record._id);
+      await forgetChosenDomain(record._id);
       deleted++;
       logger.info(
         `Deleted website draft ${slot} of user ${userId}: unpaid for ${WEBSITE_DRAFT_DAYS} days`,
@@ -1265,22 +1314,281 @@ export class DeploymentService {
         409,
       );
     }
+    if (!(await this.dropEmailOrder(record._id))) {
+      throw new UserError(
+        "Email on this website is already paid for, so it can't be cancelled. Contact us about a refund",
+        409,
+      );
+    }
     const cancelledInvoices = await paymentService.cancelForWebsite(
       userId,
       productId,
       slot,
     );
-    await DeploymentModel.deleteOne({
+    const { deletedCount } = await DeploymentModel.deleteOne({
       _id: record._id,
       state: "notDeployed",
       dokploy: null,
     }).exec();
+    if (deletedCount > 0) {
+      await freeAddressesOf(record._id);
+      await forgetChosenDomain(record._id);
+    }
     logger.info(
       `Website draft ${slot} of user ${userId} cancelled (${cancelledInvoices.length} unpaid invoices cancelled)`,
       SOURCE,
       "cancelWebsiteDraft",
     );
     return { cancelledInvoices };
+  }
+
+  private dropEmailOrder(deploymentId: Types.ObjectId): Promise<boolean> {
+    return dropEmailOrder(deploymentId, (userId, emailId) =>
+      paymentService.cancelForEmail(userId, emailId),
+    );
+  }
+
+  /** A website whose address can change, and what it is by default. */
+  private async addressedWebsite(
+    userId: string,
+    productId: string,
+    slot: Slot,
+  ) {
+    const [product, user] = await Promise.all([
+      this.loadProduct(productId),
+      this.loadUser(userId),
+    ]);
+    if (!isWebsite(product)) {
+      throw new UserError("This product is not a website", 400);
+    }
+    const record = await DeploymentModel.findOne({
+      userId,
+      productId,
+      ...slotFilter(slot),
+    }).exec();
+    if (!record) throw new UserError("Website not found", 404);
+    const settings = await this.settingsFor(userId, product, slot);
+    if (record.customDomain) {
+      throw new UserError(
+        `This website runs on ${record.customDomain}, so its free address can't be changed`,
+        409,
+      );
+    }
+    if (!hasChosenAddress(settings)) {
+      throw new UserError("Website addresses can't be changed right now", 409);
+    }
+    const username = await this.ensureUsername(user);
+    return {
+      product,
+      record,
+      settings,
+      byDefault: defaultAddressOf(siteNameOf(username, slot)),
+      owner: { userId: record.userId, deploymentId: record._id },
+    };
+  }
+
+  /** Whether a website could have `raw` as its address, and if not, why. */
+  async checkWebsiteAddress(
+    userId: string,
+    productId: string,
+    raw: string,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<WebsiteAddressCheckOutDto> {
+    const { byDefault, owner } = await this.addressedWebsite(
+      userId,
+      productId,
+      slot,
+    );
+    const name = normalizeAddress(raw);
+    const problem =
+      name === byDefault ? null : await addressBlocker(name, owner);
+    return { name, available: problem === null, problem };
+  }
+
+  /**
+   * Changes a website's address; null, or its default, goes back to the
+   * default. Free until the website is first turned on. After that a
+   * customer changes it once per ADDRESS_COOLDOWN_MS (admins any time), and
+   * the address it leaves is held for them for ADDRESS_HOLD_MS.
+   *
+   * A running website is redeployed at once: the site must know its own
+   * address, and Dokploy and Cloudflare must route it. One that is off gets
+   * the address when it is turned on.
+   */
+  async changeWebsiteAddress(
+    userId: string,
+    productId: string,
+    raw: string | null,
+    startedBy: string,
+    view: DeploymentView,
+    slot: Slot = FIRST_SLOT,
+  ): Promise<DeploymentOutDto> {
+    const { product, record, settings, byDefault, owner } =
+      await this.addressedWebsite(userId, productId, slot);
+    const wanted = raw === null ? byDefault : normalizeAddress(raw);
+    const address = wanted === byDefault ? null : wanted;
+    if (address === record.address) {
+      return this.get(userId, productId, view, slot);
+    }
+
+    const now = new Date();
+    const isNew = await neverTurnedOn(record);
+    if (BUSY_STATES.includes(record.state)) {
+      throw new DeploymentBusyError(
+        "Something is already in progress. Wait for it to finish",
+      );
+    }
+    if (!isNew && view === "customer") {
+      const next = nextAddressChange(record.addressChangedAt, now);
+      if (next) {
+        throw new UserError(
+          `The address can change once a day. You can change it again after ${next.toISOString()}`,
+          429,
+        );
+      }
+    }
+    const running = record.state === "running";
+    if (running) {
+      if (
+        !(await entitlementService.canRunService(userId, productId, now, slot))
+      ) {
+        throw new UserError(
+          "The subscription is not active. Renew it to change the address",
+          409,
+        );
+      }
+      if (!product.deployment) {
+        throw new Error("This product has nothing to deploy");
+      }
+      this.assertFilled(settings?.variables ?? [], record);
+      if (view === "customer") {
+        await this.assertWithinLimits(record, "redeploy", startedBy);
+      }
+    }
+    if (address) {
+      const problem = await addressBlocker(address, owner, now);
+      if (problem) {
+        throw new UserError(
+          ADDRESS_PROBLEM_MESSAGES[problem],
+          problem === "taken" ? 409 : 400,
+        );
+      }
+    }
+
+    const undoClaim = address ? await claimAddress(address, owner, now) : null;
+    const before = {
+      address: record.address,
+      addressChangedAt: record.addressChangedAt,
+    };
+    // An admin's change does not use up the customer's one.
+    const changedAt = isNew || view === "admin" ? before.addressChangedAt : now;
+    const changed = await DeploymentModel.findOneAndUpdate(
+      // Not turned on, off or changed by another tab meanwhile.
+      { _id: record._id, state: record.state, ...before },
+      { $set: { address, addressChangedAt: changedAt } },
+      { new: true },
+    ).exec();
+    if (!changed) {
+      await undoClaim?.();
+      throw new UserError(
+        "This website just changed: load the page again, then choose",
+        409,
+      );
+    }
+    if (running) {
+      try {
+        await this.launch(changed, "redeploy", startedBy);
+      } catch (error) {
+        // Nothing was started: the website keeps the address it has.
+        await DeploymentModel.updateOne(
+          { _id: record._id, address },
+          { $set: before },
+        ).exec();
+        await undoClaim?.();
+        throw error;
+      }
+    }
+    if (before.address) {
+      await releaseAddress(before.address, record._id, !isNew, now);
+    }
+    logger.info(
+      `Deployment ${record.id}: address ${before.address ?? byDefault} changed to ${wanted} by ${view} ${startedBy}`,
+      SOURCE,
+      "changeWebsiteAddress",
+    );
+    return this.get(userId, productId, view, slot);
+  }
+
+  /**
+   * Websites being redeployed onto another domain: the customer hears of the
+   * domain itself (see modules/domain), not of a change of variant.
+   */
+  private readonly movingToDomain = new Set<string>();
+
+  /**
+   * Moves a website to its customer's own domain; null goes back to its
+   * address on ours. A running one is redeployed at once, as for a change of
+   * address; any other gets it when it is turned on. Throws, changing
+   * nothing, while something else is in progress.
+   */
+  async moveToDomain(
+    deploymentId: Types.ObjectId,
+    customDomain: string | null,
+  ): Promise<void> {
+    const record = await DeploymentModel.findById(deploymentId).exec();
+    if (!record) throw new UserError("Website not found", 404);
+    const before = record.customDomain ?? null;
+    if (before === customDomain) return;
+    const userId = String(record.userId);
+    const productId = String(record.productId);
+    const slot = slotOf(record.slot);
+    const product = await this.loadProduct(productId);
+    const settings = await this.settingsFor(userId, product, slot);
+    if (!isWebsite(product) || !hasChosenAddress(settings)) {
+      throw new UserError(
+        "The website product's subdomain must be ${ADDRESS} to use customers' own domains",
+        409,
+      );
+    }
+    const changed = BUSY_STATES.includes(record.state)
+      ? null
+      : await DeploymentModel.findOneAndUpdate(
+          { _id: record._id, state: record.state, customDomain: before },
+          { $set: { customDomain } },
+          { new: true },
+        ).exec();
+    if (!changed) {
+      throw new DeploymentBusyError(
+        "Something is already in progress on the website. Wait for it to finish",
+      );
+    }
+    if (
+      changed.state === "running" &&
+      (await entitlementService.canRunService(
+        userId,
+        productId,
+        new Date(),
+        slot,
+      ))
+    ) {
+      try {
+        this.movingToDomain.add(record.id as string);
+        await this.launch(changed, "redeploy", null);
+      } catch (error) {
+        // Nothing was started: the website stays where it is.
+        this.movingToDomain.delete(record.id as string);
+        await DeploymentModel.updateOne(
+          { _id: record._id, customDomain },
+          { $set: { customDomain: before } },
+        ).exec();
+        throw error;
+      }
+    }
+    logger.info(
+      `Deployment ${record.id}: moving to ${customDomain ?? "its address on our domain"}`,
+      SOURCE,
+      "moveToDomain",
+    );
   }
 
   /** A website that is running: its record's id and its Manager API. */
@@ -1332,8 +1640,9 @@ export class DeploymentService {
       builtInsFor(
         user,
         user.deployUsername,
-        product.id,
+        product,
         slotOf(deployment.slot),
+        deployment,
       ),
       deployment,
     );
@@ -1564,7 +1873,7 @@ export class DeploymentService {
   /**
    * Puts a template the customer owns on their running website, in the
    * background: into a new branch, or into the site itself while it is
-   * still empty.
+   * still empty. Without a template it is a blank site, always in a branch.
    */
   async useTemplate(
     userId: string,
@@ -1573,7 +1882,10 @@ export class DeploymentService {
     startedBy: string,
     slot: Slot = FIRST_SLOT,
   ): Promise<DeploymentOutDto> {
-    const template = await websiteTemplateService.usable(userId, templateId);
+    const template = templateId
+      ? await websiteTemplateService.usable(userId, templateId)
+      : null;
+    const name = template?.name ?? BLANK_SITE_NAME;
     const { deployment } = await this.runningWebsite(userId, productId, slot);
     if (
       !(await entitlementService.canRunService(
@@ -1589,6 +1901,9 @@ export class DeploymentService {
 
     let applyId: string = randomUUID();
     if (target === "main") {
+      if (!template) {
+        throw new UserError("A blank site can only go into a branch");
+      }
       // Trying the wizard's choice again keeps its id, so a try that did
       // work is not made twice.
       const before = deployment.template;
@@ -1610,14 +1925,12 @@ export class DeploymentService {
     }
     await this.launch(deployment, "template", startedBy, {
       template: {
-        productId: template._id,
-        name: template.name,
+        productId: template?._id ?? null,
+        name,
         target,
         applyId,
         branchName:
-          target === "branch"
-            ? templateBranchName(template.name, new Date())
-            : null,
+          target === "branch" ? templateBranchName(name, new Date()) : null,
         problem: null,
       },
     });
@@ -2092,8 +2405,9 @@ export class DeploymentService {
               builtInsFor(
                 user,
                 user.deployUsername ?? usernameFromEmail(user.email),
-                product.id,
+                product,
                 slotOf(record.slot),
+                record,
               ),
               valuesOf(record),
             ).domains.map(({ host }) => host)
@@ -2602,7 +2916,7 @@ export class DeploymentService {
     const username = await this.ensureUsername(user);
     const resolved = effectiveOf(
       settings,
-      builtInsFor(user, username, product.id, slot),
+      builtInsFor(user, username, product, slot, deployment),
       deployment,
     );
     context.resolved = resolved;
@@ -2687,8 +3001,9 @@ export class DeploymentService {
       builtInsFor(
         user,
         user.deployUsername,
-        product.id,
+        product,
         slotOf(deployment.slot),
+        deployment,
       ),
       deployment,
     );
@@ -2872,17 +3187,23 @@ export class DeploymentService {
     ).exec();
   }
 
-  /** Puts an owned template on the running website, as the run says. */
+  /** The site export to put on: a template still owned, or the blank site. */
+  private async bundleOf(userId: string, use: TemplateUse): Promise<Buffer> {
+    if (!use.productId) return blankSiteBundle();
+    const templateId = String(use.productId);
+    await websiteTemplateService.usable(userId, templateId);
+    return productService.readTemplateFile(templateId);
+  }
+
+  /** Puts a template or a blank site on the website, as the run says. */
   private async stepUseTemplate(context: RunContext): Promise<void> {
     const { run, deployment, product, user } = context;
     const use = run.template;
     if (!use) throw new Error("The run does not say which template");
     try {
       const { site } = this.siteOf(deployment, product, user);
-      const templateId = String(use.productId);
-      await websiteTemplateService.usable(user.id as string, templateId);
       const result = await site.applyTemplate(
-        await productService.readTemplateFile(templateId),
+        await this.bundleOf(user.id as string, use),
         { applyId: use.applyId, branchName: use.branchName },
       );
       use.branchName = result.branch?.name ?? null;
@@ -3039,8 +3360,9 @@ export class DeploymentService {
         builtInsFor(
           owner,
           owner.deployUsername ?? usernameFromEmail(owner.email),
-          product.id,
+          product,
           slotOf(other.slot),
+          other,
         ),
         other,
       );
@@ -3273,8 +3595,13 @@ export class DeploymentService {
     productName?: string,
     variantName?: string,
   ): Promise<void> {
-    const messages =
-      run.action === "redeploy" && run.startedBy === null
+    const moved =
+      run.action === "redeploy" &&
+      this.movingToDomain.delete(String(run.deploymentId));
+    if (moved && succeeded) return;
+    const messages = moved
+      ? OWNER_MESSAGES.restart
+      : run.action === "redeploy" && run.startedBy === null
         ? {
             ...VARIANT_MESSAGES,
             done: (name: string) =>
@@ -3465,12 +3792,12 @@ export class DeploymentService {
     const resolved = config
       ? resolveDeployment(
           config,
-          builtInsFor(user, username, product.id, slot),
+          builtInsFor(user, username, product, slot, deployment),
           valuesOf(deployment),
         )
       : null;
 
-    const builtIns = builtInsFor(user, username, product.id, slot);
+    const builtIns = builtInsFor(user, username, product, slot, deployment);
     // Customers see what really runs, an admin's overrides included; the
     // product's visibility decides whether they may change it. Admins edit
     // the customer's own values here and the overrides in their section.
@@ -3541,7 +3868,7 @@ export class DeploymentService {
           config,
           effectiveOf(
             config,
-            builtInsFor(user, username, product.id, slot),
+            builtInsFor(user, username, product, slot, deployment),
             deployment,
           ),
           composeFileOf(overrides, config.composeFile),
@@ -3566,6 +3893,19 @@ export class DeploymentService {
               !deployment?.dokploy &&
               state === "notDeployed" &&
               runs.length === 0,
+            address:
+              deployment?.address ??
+              defaultAddressOf(siteNameOf(username, slot)),
+            defaultAddress: defaultAddressOf(siteNameOf(username, slot)),
+            domain: env.deployDomain ?? "",
+            customDomain: deployment?.customDomain ?? null,
+            canChooseAddress:
+              deployment !== null &&
+              !deployment.customDomain &&
+              hasChosenAddress(config),
+            nextAddressChangeAt:
+              nextAddressChange(deployment?.addressChangedAt)?.toISOString() ??
+              null,
           }
         : null,
       template: await this.templateOut(deployment, entitled),
@@ -3578,7 +3918,7 @@ export class DeploymentService {
         running && env.deployDomain
           ? resolveDeployment(
               running,
-              builtInsFor(user, username, product.id, slot),
+              builtInsFor(user, username, product, slot, deployment),
               valuesOf(deployment),
             ).domains.map(({ host }) => host)
           : (deployment?.routedHosts ?? []),

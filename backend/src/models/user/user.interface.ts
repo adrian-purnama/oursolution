@@ -9,6 +9,17 @@ export type BillingRegion = (typeof BILLING_REGIONS)[number];
 export const USER_ROLES = ["user", "admin"] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+/** Where someone lives, as registrars ask it. Personal data: never logged. */
+export interface PostalAddress {
+  /** Street and number. */
+  address: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  /** Two letters, e.g. "ID". */
+  country: string;
+}
+
 export interface UserInterface {
   email: string;
   /** Missing for an account made with Google that never set a password. */
@@ -39,6 +50,8 @@ export interface UserInterface {
   fullName?: string | null;
   /** Their phone number in E.164, e.g. "+6281234567890". Never logged. */
   phone?: string | null;
+  /** Filled in when they buy a domain. Missing until given. */
+  address?: PostalAddress | null;
   createdAt?: Date;
   updatedAt?: Date;
 }

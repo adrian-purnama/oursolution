@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { deploymentRateLimit, otpRateLimit } from "../../middleware/rateLimit";
+import {
+  addressCheckRateLimit,
+  deploymentRateLimit,
+  otpRateLimit,
+} from "../../middleware/rateLimit";
 import { requireUser } from "../../middleware/requireUser";
 import { WebsitePluginController } from "../websitePlugin/websitePlugin.controller";
 import { DeploymentController } from "./deployment.controller";
@@ -52,6 +56,17 @@ router.post(
   // Mints a credential, so as tight as one-time codes.
   otpRateLimit,
   deploymentController.websitePasswordReset,
+);
+// The subdomain the customer chooses for a website.
+router.get(
+  "/:productId/address-check",
+  addressCheckRateLimit,
+  deploymentController.checkAddress,
+);
+router.put(
+  "/:productId/address",
+  deploymentRateLimit,
+  deploymentController.changeAddress,
 );
 // The template a new website starts with.
 router.put(

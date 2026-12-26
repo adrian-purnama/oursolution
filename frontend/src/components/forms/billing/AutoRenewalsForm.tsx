@@ -404,7 +404,7 @@ function renewalKey(item: SubscriptionRenewal): string {
 
 /** The product's name, and the website's for a website. */
 function renewalName(item: SubscriptionRenewal): string {
-  return item.site ? `${item.name} · web-${item.site.name}` : item.name
+  return item.site ? `${item.name} · ${item.site.name}` : item.name
 }
 
 /** Checkout search for extending this website, if it is one. */

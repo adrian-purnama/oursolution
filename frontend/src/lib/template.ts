@@ -81,12 +81,12 @@ export function setWebsiteTemplate(
 
 /**
  * Puts an owned template on a running website: in a new branch, or on the
- * site itself while it is still empty.
+ * site itself while it is still empty. Null is a blank site, for a branch.
  */
 export function addTemplateToWebsite(
   productId: string,
   slot: number,
-  templateId: string,
+  templateId: string | null,
   target: 'branch' | 'main',
 ): Promise<ApiResponse<Deployment>> {
   return apiFetch<Deployment>(

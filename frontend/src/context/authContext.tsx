@@ -8,6 +8,7 @@ import {
 } from 'react'
 import type { ReactNode } from 'react'
 import type { UserRole } from '#/lib/adminUser'
+import type { PostalAddress } from '#/lib/address'
 import type { ApiResponseDto } from '#/lib/api'
 import { API_BASE_URL, TOKEN_STORAGE_KEY } from '#/lib/config'
 import type { ProductSummary } from '#/lib/product'
@@ -23,6 +24,8 @@ export interface AuthUser {
   fullName: string | null
   /** E.164, e.g. +6281234567890; null until given. */
   phone: string | null
+  /** Given when buying a domain, or on the profile. */
+  address: PostalAddress | null
 }
 
 interface AuthContextValue {
@@ -101,6 +104,7 @@ async function fetchValidatedUser(): Promise<AuthUser | null> {
       fullName:
         typeof body.data.fullName === 'string' ? body.data.fullName : null,
       phone: typeof body.data.phone === 'string' ? body.data.phone : null,
+      address: body.data.address ?? null,
     }
   } catch {
     return null

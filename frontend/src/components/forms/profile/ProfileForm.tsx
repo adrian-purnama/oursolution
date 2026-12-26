@@ -12,7 +12,7 @@ import { m } from '#/paraglide/messages'
 
 /**
  * The account tab: who is signed in, a password reset link, Google, and
- * the name and phone we contact them on.
+ * their name, phone and address.
  */
 export default function ProfileForm() {
   const { user } = useAuth()
@@ -107,8 +107,10 @@ export default function ProfileForm() {
         <h2 id="profile-contact-title" className="text-sm font-medium">
           {m.profile_contact_title()}
         </h2>
+        <p className={`text-sm ${hintClassName}`}>{m.profile_contact_body()}</p>
         <ContactDetailsForm
           idPrefix="profile"
+          withAddress
           submitLabel={m.common_save()}
           onSaved={() => toast.success(m.profile_contact_saved())}
         />

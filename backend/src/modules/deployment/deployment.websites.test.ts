@@ -113,7 +113,18 @@ describe("starting a website", () => {
 
     const first = await deploymentService.startWebsite(userId);
     assert.equal(first.slot, 0);
-    assert.deepEqual(first.site, { slot: 0, name: "jane", draft: true });
+    assert.deepEqual(first.site, {
+      slot: 0,
+      name: "jane",
+      draft: true,
+      address: "web-jane",
+      defaultAddress: "web-jane",
+      domain: env.deployDomain ?? "",
+      customDomain: null,
+      // This product's domain is web-${SITE}, not ${ADDRESS}.
+      canChooseAddress: false,
+      nextAddressChangeAt: null,
+    });
     assert.equal(first.product.id, productId);
 
     const again = await deploymentService.startWebsite(userId);
@@ -299,7 +310,7 @@ describe("naming a website to pay for", () => {
     assert.equal(await websiteNameOf(userId, productId, 1), null);
 
     await deploymentService.startWebsite(userId);
-    assert.equal(await websiteNameOf(userId, productId, 0), "jane");
+    assert.equal(await websiteNameOf(userId, productId, 0), "web-jane");
     assert.equal(await websiteNameOf(userId, productId, 1), null);
   });
 });

@@ -71,6 +71,33 @@ export type Currency = 'IDR' | 'USD'
 
 export type CheckoutQuote = {
   lines: CheckoutLine[]
+  /** The domain name chosen for a website on it. */
+  domain: {
+    id: string
+    name: string
+    years: number
+    /** How many years can be picked, fewest first: not every number. */
+    yearOptions: number[]
+    /** For one year. */
+    unitPrice: number
+    amount: number
+    /** Why it cannot be bought now, or null. */
+    problem: string | null
+  } | null
+  /** The email chosen with that domain. */
+  email: {
+    id: string
+    /** The domain it is for. */
+    name: string
+    /** The website it is for. */
+    productId: string
+    slot: number
+    storageGb: number
+    months: 1 | 12
+    amount: number
+    /** Why it cannot be bought now, or null. */
+    problem: string | null
+  } | null
   /** In `currency`, like every amount of the quote. */
   total: number
   canCheckout: boolean
@@ -90,6 +117,8 @@ export function emptyQuote(from: CheckoutQuote): CheckoutQuote {
   return {
     ...from,
     lines: [],
+    domain: null,
+    email: null,
     total: 0,
     canCheckout: false,
     charge: from.charge ? { ...from.charge, total: 0 } : null,
@@ -135,11 +164,14 @@ export type CheckoutResult = {
   snapToken: string | null
 }
 
-/** A store product, or "custom": billed work an admin wrote. */
-export type PaymentItemKind = ProductKind | 'custom'
+/**
+ * A store product, a website's domain name or email by the year, or
+ * "custom": billed work an admin wrote.
+ */
+export type PaymentItemKind = ProductKind | 'domain' | 'email' | 'custom'
 
 export type PaymentItem = {
-  /** Null for a custom line. */
+  /** Null for a domain or custom line. */
   productId: string | null
   name: string
   description: string | null
@@ -147,6 +179,8 @@ export type PaymentItem = {
   unitPrice: number
   quantity: number
   durationDays: number | null
+  /** Email lines: months it pays for. */
+  months: number | null
   variantId: string | null
   /** Website lines: which of the user's websites. */
   slot: number | null
@@ -264,6 +298,18 @@ export function periodLabel(
   return quantity > 1
     ? m.pay_period_multi({ quantity, days: durationDays, total })
     : m.pay_period_single({ days: durationDays })
+}
+
+/** "Domain · 3 years", for a domain's line. */
+export function domainLineLabel(years: number): string {
+  return years === 1
+    ? m.domain_line_kind()
+    : m.domain_line_kind_years({ years })
+}
+
+/** What an email line pays for: "Email · 1 month". */
+export function emailLineLabel(months: 1 | 12): string {
+  return months === 1 ? m.email_line_kind_month() : m.email_line_kind()
 }
 
 /** Save an invoice PDF. */

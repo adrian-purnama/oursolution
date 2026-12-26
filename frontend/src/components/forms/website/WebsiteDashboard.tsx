@@ -15,7 +15,11 @@ import {
   RefreshCw,
   Settings,
 } from 'lucide-react'
+import WebsiteOverviewInfo from '#/components/forms/website/WebsiteOverviewInfo'
+import WebsiteEmailForm from '#/components/forms/website/WebsiteEmailForm'
+import WebsiteDomainForm from '#/components/forms/website/WebsiteDomainForm'
 import SitePlugins from '#/components/forms/website/SitePlugins'
+import WebsiteAddressForm from '#/components/forms/website/WebsiteAddressForm'
 import WebsiteTemplates, {
   FailedTemplateNotice,
 } from '#/components/forms/website/WebsiteTemplates'
@@ -25,6 +29,8 @@ import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { deploymentName } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
+import { useWebsiteDomains } from '#/lib/domain'
+import { useWebsiteEmail } from '#/lib/email'
 import { hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
 import {
@@ -32,7 +38,6 @@ import {
   fetchWebsitePasswordReset,
   fetchWebsiteStatus,
   sendWebsiteInvitation,
-  websiteLabel,
 } from '#/lib/website'
 import type { WebsiteStatus, WebsiteTab } from '#/lib/website'
 import { m } from '#/paraglide/messages'
@@ -47,6 +52,11 @@ const TABS: { tab: WebsiteTab; icon: ReactNode; label: () => string }[] = [
     tab: 'domains',
     icon: <Globe className="size-4" aria-hidden />,
     label: () => m.website_domains_title(),
+  },
+  {
+    tab: 'email',
+    icon: <Mail className="size-4" aria-hidden />,
+    label: () => m.website_email_title(),
   },
   {
     tab: 'templates',
@@ -70,7 +80,8 @@ const TABS: { tab: WebsiteTab; icon: ReactNode; label: () => string }[] = [
  * the website is paid, on and has its password, then the service card
  * with its editor and live site. Settings: everything to manage it, its
  * password and its activity, in one column. Templates: use one in a branch.
- * Plugins: add ours and set them up. Domains say what is coming for now.
+ * Plugins: add ours and set them up. Domains: choose its address. Email:
+ * mailboxes on its domain, in the menu only where it can be had.
  */
 export default function WebsiteDashboard({
   productId,
@@ -89,6 +100,11 @@ export default function WebsiteDashboard({
   const host = deployment?.hosts[0] ?? null
   const live = deployment?.state === 'running' && host !== null
   const site = useWebsiteStatus(productId, slot, live)
+  const email = useWebsiteEmail(productId, slot)
+  const hasEmail = Boolean(email.state?.offers.length || email.state?.email)
+  const tabs = TABS.filter(
+    (item) => item.tab !== 'email' || hasEmail || tab === 'email',
+  )
 
   return (
     <div className="space-y-8">
@@ -105,7 +121,7 @@ export default function WebsiteDashboard({
           {host
             ? host
             : deployment?.site
-              ? websiteLabel(deployment.site.name)
+              ? deployment.site.address
               : m.website_no_address()}
         </p>
       </header>
@@ -113,7 +129,7 @@ export default function WebsiteDashboard({
       <div className="grid gap-6 md:grid-cols-[10.5rem_minmax(0,1fr)] md:gap-10">
         <nav className="min-w-0" aria-label={m.website_nav_aria()}>
           <ul className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1 md:flex-col md:overflow-visible">
-            {TABS.map((item) => (
+            {tabs.map((item) => (
               <li key={item.tab} className="shrink-0">
                 <Link
                   to="/dashboard/websites/$productId"
@@ -152,20 +168,29 @@ export default function WebsiteDashboard({
           ) : null}
 
           {tab === 'domains' ? (
-            <section className="space-y-3">
+            <section className="space-y-5">
               <h2 className="text-base font-medium">
                 {m.website_domains_title()}
               </h2>
-              <ul className="space-y-1 text-sm">
-                {(deployment?.hosts ?? []).map((item) => (
-                  <li key={item} className="font-mono text-[13px]">
-                    {item}
-                  </li>
-                ))}
-              </ul>
-              <p className={`text-sm ${hintClassName}`}>
-                {m.website_domains_soon()}
-              </p>
+              <DomainSection
+                productId={productId}
+                slot={slot}
+                deployment={deployment}
+                onChanged={reload}
+              />
+            </section>
+          ) : null}
+
+          {tab === 'email' ? (
+            <section className="space-y-5">
+              <h2 className="text-base font-medium">
+                {m.website_email_title()}
+              </h2>
+              <WebsiteEmailForm
+                productId={productId}
+                slot={slot}
+                email={email}
+              />
             </section>
           ) : null}
 
@@ -203,9 +228,68 @@ export default function WebsiteDashboard({
                   : 'none'
             }
             manageExtra={<PasswordSection live={live} site={site} />}
+            overviewExtra={
+              <WebsiteOverviewInfo
+                productId={productId}
+                slot={slot}
+                email={email.state?.email ?? null}
+              />
+            }
           />
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * Where the website opens, one row each: its own domain, or buying one, and
+ * its free address, which keeps working next to it.
+ */
+function DomainSection({
+  productId,
+  slot,
+  deployment,
+  onChanged,
+}: {
+  productId: string
+  slot: number
+  deployment: Deployment | null
+  onChanged: () => void
+}) {
+  const domains = useWebsiteDomains(productId, slot)
+  // Both rows at once, so nothing jumps.
+  if (!deployment || (!domains.state && !domains.failed)) {
+    return (
+      <LoaderCircle
+        className={`size-4 animate-spin ${hintClassName}`}
+        aria-hidden
+      />
+    )
+  }
+  const status = domains.state?.domain?.status
+  const settingUp =
+    status === 'buy' || status === 'connect' || status === 'activating'
+  return (
+    <div className="max-w-xl divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] empty:hidden">
+      <WebsiteDomainForm productId={productId} slot={slot} domains={domains} />
+      {deployment.site ? (
+        <div className="p-4 sm:p-5">
+          <WebsiteAddressForm
+            apiBase="/me/deployments"
+            website={deployment}
+            submitLabel={m.website_address_change()}
+            rowNote={
+              deployment.site.customDomain
+                ? m.website_address_free_also()
+                : settingUp
+                  ? m.website_address_free_until()
+                  : m.website_address_free()
+            }
+            onSaved={onChanged}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

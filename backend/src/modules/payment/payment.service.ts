@@ -2,6 +2,8 @@ import { Types } from "mongoose";
 import type {
   AdminInvoiceInDto,
   AdminPaymentListOutDto,
+  CheckoutDomainOutDto,
+  CheckoutEmailOutDto,
   CheckoutInDto,
   CheckoutItemInDto,
   CheckoutLineOutDto,
@@ -30,6 +32,20 @@ import { UserModel } from "../../models/user/user.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { escapeRegex } from "../../validation/adminUser";
 import { isOwnCustomApp } from "../customApp/customApp.link";
+import {
+  domainPaid,
+  quoteDomain,
+  type DomainQuote,
+  type PaidDomain,
+} from "../domain/domain.orders";
+import type { EmailMonths } from "../../models/emailDomain/emailDomain.interface";
+import {
+  emailPaidNow,
+  quoteEmail,
+  type EmailQuote,
+  type PaidEmail,
+} from "../email/email.orders";
+import { storageLabel } from "../email/emailPrice.service";
 import { newWebsiteTemplateOf, websiteNameOf } from "../deployment/websiteName";
 import {
   isWebsite,
@@ -140,10 +156,23 @@ export const MAX_INVOICE_DUE_DAYS = 90;
 /** A priced line about to go on an invoice. */
 type InvoiceLine = Omit<
   PaymentItem,
-  "productId" | "periodIds" | "purchaseId"
+  "productId" | "domainId" | "emailId" | "periodIds" | "purchaseId"
 > & {
   productId: string | null;
+  domainId?: string | null;
+  emailId?: string | null;
 };
+
+/** A priced domain about to go on an invoice. */
+type PricedDomainLine = CheckoutDomainOutDto & {
+  /** For one year. */
+  priceIdr: number;
+};
+
+/** A priced email about to go on an invoice. */
+type PricedEmailLine = CheckoutEmailOutDto & { priceIdr: number };
+
+const NO_RATE = "Dollar prices are unavailable right now: try again later";
 
 /**
  * The currency a billing region sees prices in. Outside Indonesia prices
@@ -259,6 +288,25 @@ type Deps = {
     productId: string,
     slot: Slot,
   ): Promise<{ templateId: string | null } | null>;
+  /** Missing: no domains are sold. */
+  domains?: {
+    /** `websites`: those on the same checkout, as "productId:slot". */
+    quote(
+      userId: string,
+      domainId: string,
+      websites: string[],
+      now: Date,
+      years: number,
+    ): Promise<DomainQuote | null>;
+    /** What an admin must look at, or null. Safe to call again. */
+    paid(line: PaidDomain, now: Date): Promise<string | null>;
+  };
+  /** As for domains. Missing: no email is sold. */
+  emails?: {
+    /** The email chosen with a domain that is not paid yet, if any. */
+    quote(userId: string, domainId: string): Promise<EmailQuote | null>;
+    paid(line: PaidEmail, now: Date): Promise<string | null>;
+  };
   customerEmail(userId: string): Promise<string>;
   nextInvoiceNumber(now: Date): Promise<string>;
   /** After products are granted: e.g. email the invoice. Errors are logged. */
@@ -414,6 +462,7 @@ export function toPaymentOut(
       unitPrice: item.unitPrice,
       quantity: item.quantity,
       durationDays: item.durationDays,
+      months: item.kind === "email" ? (item.months ?? 12) : null,
       variantId: item.variantId ?? null,
       slot: item.kind === "subscription" ? slotOf(item.slot) : null,
       amount: item.amount,
@@ -481,12 +530,27 @@ export class PaymentService {
     userId: string,
     items: CheckoutItemInDto[],
     now: Date = new Date(),
+    domainId: string | null = null,
+    domainYears = 1,
   ): Promise<CheckoutQuoteOutDto> {
     const { region, locked } = await this.regionOf(userId);
     const rate = await this.rateFor(region);
     const lines = await this.priceLines(userId, items, now, region, rate);
+    const domain = domainId
+      ? await this.priceDomain(
+          userId,
+          { id: domainId, years: domainYears },
+          lines,
+          now,
+          region,
+          rate,
+        )
+      : null;
+    const email = domain
+      ? await this.priceEmail(userId, domain.id, region, rate)
+      : null;
     return {
-      ...this.toQuote(lines, rate),
+      ...this.toQuote(lines, rate, domain, email),
       currency: currencyOf(region),
       region,
       regionLocked: locked,
@@ -496,15 +560,49 @@ export class PaymentService {
   private toQuote(
     lines: PricedLine[],
     rate: number | null,
+    domain: PricedDomainLine | null,
+    email: PricedEmailLine | null,
   ): Omit<CheckoutQuoteOutDto, "currency" | "region" | "regionLocked"> {
     const ok = lines.filter((line) => !line.problem);
+    const okDomain = domain?.problem ? null : domain;
+    const okEmail = email?.problem ? null : email;
     const out = lines.map(
       ({ productDoc: _product, unitPriceIdr: _idr, ...line }) => line,
     );
     return {
       lines: out,
-      total: ok.reduce((sum, line) => sum + line.amount, 0),
-      canCheckout: out.length > 0 && out.every((line) => !line.problem),
+      domain: domain
+        ? {
+            id: domain.id,
+            name: domain.name,
+            years: domain.years,
+            yearOptions: domain.yearOptions,
+            unitPrice: domain.unitPrice,
+            amount: domain.amount,
+            problem: domain.problem,
+          }
+        : null,
+      email: email
+        ? {
+            id: email.id,
+            name: email.name,
+            productId: email.productId,
+            slot: email.slot,
+            storageGb: email.storageGb,
+            months: email.months,
+            amount: email.amount,
+            problem: email.problem,
+          }
+        : null,
+      total: ok.reduce(
+        (sum, line) => sum + line.amount,
+        (okDomain?.amount ?? 0) + (okEmail?.amount ?? 0),
+      ),
+      canCheckout:
+        (out.length > 0 || domain !== null) &&
+        out.every((line) => !line.problem) &&
+        !domain?.problem &&
+        !email?.problem,
       charge:
         rate === null
           ? null
@@ -513,10 +611,109 @@ export class PaymentService {
               total: ok.reduce(
                 (sum, line) =>
                   sum + lineAmount(line.unitPriceIdr, line.quantity),
-                0,
+                (okDomain ? lineAmount(okDomain.priceIdr, okDomain.years) : 0) +
+                  (okEmail?.priceIdr ?? 0),
               ),
               usdToIdr: rate,
             },
+    };
+  }
+
+  /**
+   * The domain the user chose, priced now. Priced in rupiah like a custom
+   * app: abroad, dollars show what that is worth.
+   */
+  private async priceDomain(
+    userId: string,
+    { id, years }: { id: string; years: number },
+    lines: PricedLine[],
+    now: Date,
+    region: BillingRegion,
+    rate: number | null,
+  ): Promise<PricedDomainLine | null> {
+    const quote = await this.deps.domains?.quote(
+      userId,
+      id,
+      lines.flatMap(({ site, product }) =>
+        site ? [`${product.id}:${site.slot}`] : [],
+      ),
+      now,
+      years,
+    );
+    if (!quote) return null;
+    const noRate = region === "INTL" && !rate;
+    const unitPrice = rate
+      ? Math.round((quote.priceIdr / rate) * 100)
+      : quote.priceIdr;
+    return {
+      ...quote,
+      unitPrice,
+      amount: lineAmount(unitPrice, quote.years),
+      problem: quote.problem ?? (noRate ? NO_RATE : null),
+    };
+  }
+
+  /** The email chosen with that domain, priced now, as the domain is. */
+  private async priceEmail(
+    userId: string,
+    domainId: string,
+    region: BillingRegion,
+    rate: number | null,
+  ): Promise<PricedEmailLine | null> {
+    const quote = await this.deps.emails?.quote(userId, domainId);
+    if (!quote) return null;
+    return {
+      ...quote,
+      amount: rate ? Math.round((quote.priceIdr / rate) * 100) : quote.priceIdr,
+      problem: quote.problem ?? (region === "INTL" && !rate ? NO_RATE : null),
+    };
+  }
+
+  private toEmailLine(email: {
+    id: string;
+    name: string;
+    description: string;
+    /** For all of `months`. */
+    priceIdr: number;
+    months: EmailMonths;
+  }): InvoiceLine {
+    return {
+      productId: null,
+      emailId: email.id,
+      months: email.months,
+      name: email.name,
+      description: email.description,
+      kind: "email",
+      unitPrice: email.priceIdr,
+      quantity: 1,
+      durationDays: null,
+      variantId: null,
+      applyVariant: null,
+      placement: null,
+      amount: email.priceIdr,
+    };
+  }
+
+  private toDomainLine(domain: {
+    id: string;
+    name: string;
+    /** For one year. */
+    priceIdr: number;
+    years: number;
+  }): InvoiceLine {
+    return {
+      productId: null,
+      domainId: domain.id,
+      name: domain.name,
+      description: null,
+      kind: "domain",
+      unitPrice: domain.priceIdr,
+      quantity: domain.years,
+      durationDays: null,
+      variantId: null,
+      applyVariant: null,
+      placement: null,
+      amount: lineAmount(domain.priceIdr, domain.years),
     };
   }
 
@@ -755,7 +952,7 @@ export class PaymentService {
     input: CheckoutInDto,
     now: Date = new Date(),
   ): Promise<CheckoutOutDto> {
-    if (input.items.length === 0) {
+    if (input.items.length === 0 && !input.domainId) {
       throw new CheckoutError("Choose at least one product");
     }
     if (input.items.length > MAX_CHECKOUT_LINES) {
@@ -775,6 +972,41 @@ export class PaymentService {
       throw new CheckoutError(`${blocked.product.name}: ${blocked.problem}`);
     }
 
+    let domain: PricedDomainLine | null = null;
+    if (input.domainId) {
+      domain = await this.priceDomain(
+        userId,
+        { id: input.domainId, years: input.domainYears ?? 1 },
+        lines,
+        now,
+        region,
+        rate,
+      );
+      if (!domain) {
+        throw new CheckoutError(
+          "The domain in your checkout is no longer chosen: load the page again",
+        );
+      }
+      if (domain.problem) {
+        throw new CheckoutError(`${domain.name}: ${domain.problem}`);
+      }
+    }
+
+    // Only the one they saw: chosen again meanwhile, it is another one.
+    let email: PricedEmailLine | null = null;
+    if (input.emailId) {
+      email =
+        domain && (await this.priceEmail(userId, domain.id, region, rate));
+      if (email?.id !== input.emailId) {
+        throw new CheckoutError(
+          "The email in your checkout just changed: load the page again",
+        );
+      }
+      if (email.problem) {
+        throw new CheckoutError(`Email for ${email.name}: ${email.problem}`);
+      }
+    }
+
     let savedCardToken: string | null = null;
     if (input.payWithSavedCard) {
       savedCardToken = (await this.deps.cards?.tokenOf(userId)) ?? null;
@@ -787,12 +1019,25 @@ export class PaymentService {
         .filter((item) => item.autoRenew)
         .map((item) => `${item.productId}:${item.slot ?? FIRST_SLOT}`),
     );
-    const invoiceLines = lines.map((line) => ({
-      ...this.toInvoiceLine(line),
-      autoRenew:
-        line.product.kind === "subscription" &&
-        renewing.has(`${line.product.id}:${line.site?.slot ?? FIRST_SLOT}`),
-    }));
+    const invoiceLines: InvoiceLine[] = [
+      // First: a paid website may be turned on at once.
+      ...(domain ? [this.toDomainLine(domain)] : []),
+      // After its domain: it is only set up for one that is paid.
+      ...(email
+        ? [
+            this.toEmailLine({
+              ...email,
+              description: storageLabel(email.storageGb),
+            }),
+          ]
+        : []),
+      ...lines.map((line) => ({
+        ...this.toInvoiceLine(line),
+        autoRenew:
+          line.product.kind === "subscription" &&
+          renewing.has(`${line.product.id}:${line.site?.slot ?? FIRST_SLOT}`),
+      })),
+    ];
 
     const created = await this.issue(
       userId,
@@ -800,7 +1045,10 @@ export class PaymentService {
       new Date(now.getTime() + env.paymentTtlMinutes * 60_000),
       "checkout",
       now,
-      this.usdQuoteOf(lines, rate),
+      this.usdQuoteOf(
+        [...lines, ...(domain ? [domain] : []), ...(email ? [email] : [])],
+        rate,
+      ),
       {
         saveCard:
           !savedCardToken && invoiceLines.some((line) => line.autoRenew),
@@ -817,7 +1065,7 @@ export class PaymentService {
    * the dollar total is kept to show what the customer was quoted.
    */
   private usdQuoteOf(
-    lines: PricedLine[],
+    lines: { amount: number }[],
     rate: number | null,
   ): UsdQuote | null {
     return rate === null
@@ -833,7 +1081,7 @@ export class PaymentService {
       productId: line.product.id,
       name: lineName(line.productDoc, line.variant),
       // Which website it pays for, on the invoice too.
-      description: line.site ? `web-${line.site.name}` : null,
+      description: line.site?.name ?? null,
       slot: line.site?.slot ?? null,
       kind: line.product.kind,
       unitPrice: line.unitPriceIdr,
@@ -919,6 +1167,80 @@ export class PaymentService {
     }
   }
 
+  /**
+   * Bills a user for another year of their domain. Like an admin's invoice,
+   * a new checkout does not void it.
+   */
+  async issueDomainRenewal(
+    userId: string,
+    domain: { id: string; name: string; priceIdr: number },
+    expiresAt: Date,
+    now: Date = new Date(),
+  ): Promise<CheckoutOutDto> {
+    const { region } = await this.regionOf(userId);
+    const rate = await this.rateFor(region);
+    // Without it the invoice would offer Indonesian ways to pay only.
+    if (region === "INTL" && !rate) {
+      throw new CheckoutError(
+        "Dollar prices are unavailable right now: try again later",
+      );
+    }
+    const amount = rate ? Math.round((domain.priceIdr / rate) * 100) : 0;
+    return this.issue(
+      userId,
+      [
+        {
+          ...this.toDomainLine({ ...domain, years: 1 }),
+          description: "Renewal",
+        },
+      ],
+      expiresAt,
+      "admin",
+      now,
+      this.usdQuoteOf([{ amount }], rate),
+    );
+  }
+
+  /**
+   * Bills a user for a month or year of email on a domain. A renewal is like an
+   * admin's invoice: a new checkout does not void it.
+   */
+  async issueEmail(
+    userId: string,
+    email: {
+      id: string;
+      name: string;
+      storage: string;
+      priceIdr: number;
+      months: EmailMonths;
+    },
+    renewal: boolean,
+    expiresAt: Date,
+    now: Date = new Date(),
+  ): Promise<CheckoutOutDto> {
+    const { region } = await this.regionOf(userId);
+    const rate = await this.rateFor(region);
+    if (region === "INTL" && !rate) {
+      throw new CheckoutError(
+        "Dollar prices are unavailable right now: try again later",
+      );
+    }
+    const amount = rate ? Math.round((email.priceIdr / rate) * 100) : 0;
+    return this.issue(
+      userId,
+      [
+        this.toEmailLine({
+          ...email,
+          description: renewal ? `${email.storage}, renewal` : email.storage,
+        }),
+      ],
+      expiresAt,
+      renewal ? "admin" : "checkout",
+      now,
+      this.usdQuoteOf([{ amount }], rate),
+    );
+  }
+
   /** Keep a card the provider saved. Logged, not thrown: granting goes on. */
   private async keepSavedCard(
     userId: string,
@@ -974,10 +1296,13 @@ export class PaymentService {
    * so they do not pay for it twice.
    */
   private async voidDuplicatesOf(paid: PaymentRecord): Promise<void> {
-    const lineKey = (item: PaymentItem) =>
-      item.productId && item.kind !== "custom"
+    const lineKey = (item: PaymentItem) => {
+      if (item.domainId) return `domain:${item.domainId.toString()}`;
+      if (item.emailId) return `email:${item.emailId.toString()}`;
+      return item.productId && item.kind !== "custom"
         ? `${item.productId.toString()}:${slotOf(item.slot)}`
         : null;
+    };
     const bought = new Set(paid.items.map(lineKey).filter(Boolean));
     const open = await this.deps.store.pendingCheckouts(paid.userId.toString());
     for (const payment of open) {
@@ -1164,6 +1489,8 @@ export class PaymentService {
     const items: PaymentItem[] = lines.map((line) => ({
       ...line,
       productId: line.productId ? new Types.ObjectId(line.productId) : null,
+      domainId: line.domainId ? new Types.ObjectId(line.domainId) : null,
+      emailId: line.emailId ? new Types.ObjectId(line.emailId) : null,
       periodIds: [],
       purchaseId: null,
     }));
@@ -1223,7 +1550,11 @@ export class PaymentService {
           name:
             line.durationDays !== null
               ? `${line.name} (${line.durationDays} days)`
-              : line.name,
+              : line.kind === "domain"
+                ? `${line.name} (1 year)`
+                : line.kind === "email"
+                  ? `Email ${line.name} (${line.months === 1 ? "1 month" : "1 year"})`
+                  : line.name,
           unitPrice: line.unitPrice,
           quantity: line.quantity,
         })),
@@ -1324,6 +1655,38 @@ export class PaymentService {
 
     try {
       for (const item of payment.items) {
+        if (item.kind === "domain" && item.domainId) {
+          const note = await this.deps.domains?.paid(
+            {
+              userId,
+              domainId: item.domainId.toString(),
+              paymentId: new Types.ObjectId(paymentId),
+              name: item.name,
+              priceIdr: item.amount,
+              years: item.quantity,
+            },
+            now,
+          );
+          if (note) notes.push(note);
+          items.push(item);
+          continue;
+        }
+        if (item.kind === "email" && item.emailId) {
+          const note = await this.deps.emails?.paid(
+            {
+              userId,
+              emailId: item.emailId.toString(),
+              paymentId: new Types.ObjectId(paymentId),
+              name: item.name,
+              priceIdr: item.amount,
+              months: item.months === 1 ? 1 : 12,
+            },
+            now,
+          );
+          if (note) notes.push(note);
+          items.push(item);
+          continue;
+        }
         // A custom line is billed work: nothing to grant.
         if (item.kind === "custom" || !item.productId) {
           items.push(item);
@@ -1651,8 +2014,8 @@ export class PaymentService {
 
   /**
    * Cancels every unpaid invoice that pays for this website, or none of
-   * them: an invoice that also pays for something else (a template bought
-   * with the website goes with it), or that a saved
+   * them: an invoice that also pays for something else (a template or
+   * domain bought with the website goes with it), or that a saved
    * card may already be paying, stops it before anything changes. Returns
    * the invoice numbers cancelled. An invoice paid anyway later is still
    * granted, to this website number.
@@ -1673,10 +2036,10 @@ export class PaymentService {
           item.productId?.toString() !== productId ||
           slotOf(item.slot) !== slot,
       );
-      const templates = await Promise.all(
-        others.map((item) => this.isTemplateItem(item)),
+      const extras = await Promise.all(
+        others.map((item) => this.goesWithWebsite(item)),
       );
-      if (templates.includes(false)) {
+      if (extras.includes(false)) {
         throw new CheckoutError(
           `Invoice ${payment.invoiceNumber} also pays for other things: cancel it from your invoices first`,
         );
@@ -1705,7 +2068,8 @@ export class PaymentService {
     slot: Slot,
     oldTemplateId: string | null,
   ): Promise<string[]> {
-    const open = (await this.deps.store.pendingCheckouts(userId)).filter(
+    return this.cancelUnpaid(
+      userId,
       ({ items }) =>
         items.some(
           (item) =>
@@ -1715,6 +2079,42 @@ export class PaymentService {
         (oldTemplateId !== null &&
           items.some((item) => item.productId?.toString() === oldTemplateId) &&
           !items.some((item) => item.productId?.toString() === productId)),
+      "template",
+    );
+  }
+
+  /**
+   * Another domain is chosen for a website, or none: cancels the unpaid
+   * checkouts with the old one, as for a template.
+   */
+  async cancelForDomainChange(
+    userId: string,
+    domainId: string,
+  ): Promise<string[]> {
+    return this.cancelUnpaid(
+      userId,
+      ({ items }) =>
+        items.some((item) => item.domainId?.toString() === domainId),
+      "domain",
+    );
+  }
+
+  /** Email is not wanted after all, or on another domain or plan. */
+  async cancelForEmail(userId: string, emailId: string): Promise<string[]> {
+    return this.cancelUnpaid(
+      userId,
+      ({ items }) => items.some((item) => item.emailId?.toString() === emailId),
+      "email",
+    );
+  }
+
+  private async cancelUnpaid(
+    userId: string,
+    matches: (payment: PaymentRecord) => boolean,
+    what: "template" | "domain" | "email",
+  ): Promise<string[]> {
+    const open = (await this.deps.store.pendingCheckouts(userId)).filter(
+      matches,
     );
     const unpaid: PaymentRecord[] = [];
     for (const { id } of open) {
@@ -1725,16 +2125,17 @@ export class PaymentService {
     const charging = unpaid.find((payment) => !payment.redirectUrl);
     if (charging) {
       throw new CheckoutError(
-        `Invoice ${charging.invoiceNumber} is being paid right now: wait for the result, then change the template`,
+        `Invoice ${charging.invoiceNumber} is being paid right now: wait for the result, then change the ${what}`,
       );
     }
     for (const payment of unpaid) await this.cancel(userId, payment.id);
     return unpaid.map((payment) => payment.invoiceNumber);
   }
 
-  private async isTemplateItem(
+  private async goesWithWebsite(
     item: PaymentRecord["items"][number],
   ): Promise<boolean> {
+    if (item.kind === "domain" || item.kind === "email") return true;
     if (item.kind !== "oneTime" || !item.productId) return false;
     const product = await this.deps.products.get(item.productId.toString());
     return Boolean(product.template);
@@ -1801,6 +2202,8 @@ export const paymentService = new PaymentService({
   isOwnCustomApp,
   websiteName: websiteNameOf,
   newWebsiteTemplate: newWebsiteTemplateOf,
+  domains: { quote: quoteDomain, paid: domainPaid },
+  emails: { quote: quoteEmail, paid: emailPaidNow },
   async customerEmail(userId) {
     const user = await UserModel.findById(userId).select("email").lean().exec();
     if (!user) throw new Error("User not found");

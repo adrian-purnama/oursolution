@@ -1,11 +1,12 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Code2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import CareBand from '#/components/services/CareBand'
 import OfferingLink from '#/components/services/OfferingLink'
 import OfferingVisual from '#/components/services/OfferingVisual'
 import ServiceAction from '#/components/services/ServiceAction'
 import VisitorInsights from '#/components/services/VisitorInsights'
+import WhatsAppButton from '#/components/WhatsAppButton'
 import { OFFERINGS } from '#/lib/offerings'
 import type { Offering } from '#/lib/offerings'
 import { getService } from '#/lib/services'
@@ -15,12 +16,7 @@ import { m } from '#/paraglide/messages'
 /** /services/software/<slug>: what one offering does and why it matters. */
 export default function OfferingDetail({ offering }: { offering: Offering }) {
   const software = getService('software')!
-  const others = [
-    ...OFFERINGS.filter((other) => other.slug !== offering.slug).map(
-      (other) => ({ id: other.slug, icon: other.icon, name: other.name }),
-    ),
-    { id: 'custom-software', icon: Code2, name: m.svc_software_o4_title() },
-  ]
+  const others = OFFERINGS.filter((other) => other.slug !== offering.slug)
 
   return (
     <main
@@ -84,7 +80,12 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
           <h2 className="font-display mb-10 text-3xl sm:text-4xl">
             {m.offering_what_title()}
           </h2>
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <ul
+            className={cn(
+              'grid gap-4 sm:grid-cols-2',
+              offering.what.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3',
+            )}
+          >
             {offering.what.map(
               ({ icon: ItemIcon, logo: Logo, title, body }) => (
                 <li
@@ -110,6 +111,48 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
           </ul>
         </div>
       </section>
+
+      {offering.ideas ? (
+        <section className="border-b border-[var(--line)]">
+          <div className="mx-auto max-w-6xl px-6 py-16 sm:py-24">
+            <h2 className="font-display mb-3 max-w-2xl text-3xl sm:text-4xl">
+              {offering.ideas.title}
+            </h2>
+            <p className="mb-12 max-w-xl leading-relaxed text-[var(--muted)]">
+              {offering.ideas.copy}
+            </p>
+            <ul className="grid gap-x-10 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {offering.ideas.groups.map(
+                ({ icon: GroupIcon, title, tasks }) => (
+                  <li key={title}>
+                    <h3 className="mb-3 flex items-center gap-2.5 border-b border-[var(--line)] pb-3 text-base font-semibold">
+                      <GroupIcon
+                        className="size-5 text-[var(--tint)]"
+                        aria-hidden
+                      />
+                      {title}
+                    </h3>
+                    <ul className="space-y-2">
+                      {tasks.map((task) => (
+                        <li
+                          key={task}
+                          className="flex items-start gap-2.5 text-sm text-[var(--muted)]"
+                        >
+                          <Check
+                            className="mt-0.5 size-4 shrink-0 text-[var(--tint)]"
+                            aria-hidden
+                          />
+                          {task}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        </section>
+      ) : null}
 
       {offering.insights ? <VisitorInsights /> : null}
 
@@ -166,10 +209,10 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
 
           <p className="eyebrow mb-4">{software.featuresEyebrow}</p>
           <ul className="grid gap-4 sm:grid-cols-2">
-            {others.map(({ id, icon: OtherIcon, name }) => (
-              <li key={id}>
+            {others.map(({ slug, icon: OtherIcon, name }) => (
+              <li key={slug}>
                 <OfferingLink
-                  id={id}
+                  id={slug}
                   className="group flex items-center gap-4 rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-5 no-underline transition hover:border-[var(--ink)]/25"
                 >
                   <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
@@ -192,14 +235,13 @@ export default function OfferingDetail({ offering }: { offering: Offering }) {
   )
 }
 
-/** Start on your own when the offering allows it; otherwise talk to us. */
+/** Two ways in: start on your own when the offering allows it, or talk to us. */
 function OfferingActions({ offering }: { offering: Offering }) {
   const contact = getService('software')!.primary
-  if (!offering.start) return <ServiceAction action={contact} />
   return (
     <>
-      <ServiceAction action={offering.start} />
-      <ServiceAction action={contact} variant="outline" />
+      <ServiceAction action={offering.start ?? contact} />
+      <WhatsAppButton />
     </>
   )
 }

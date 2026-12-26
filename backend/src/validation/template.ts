@@ -91,14 +91,20 @@ export function parseSetWebsiteTemplateInDto(
   };
 }
 
-/** Body: `{ templateId, target: "main" | "branch" }`. */
+/**
+ * Body: `{ templateId, target: "main" | "branch" }`; a null templateId is the
+ * blank site, for a branch only.
+ */
 export function parseUseTemplateInDto(body: unknown): UseTemplateInDto {
   const { templateId, target } = asRecord(body);
   if (!TEMPLATE_TARGETS.includes(target as TemplateTarget)) {
     throw new Error(`target must be one of ${TEMPLATE_TARGETS.join(", ")}`);
   }
+  if (templateId === null && target !== "branch") {
+    throw new Error("A blank site can only go into a branch");
+  }
   return {
-    templateId: parseTemplateId(templateId),
+    templateId: templateId === null ? null : parseTemplateId(templateId),
     target: target as TemplateTarget,
   };
 }

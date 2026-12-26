@@ -24,7 +24,7 @@ const stepSchema = new Schema<RunStep>(
 
 const templateUseSchema = new Schema<TemplateUse>(
   {
-    productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
+    productId: { type: Schema.Types.ObjectId, ref: "Product", default: null },
     name: { type: String, required: true },
     target: { type: String, required: true, enum: TEMPLATE_TARGETS },
     applyId: { type: String, required: true },

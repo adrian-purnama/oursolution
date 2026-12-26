@@ -16,7 +16,7 @@ import { MOTION_OK, gsap, useGSAP } from '#/lib/gsap'
  */
 const JOBS = [
   { builder: 0, at: 0, targets: ['title1', 'actions'] },
-  { builder: 1, at: 0.18, targets: ['title2', 'assure'] },
+  { builder: 1, at: 0.18, targets: ['title2'] },
   { builder: 2, at: 0.36, targets: ['copy', 'visual'] },
 ] as const
 

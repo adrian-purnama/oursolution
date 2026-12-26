@@ -1,6 +1,9 @@
+import type { PostalAddress } from "../models/user/user.interface";
+import { UserError } from "../utils/userError";
+
 /**
- * The customer's name and phone number, as asked when they set up a
- * website. Both are personal data: never log them.
+ * The customer's name, phone number and address, as asked when they set up
+ * a website or buy a domain. All personal data: never log them.
  */
 
 const MIN_NAME_LENGTH = 2;
@@ -34,4 +37,49 @@ export function normalizePhone(value: unknown): string | null {
   if (phone.startsWith("00")) phone = `+${phone.slice(2)}`;
   else if (phone.startsWith("0")) phone = `+62${phone.slice(1)}`;
   return E164.test(phone) ? phone : null;
+}
+
+/** One line of text, trimmed; refused without repeating it. */
+export function parseText(
+  value: unknown,
+  label: string,
+  min: number,
+  max: number,
+): string {
+  const text =
+    typeof value === "string" ? value.trim().replace(/\s+/g, " ") : "";
+  if (text.length < min || text.length > max || CONTROL.test(text)) {
+    throw new UserError(`${label} must be ${min} to ${max} characters`);
+  }
+  return text;
+}
+
+/** A whole postal address: every part is needed. */
+export function parsePostalAddress(value: unknown): PostalAddress {
+  if (!value || typeof value !== "object") {
+    throw new UserError("Enter the address");
+  }
+  const raw = value as Record<string, unknown>;
+  const country = parseText(raw.country, "Country", 2, 2).toUpperCase();
+  if (!/^[A-Z]{2}$/.test(country)) {
+    throw new UserError("Country must be two letters, e.g. ID");
+  }
+  return {
+    address: parseText(raw.address, "Address", 5, 200),
+    city: parseText(raw.city, "City", 2, 100),
+    province: parseText(raw.province, "Province", 2, 100),
+    postalCode: parseText(raw.postalCode, "Postal code", 3, 12),
+    country,
+  };
+}
+
+/** Just the parts of an address, as sent to its owner. */
+export function postalAddressOut({
+  address,
+  city,
+  province,
+  postalCode,
+  country,
+}: PostalAddress): PostalAddress {
+  return { address, city, province, postalCode, country };
 }

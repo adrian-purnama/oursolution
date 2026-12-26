@@ -18,6 +18,10 @@ import authRoutes from "./modules/auth/auth.route";
 import customAppRoutes from "./modules/customApp/customApp.route";
 import { startCustomAppSweep } from "./modules/customApp/customApp.scheduler";
 import basketRoutes from "./modules/basket/basket.route";
+import domainRoutes from "./modules/domain/domain.route";
+import { startDomainSweeps } from "./modules/domain/domain.scheduler";
+import emailRoutes from "./modules/email/email.route";
+import { startEmailSweep } from "./modules/email/email.scheduler";
 import deploymentRoutes from "./modules/deployment/deployment.route";
 import { startLapsedSubscriptionSweep } from "./modules/deployment/deployment.scheduler";
 import { deploymentService } from "./modules/deployment/deployment.service";
@@ -78,6 +82,8 @@ function createApp(): Express {
   app.use("/me/basket", basketRoutes);
   app.use("/me/deployments", deploymentRoutes);
   app.use("/me/custom-apps", customAppRoutes);
+  app.use("/me/domains", domainRoutes);
+  app.use("/me/email", emailRoutes);
   app.use("/me/redeem", redeemRoutes);
   app.use("/tickets", ticketRoutes);
   app.use("/me/auto-renewals", autoRenewalRoutes);
@@ -135,6 +141,9 @@ async function bootstrap() {
   startAutoRenewalSweep();
   // Websites that missed a plugin change (off, or not answering) get it.
   startWebsitePluginSweep();
+  // Customers' domains: moves websites to them, and yearly renewals.
+  startDomainSweeps();
+  startEmailSweep();
 
   const httpServer = http.createServer(app);
 

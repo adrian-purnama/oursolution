@@ -37,6 +37,7 @@ import {
   checkErrorMessage,
   type DeploymentDraft,
 } from "../utils/deployment";
+import { mountVariables } from "../utils/deploymentFolders";
 import type { AssignProductDto, PeriodEndSpec } from "../dto/userProduct.dto";
 import { parseSlot } from "../utils/slot";
 
@@ -392,6 +393,14 @@ function parseDeployment(value: unknown): ProductDeployment | null {
   if (siteSetup) {
     const problem = siteSetupProblem(siteSetup, draft);
     if (problem) throw new Error(problem);
+  } else if (
+    deploymentTexts(draft).some(
+      (text) => text.includes(ADDRESS) || text.includes("${ORIGINS}"),
+    )
+  ) {
+    throw new Error(
+      "${ADDRESS} and ${ORIGINS} are a website's address: only a product that hosts websites can use them",
+    );
   }
   return {
     type: raw.type as DeploymentType,
@@ -415,12 +424,41 @@ function parseSiteSetup(value: unknown): SiteSetup | null {
   return value as SiteSetup;
 }
 
+const ADDRESS = "${ADDRESS}";
+
+/** Every text of the deployment settings that may use a variable. */
+function deploymentTexts(
+  draft: Pick<
+    DeploymentDraft,
+    "name" | "composeFile" | "variables" | "domains"
+  >,
+): string[] {
+  return [
+    draft.name,
+    draft.composeFile,
+    ...draft.domains.map((domain) => domain.subdomain),
+    ...draft.variables.map((variable) => variable.value),
+  ];
+}
+
+/**
+ * Whether customers can choose the address of a website with these
+ * settings: its first domain, where the site is, is ${ADDRESS}.
+ */
+export function hasChosenAddress(
+  settings: { domains?: readonly { subdomain: string }[] } | null | undefined,
+): boolean {
+  return settings?.domains?.[0]?.subdomain.trim() === ADDRESS;
+}
+
 /**
  * What a site setup needs from the deployment settings, or null when they
  * have it. Instatic: a domain to call the site on (its service and port),
  * the Manager API token, hidden and unique per website, and every name,
  * address and folder per website: a customer can have several, so they
- * use ${SITE}, never ${USERNAME}.
+ * use ${SITE}, never ${USERNAME}. The site's own domain may be
+ * ${ADDRESS}, which the customer can change, so nothing that must stay the
+ * same (the name, folders) may use it.
  */
 export function siteSetupProblem(
   setup: SiteSetup,
@@ -433,20 +471,40 @@ export function siteSetupProblem(
     if (draft.domains.length === 0) {
       return "An Instatic site needs a domain: its service and port are where Fedier sets the site up";
     }
-    const texts = [
-      draft.name,
-      draft.composeFile,
-      ...draft.domains.map((domain) => domain.subdomain),
-      ...draft.variables.map((variable) => variable.value),
-    ];
+    const texts = deploymentTexts(draft);
     if (texts.some((text) => text.includes("${USERNAME}"))) {
       return "A website product uses ${SITE} instead of ${USERNAME}: a customer can have several websites, and each needs its own name, address and folders";
     }
     if (
+      draft.name.includes(ADDRESS) ||
+      mountVariables(draft.composeFile).includes("ADDRESS")
+    ) {
+      return "The name and folders of a website use ${SITE}, not ${ADDRESS}: the customer can change their address, and the data must stay where it is";
+    }
+    if (
       !draft.name.includes("${SITE}") ||
-      draft.domains.some((domain) => !domain.subdomain.includes("${SITE}"))
+      draft.domains.some(
+        (domain) =>
+          !domain.subdomain.includes("${SITE}") &&
+          !domain.subdomain.includes(ADDRESS),
+      )
     ) {
       return "A website product's name and subdomains need ${SITE}, such as web-${SITE}, so each of a customer's websites gets its own";
+    }
+    // ${ADDRESS} is the whole name already: "web-${ADDRESS}" would go live on
+    // web-web-jane, and customers could not choose theirs.
+    if (
+      draft.domains[0]?.subdomain.includes(ADDRESS) &&
+      !hasChosenAddress(draft)
+    ) {
+      return "The site's subdomain must be exactly ${ADDRESS}, with nothing before or after it: it already includes the web- of a default address";
+    }
+    // The site refuses sign-ins on an address it does not know as its own.
+    if (
+      hasChosenAddress(draft) &&
+      draft.composeFile.includes("web-${SITE}.${DOMAIN}")
+    ) {
+      return "The site's domain is ${ADDRESS}, but the compose file still has web-${SITE}.${DOMAIN}. Write ${ADDRESS}.${DOMAIN} there too";
     }
     const token = draft.variables.find(
       (variable) => variable.key === INSTATIC_MANAGER_TOKEN,

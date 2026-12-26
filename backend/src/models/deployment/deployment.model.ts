@@ -86,6 +86,9 @@ const deploymentSchema = new Schema<DeploymentInterface>(
     },
     pushed: { type: pushedSchema, default: null },
     template: { type: templateSchema, default: null },
+    address: { type: String, default: null },
+    addressChangedAt: { type: Date, default: null },
+    customDomain: { type: String, default: null },
     assignedPlugins: {
       type: [{ type: Schema.Types.ObjectId, ref: "WebsitePlugin" }],
       default: [],

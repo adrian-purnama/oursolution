@@ -1,3 +1,4 @@
+import type { EmailMonths } from "../models/emailDomain/emailDomain.interface";
 import type { BillingRegion } from "../models/user/user.interface";
 import type {
   CheckoutPlacement,
@@ -59,6 +60,12 @@ export interface CheckoutVariantOptionOutDto {
 
 export interface CheckoutInDto {
   items: CheckoutItemInDto[];
+  /** The domain chosen for one of the user's websites, bought too. */
+  domainId?: string | null;
+  /** How long to buy the domain for; 1 when missing. */
+  domainYears?: number;
+  /** The email shown with that domain, bought too; missing: without it. */
+  emailId?: string | null;
   /** Remove the bought products from the basket once the invoice exists. */
   fromBasket: boolean;
   /** Charge the user's saved card at once instead of opening Snap. */
@@ -67,6 +74,37 @@ export interface CheckoutInDto {
 
 export interface CheckoutQuoteInDto {
   items: CheckoutItemInDto[];
+  domainId?: string | null;
+  domainYears?: number;
+}
+
+/** The domain on a checkout, priced now. */
+export interface CheckoutDomainOutDto {
+  id: string;
+  name: string;
+  years: number;
+  /** How many years can be picked, fewest first. */
+  yearOptions: number[];
+  /** For one year. */
+  unitPrice: number;
+  amount: number;
+  /** Why it cannot be bought now, or null. */
+  problem: string | null;
+}
+
+/** The email chosen with the domain on a checkout, priced now. */
+export interface CheckoutEmailOutDto {
+  id: string;
+  /** The domain it is for. */
+  name: string;
+  /** The website it is for. */
+  productId: string;
+  slot: number;
+  storageGb: number;
+  months: EmailMonths;
+  amount: number;
+  /** Why it cannot be bought now, or null. */
+  problem: string | null;
 }
 
 /** One line of a basket or checkout, priced now. */
@@ -89,8 +127,8 @@ export interface CheckoutLineOutDto {
   /** Switching now: what it does. Null otherwise, or when it cannot. */
   switch: CheckoutSwitchOutDto | null;
   /**
-   * Website products only: the website it pays for, by slot, and its name
-   * (the part of its address after "web-"). Null for other products.
+   * Website products only: the website it pays for, by slot, and its
+   * address, e.g. "web-jo". Null for other products.
    */
   site: { slot: number; name: string } | null;
   /** Why this line cannot be bought now, or null. */
@@ -104,6 +142,10 @@ export interface CheckoutLineOutDto {
  */
 export interface CheckoutQuoteOutDto {
   lines: CheckoutLineOutDto[];
+  /** The domain bought with them; null when there is none. */
+  domain: CheckoutDomainOutDto | null;
+  /** The email chosen with that domain; null when there is none. */
+  email: CheckoutEmailOutDto | null;
   /** Total of the lines without a problem. */
   total: number;
   /** True when there are lines and none has a problem. */
@@ -173,7 +215,7 @@ export interface AdminInvoiceInDto {
 }
 
 export interface PaymentItemOutDto {
-  /** Null for a custom line. */
+  /** Null for a custom, domain or email line. */
   productId: string | null;
   name: string;
   description: string | null;
@@ -181,6 +223,8 @@ export interface PaymentItemOutDto {
   unitPrice: number;
   quantity: number;
   durationDays: number | null;
+  /** Email lines: months it pays for; null otherwise. */
+  months: number | null;
   variantId: string | null;
   /** Website lines: which of the user's websites; null otherwise. */
   slot: number | null;

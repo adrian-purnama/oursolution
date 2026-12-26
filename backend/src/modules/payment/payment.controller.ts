@@ -146,8 +146,16 @@ export class PaymentController {
 
   quote = async (req: Request, res: Response) => {
     try {
-      const { items } = parseCheckoutQuoteInDto(req.body);
-      const data = await paymentService.quote(req.user!.id, items);
+      const { items, domainId, domainYears } = parseCheckoutQuoteInDto(
+        req.body,
+      );
+      const data = await paymentService.quote(
+        req.user!.id,
+        items,
+        new Date(),
+        domainId,
+        domainYears,
+      );
       return ok<CheckoutQuoteOutDto>(res, "Checkout priced", data);
     } catch (error) {
       return fail(res, error, "Could not price the checkout");

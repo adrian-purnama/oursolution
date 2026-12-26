@@ -108,6 +108,19 @@ export interface DeploymentInterface {
   pushed: PushedFingerprint | null;
   /** Websites only; null starts with a blank site. */
   template: DeploymentTemplate | null;
+  /**
+   * Websites only: the subdomain the customer chose (see
+   * models/websiteAddress); null is the default, web-<site>.
+   */
+  address: string | null;
+  /** When the customer last changed the address of a live website. */
+  addressChangedAt: Date | null;
+  /**
+   * Websites only: the customer's own domain it runs on, e.g.
+   * "kopisenja.com" (see models/domain); null is its address on ours, which
+   * it keeps to go back to.
+   */
+  customDomain: string | null;
   /** Websites only: private plugins its customer may add. */
   assignedPlugins: Types.ObjectId[];
   createdAt?: Date;

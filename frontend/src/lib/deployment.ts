@@ -56,7 +56,8 @@ export type DeploymentRun = {
   commandLabel: string | null
   /** Template runs only. */
   template: {
-    id: string
+    /** Null for the blank site. */
+    id: string | null
     name: string
     target: 'branch' | 'main'
     /** The branch it is in, once made. */
@@ -126,10 +127,21 @@ export type DeploymentVariant = {
 export type DeploymentSite = {
   /** 0 for the first website. */
   slot: number
-  /** ${SITE}: the part of its address after "web-". */
+  /** ${SITE}: what its name in Dokploy and its folders are made of. */
   name: string
   /** Never turned on yet. */
   draft: boolean
+  /** Its subdomain: the one the customer chose, or the default. */
+  address: string
+  defaultAddress: string
+  /** What every address ends with, e.g. "example.com"; empty when unset. */
+  domain: string
+  /** The customer's own domain it runs on instead, or null. */
+  customDomain: string | null
+  /** Whether the product lets customers choose an address. */
+  canChooseAddress: boolean
+  /** When the customer may change it again; null when they may now. */
+  nextAddressChangeAt: string | null
 }
 
 /**
@@ -166,16 +178,15 @@ export function refOf(deployment: Deployment): string {
 }
 
 /** The card title: the website's address for a website, else the product. */
-/** What a service is called: a website by its own name, else its product. */
+/** What a service is called: a website by its address, else its product. */
 export function deploymentName(deployment: Deployment): string {
-  return deployment.site
-    ? `web-${deployment.site.name}`
-    : deployment.product.name
+  const { site, product } = deployment
+  return site ? (site.customDomain ?? site.address) : product.name
 }
 
 export function deploymentTitle(deployment: Deployment): string {
   return deployment.site
-    ? `${deployment.product.name} · web-${deployment.site.name}`
+    ? `${deployment.product.name} · ${deploymentName(deployment)}`
     : deployment.product.name
 }
 

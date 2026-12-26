@@ -213,7 +213,9 @@ export default function DeploymentsAdminForm({
       return [
         row.user.email,
         row.deployment.product.name,
-        row.deployment.site ? `web-${row.deployment.site.name}` : '',
+        row.deployment.site?.address ?? '',
+        // Its name in Dokploy, when the customer chose another address.
+        row.deployment.site?.defaultAddress ?? '',
         ...row.deployment.hosts,
         row.deployment.internal?.username ?? '',
       ].some((text) => text.toLowerCase().includes(needle))

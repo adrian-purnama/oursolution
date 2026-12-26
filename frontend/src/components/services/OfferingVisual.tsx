@@ -7,6 +7,7 @@ import {
   Star,
   TrendingUp,
 } from 'lucide-react'
+import WorkflowVisual from '#/components/services/WorkflowVisual'
 import type { OfferingSlug } from '#/lib/offerings'
 import { m } from '#/paraglide/messages'
 
@@ -31,6 +32,8 @@ export default function OfferingVisual({ slug }: { slug: OfferingSlug }) {
         <CatalogVisual />
       ) : slug === 'web-store' ? (
         <StoreVisual />
+      ) : slug === 'business-automation' ? (
+        <WorkflowVisual />
       ) : (
         <DashboardVisual />
       )}

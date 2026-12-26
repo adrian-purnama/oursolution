@@ -5,7 +5,9 @@ import toast from 'react-hot-toast'
 import {
   AlertCircle,
   ChevronDown,
+  Globe,
   LoaderCircle,
+  Mail,
   Minus,
   Plus,
   ShoppingCart,
@@ -26,7 +28,14 @@ import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
 import { cardLabel, fetchMyAutoRenewals } from '#/lib/autoRenewal'
 import type { SavedCard } from '#/lib/autoRenewal'
-import { emptyQuote, formatMoney, periodLabel, syncBasket } from '#/lib/billing'
+import {
+  domainLineLabel,
+  emailLineLabel,
+  emptyQuote,
+  formatMoney,
+  periodLabel,
+  syncBasket,
+} from '#/lib/billing'
 import type {
   CheckoutItem,
   CheckoutLine,
@@ -36,10 +45,10 @@ import type {
   Payment,
   PaymentList,
 } from '#/lib/billing'
+import { emailApi, storageLabel } from '#/lib/email'
 import { formatDateTime, PRODUCT_KIND_LABELS } from '#/lib/product'
 import type { CheckoutPlacement, VariantApplyMode } from '#/lib/product'
 import { cn } from '#/lib/utils'
-import { websiteLabel } from '#/lib/website'
 import { m } from '#/paraglide/messages'
 
 type State =
@@ -66,7 +75,9 @@ export default function CheckoutForm({
   renew = false,
   slot,
   templateId,
+  domainId,
   onRemoved,
+  onDomainRemoved,
   onPaymentCreated,
 }: {
   productId?: string
@@ -79,15 +90,19 @@ export default function CheckoutForm({
   slot?: number
   /** Buy now, a website product: a website template bought with it. */
   templateId?: string
+  /** Buy now: the domain chosen for a website, with it or alone. */
+  domainId?: string
   /** Buy now: a product was taken off, for a page that offered it. */
   onRemoved?: (productId: string) => void
+  /** The customer does not want the domain; without it, it only leaves. */
+  onDomainRemoved?: () => void
   /**
    * Called with the new invoice instead of opening its page, for a flow
    * that shows the payment itself (the website wizard).
    */
   onPaymentCreated?: (paymentId: string) => void
 }) {
-  const direct = Boolean(productId)
+  const direct = Boolean(productId || domainId)
   const navigate = useNavigate()
   const { refreshAuth, user } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -95,6 +110,8 @@ export default function CheckoutForm({
   const [paying, setPaying] = useState(false)
   // Buy now keeps its items here instead of in the basket.
   const directItems = useRef<CheckoutItem[]>(itemsToBuy())
+  const directDomain = useRef(domainId)
+  const domainYears = useRef(1)
 
   function itemsToBuy(): CheckoutItem[] {
     if (!productId) return []
@@ -119,7 +136,12 @@ export default function CheckoutForm({
   async function priceDirect() {
     return apiFetch<CheckoutQuote>('/me/checkout/quote', {
       method: 'POST',
-      body: JSON.stringify({ items: directItems.current }),
+      body: JSON.stringify({
+        items: directItems.current,
+        ...(directDomain.current
+          ? { domainId: directDomain.current, domainYears: domainYears.current }
+          : {}),
+      }),
     })
   }
 
@@ -145,8 +167,10 @@ export default function CheckoutForm({
 
   useEffect(() => {
     directItems.current = itemsToBuy()
+    if (directDomain.current !== domainId) domainYears.current = 1
+    directDomain.current = domainId
     void load()
-  }, [productId, quantity, variantId, slot, templateId])
+  }, [productId, quantity, variantId, slot, templateId, domainId])
 
   // A new checkout voids the user's earlier unpaid one: say so before paying.
   const [openCheckout, setOpenCheckout] = useState<Payment | null>(null)
@@ -201,6 +225,58 @@ export default function CheckoutForm({
     }
   }
 
+  /** After the domain changed or something was taken off; `id` shows as busy meanwhile. */
+  async function repriceDirect(id: string): Promise<boolean> {
+    if (directItems.current.length === 0 && !directDomain.current) {
+      setState((current) =>
+        current.status === 'ready'
+          ? { status: 'ready', quote: emptyQuote(current.quote) }
+          : current,
+      )
+      return true
+    }
+    setBusyLine(id)
+    try {
+      return applyQuote(await priceDirect(), m.checkout_update_failed())
+    } catch {
+      toast.error(m.common_error_network_short())
+      return false
+    } finally {
+      setBusyLine(null)
+    }
+  }
+
+  async function changeYears(id: string, years: number) {
+    const before = domainYears.current
+    domainYears.current = years
+    // Not priced: what is shown stays what is bought.
+    if (!(await repriceDirect(id))) domainYears.current = before
+  }
+
+  async function removeDomain(id: string) {
+    directDomain.current = undefined
+    onDomainRemoved?.()
+    await repriceDirect(id)
+  }
+
+  /** Email comes with the domain by itself, so it is dropped for real. */
+  async function removeEmail({
+    id,
+    productId: website,
+    slot: number,
+  }: NonNullable<CheckoutQuote['email']>) {
+    setBusyLine(id)
+    try {
+      const response = await emailApi(website, number)('', 'DELETE')
+      if (!response.success) {
+        toast.error(response.message || m.email_remove_failed())
+      }
+    } catch {
+      toast.error(m.common_error_network_short())
+    }
+    await repriceDirect(id)
+  }
+
   async function remove(line: CheckoutLine) {
     const id = line.product.id
     if (direct) {
@@ -208,22 +284,7 @@ export default function CheckoutForm({
         (item) => item.productId !== id,
       )
       onRemoved?.(id)
-      if (directItems.current.length === 0) {
-        setState((current) =>
-          current.status === 'ready'
-            ? { status: 'ready', quote: emptyQuote(current.quote) }
-            : current,
-        )
-        return
-      }
-      setBusyLine(id)
-      try {
-        applyQuote(await priceDirect(), m.checkout_update_failed())
-      } catch {
-        toast.error(m.common_error_network_short())
-      } finally {
-        setBusyLine(null)
-      }
+      await repriceDirect(id)
       return
     }
     setBusyLine(id)
@@ -263,6 +324,10 @@ export default function CheckoutForm({
               ? { autoRenew: true }
               : {}),
           })),
+          ...(quote.domain
+            ? { domainId: quote.domain.id, domainYears: quote.domain.years }
+            : {}),
+          ...(quote.email ? { emailId: quote.email.id } : {}),
           fromBasket: !direct,
           ...(savedCard && useSavedCard ? { payWithSavedCard: true } : {}),
         }),
@@ -316,8 +381,9 @@ export default function CheckoutForm({
   }
 
   const { quote } = state
+  const { domain, email } = quote
 
-  if (quote.lines.length === 0) {
+  if (quote.lines.length === 0 && !domain) {
     return (
       <div className="rounded-xl border border-dashed border-[var(--line)] px-6 py-14 text-center">
         <ShoppingCart
@@ -335,7 +401,9 @@ export default function CheckoutForm({
     )
   }
 
-  const blocked = quote.lines.some((line) => line.problem)
+  const blocked =
+    quote.lines.some((line) => line.problem) ||
+    Boolean(domain?.problem ?? email?.problem)
   const money = (value: number) => formatMoney(value, quote.currency)
   // Dollar prices are an estimate: Midtrans charges their rupiah worth.
   const charge = quote.charge
@@ -384,6 +452,23 @@ export default function CheckoutForm({
                 onRemove={() => void remove(line)}
               />
             ))}
+            {domain ? (
+              <DomainRow
+                domain={domain}
+                currency={quote.currency}
+                busy={busyLine !== null || paying}
+                onYears={(years) => void changeYears(domain.id, years)}
+                onRemove={() => void removeDomain(domain.id)}
+              />
+            ) : null}
+            {email ? (
+              <EmailRow
+                email={email}
+                currency={quote.currency}
+                busy={busyLine !== null || paying}
+                onRemove={() => void removeEmail(email)}
+              />
+            ) : null}
           </ul>
         </section>
 
@@ -404,6 +489,25 @@ export default function CheckoutForm({
                 <dd className="shrink-0 tabular-nums">{money(line.amount)}</dd>
               </div>
             ))}
+            {domain ? (
+              <div className="flex justify-between gap-3">
+                <dt className="min-w-0 truncate text-[var(--muted)]">
+                  {domain.name}
+                  {domain.years > 1 ? ` × ${domain.years}` : ''}
+                </dt>
+                <dd className="shrink-0 tabular-nums">
+                  {money(domain.amount)}
+                </dd>
+              </div>
+            ) : null}
+            {email ? (
+              <div className="flex justify-between gap-3">
+                <dt className="min-w-0 truncate text-[var(--muted)]">
+                  {emailLineLabel(email.months)}
+                </dt>
+                <dd className="shrink-0 tabular-nums">{money(email.amount)}</dd>
+              </div>
+            ) : null}
           </dl>
           <div className="mt-4 flex items-baseline justify-between border-t border-[var(--line)] pt-4">
             <span className="text-sm font-medium">{m.common_total()}</span>
@@ -484,6 +588,197 @@ export default function CheckoutForm({
   )
 }
 
+/** A number with one less and one more; null when there is no such step. */
+function Stepper({
+  value,
+  label,
+  less,
+  more,
+  lessLabel,
+  moreLabel,
+  busy,
+  onChange,
+}: {
+  value: number
+  label: string
+  less: number | null
+  more: number | null
+  lessLabel: string
+  moreLabel: string
+  busy: boolean
+  onChange: (value: number) => void
+}) {
+  return (
+    <div
+      className="inline-flex items-center rounded-md border border-[var(--line)]"
+      role="group"
+      aria-label={label}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={busy || less === null}
+        onClick={() => less !== null && onChange(less)}
+        aria-label={lessLabel}
+      >
+        <Minus className="size-3.5" aria-hidden />
+      </Button>
+      <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">
+        {value}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-sm"
+        disabled={busy || more === null}
+        onClick={() => more !== null && onChange(more)}
+        aria-label={moreLabel}
+      >
+        <Plus className="size-3.5" aria-hidden />
+      </Button>
+    </div>
+  )
+}
+
+/** A domain name, for as many years as its ending can be bought at once. */
+function DomainRow({
+  domain,
+  currency,
+  busy,
+  onYears,
+  onRemove,
+}: {
+  domain: NonNullable<CheckoutQuote['domain']>
+  currency: Currency
+  busy: boolean
+  onYears: (years: number) => void
+  onRemove: () => void
+}) {
+  const { years, yearOptions } = domain
+  return (
+    <li className="flex gap-3 py-5 sm:gap-4">
+      <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white sm:size-20">
+        <Globe className="size-5 text-[var(--muted)]" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-[var(--muted)]">
+              {domainLineLabel(years)}
+            </p>
+            <p className="font-medium break-all">{domain.name}</p>
+            {years > 1 && !domain.problem ? (
+              <p className="mt-0.5 text-sm text-[var(--muted)]">
+                {m.domain_price_year({
+                  price: formatMoney(domain.unitPrice, currency),
+                })}
+              </p>
+            ) : null}
+          </div>
+          <p className="shrink-0 font-medium tabular-nums">
+            {formatMoney(domain.amount, currency)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {yearOptions.length > 1 ? (
+            <div className="flex items-center gap-3">
+              <Stepper
+                value={years}
+                label={m.domain_years_of({ name: domain.name })}
+                less={
+                  yearOptions.filter((option) => option < years).at(-1) ?? null
+                }
+                more={yearOptions.find((option) => option > years) ?? null}
+                lessLabel={m.domain_years_less()}
+                moreLabel={m.domain_years_more()}
+                busy={busy}
+                onChange={onYears}
+              />
+              <span className="text-xs text-[var(--muted)]">
+                {years === 1 ? m.domain_year_unit() : m.domain_years_unit()}
+              </span>
+            </div>
+          ) : null}
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onRemove}
+            className="ml-auto text-[var(--muted)]"
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {m.common_remove()}
+          </Button>
+        </div>
+        {domain.problem ? (
+          <p className="flex items-start gap-1.5 text-sm text-red-600">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {domain.problem}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
+/** Email on the domain above it, for its first month or year. */
+function EmailRow({
+  email,
+  currency,
+  busy,
+  onRemove,
+}: {
+  email: NonNullable<CheckoutQuote['email']>
+  currency: Currency
+  busy: boolean
+  onRemove: () => void
+}) {
+  return (
+    <li className="flex gap-3 py-5 sm:gap-4">
+      <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white sm:size-20">
+        <Mail className="size-5 text-[var(--muted)]" aria-hidden />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-xs text-[var(--muted)]">
+              {emailLineLabel(email.months)}
+            </p>
+            <p className="font-medium break-all">{email.name}</p>
+          </div>
+          <p className="shrink-0 font-medium tabular-nums">
+            {formatMoney(email.amount, currency)}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-sm text-[var(--muted)]">
+            {storageLabel(email.storageGb)}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={busy}
+            onClick={onRemove}
+            className="text-[var(--muted)]"
+          >
+            <Trash2 className="size-3.5" aria-hidden />
+            {m.common_remove()}
+          </Button>
+        </div>
+        {email.problem ? (
+          <p className="flex items-start gap-1.5 text-sm text-red-600">
+            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+            {email.problem}
+          </p>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
 function CheckoutLineRow({
   line,
   currency,
@@ -554,7 +849,7 @@ function CheckoutLineRow({
             )}
             {line.site ? (
               <p className="mt-0.5 font-mono text-[13px] text-[var(--muted)]">
-                {websiteLabel(line.site.name)}
+                {line.site.name}
               </p>
             ) : null}
             {line.quantity > 1 ? (
@@ -574,38 +869,18 @@ function CheckoutLineRow({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {isSubscription ? (
             <div className="flex items-center gap-3">
-              <div
-                className="inline-flex items-center rounded-md border border-[var(--line)]"
-                role="group"
-                aria-label={m.checkout_periods_of({ name: line.product.name })}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy || line.quantity <= 1}
-                  onClick={() => onQuantity(line.quantity - 1)}
-                  aria-label={m.checkout_one_less()}
-                >
-                  <Minus className="size-3.5" aria-hidden />
-                </Button>
-                <span
-                  className="w-8 text-center text-sm tabular-nums"
-                  aria-live="polite"
-                >
-                  {line.quantity}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  disabled={busy || line.quantity >= line.maxQuantity}
-                  onClick={() => onQuantity(line.quantity + 1)}
-                  aria-label={m.checkout_one_more()}
-                >
-                  <Plus className="size-3.5" aria-hidden />
-                </Button>
-              </div>
+              <Stepper
+                value={line.quantity}
+                label={m.checkout_periods_of({ name: line.product.name })}
+                less={line.quantity > 1 ? line.quantity - 1 : null}
+                more={
+                  line.quantity < line.maxQuantity ? line.quantity + 1 : null
+                }
+                lessLabel={m.checkout_one_less()}
+                moreLabel={m.checkout_one_more()}
+                busy={busy}
+                onChange={onQuantity}
+              />
               <span className="text-xs text-[var(--muted)]">{period}</span>
             </div>
           ) : (

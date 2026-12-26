@@ -11,7 +11,7 @@ import {
   inputClassName,
 } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
-import { EMPTY_CONTACT } from '#/lib/contact'
+import { EMPTY_CONTACT, forgetContact } from '#/lib/contact'
 import type { ContactDetails } from '#/lib/contact'
 import { Textarea } from '#/components/ui/textarea'
 
@@ -158,6 +158,7 @@ export default function AppConfigForm() {
         toast.error(patchResponse.message || 'Failed to update app config')
         return
       }
+      forgetContact()
 
       if (logoFile) {
         const formData = new FormData()

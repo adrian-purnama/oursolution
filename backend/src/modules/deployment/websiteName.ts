@@ -6,6 +6,7 @@ import { UserModel } from "../../models/user/user.model";
 import { UserProductPeriodModel } from "../../models/userProductPeriod/userProductPeriod.model";
 import { usernameFromEmail } from "../../utils/deployment";
 import {
+  defaultAddressOf,
   FIRST_SLOT,
   siteNameOf,
   slotFilter,
@@ -13,8 +14,8 @@ import {
 } from "../../utils/slot";
 
 /**
- * The name of one of a user's websites: what ${SITE} is for it, and the
- * part of its address after "web-". Null when the user has no such
+ * What one of a user's websites is called on checkouts and invoices: its
+ * address, e.g. "web-jo" or the one the customer chose. Null when the user has no such
  * website: one exists once the website wizard made it (a deployment in
  * that slot), or, for the first, once it had time (bought before websites
  * had slots). Reads only models, so the payment service can use it.
@@ -25,7 +26,10 @@ export async function websiteNameOf(
   slot: Slot,
 ): Promise<string | null> {
   const [record, user] = await Promise.all([
-    DeploymentModel.exists({ userId, productId, ...slotFilter(slot) }),
+    DeploymentModel.findOne({ userId, productId, ...slotFilter(slot) })
+      .select("address")
+      .lean()
+      .exec(),
     UserModel.findById(userId).select("email deployUsername").lean().exec(),
   ]);
   if (!user) return null;
@@ -39,7 +43,12 @@ export async function websiteNameOf(
       }));
     if (!hadTime) return null;
   }
-  return siteNameOf(user.deployUsername ?? usernameFromEmail(user.email), slot);
+  return (
+    record?.address ??
+    defaultAddressOf(
+      siteNameOf(user.deployUsername ?? usernameFromEmail(user.email), slot),
+    )
+  );
 }
 
 /**

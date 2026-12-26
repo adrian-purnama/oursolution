@@ -33,13 +33,14 @@ import {
   formatDate,
   formatDaysLeft,
   formatUptime,
+  deploymentName,
   deploymentTitle,
   refOf,
 } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
 import { cardClassName, hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
-import { cancelWebsiteDraft, websiteLabel } from '#/lib/website'
+import { cancelWebsiteDraft } from '#/lib/website'
 import { m } from '#/paraglide/messages'
 
 const REFRESH_MS = 60_000
@@ -150,11 +151,7 @@ function ServiceCard({
           className="size-10 rounded-lg"
         />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">
-            {deployment.site
-              ? websiteLabel(deployment.site.name)
-              : deployment.product.name}
-          </p>
+          <p className="truncate font-medium">{deploymentName(deployment)}</p>
           <p className={`truncate text-sm ${hintClassName}`}>
             {deployment.hosts.at(0) ??
               (deployment.site
@@ -479,7 +476,7 @@ function UnfinishedWebsites({
             />
             <div className="min-w-0 flex-1">
               <p className="truncate font-medium">
-                {websiteLabel(website.site?.name ?? '')}
+                {website.site?.address ?? ''}
               </p>
               <p className={`truncate text-sm ${hintClassName}`}>
                 {website.entitled
@@ -524,7 +521,7 @@ function UnfinishedWebsites({
           <DialogHeader>
             <DialogTitle>
               {m.dep_list_unfinished_cancel_title({
-                name: websiteLabel(cancelling?.site?.name ?? ''),
+                name: cancelling?.site?.address ?? '',
               })}
             </DialogTitle>
             <DialogDescription>

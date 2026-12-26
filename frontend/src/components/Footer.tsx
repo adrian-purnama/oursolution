@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { useBranding } from '#/context/brandingContext'
+import { WhatsAppTextLink } from '#/components/WhatsAppButton'
 import { CONTACT_URL } from '#/lib/config'
 import { SHOW_HOME_STATE } from '#/lib/home'
 import { SERVICES } from '#/lib/services'
@@ -19,6 +20,7 @@ type FooterLink =
         | '/register'
         | '/privacy'
         | '/terms'
+        | '/sending-rules'
     }
   | { label: string; slug: ServiceSlug }
   | { label: string; href: string }
@@ -41,6 +43,7 @@ const footerColumns = (): { title: string; links: FooterLink[] }[] => [
       { label: m.nav_contact(), to: '/contact' },
       { label: m.nav_privacy(), to: '/privacy' },
       { label: m.nav_terms(), to: '/terms' },
+      { label: m.nav_sending(), to: '/sending-rules' },
     ],
   },
   {
@@ -78,6 +81,7 @@ export default function Footer() {
             >
               {m.footer_start_project()}
             </a>
+            <WhatsAppTextLink className="ml-5" />
           </div>
           {footerColumns().map((column) => (
             <div key={column.title}>

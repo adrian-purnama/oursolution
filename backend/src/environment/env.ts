@@ -233,6 +233,12 @@ export const env = {
   cloudflareTunnelService:
     process.env.CLOUDFLARE_TUNNEL_SERVICE?.trim() ||
     "http://dokploy-traefik:80",
+  // Hostinger, asked which domain names are free and what they cost.
+  // Optional: without it, no domains are sold. It never buys anything.
+  hostingerApiKey: process.env.HOSTINGER_API_KEY?.trim() || null,
+  // Faivelo's partner API, which runs customers' email. Optional: without
+  // it, no email is offered. "fvl_test_" is a sandbox: nothing is real.
+  faiveloPartnerKey: process.env.FAIVELO_PARTNER_KEY?.trim() || null,
   // Folders on the Dokploy host that customers' data lives in. A reset
   // only ever empties folders inside these; without it, reset is off.
   deployDataRoots: parseDataRoots(process.env.DEPLOY_DATA_ROOTS),

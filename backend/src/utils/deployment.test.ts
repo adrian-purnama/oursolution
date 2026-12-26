@@ -225,6 +225,8 @@ describe("resolveDeployment", () => {
   const builtIns = {
     USERNAME: "buharimuslim526",
     SITE: "buharimuslim526",
+    ADDRESS: "",
+    ORIGINS: "",
     EMAIL: "buhari@example.com",
     USER_ID: "u1",
     DOMAIN: "amfphub.com",
@@ -248,6 +250,30 @@ describe("resolveDeployment", () => {
     assert.equal(resolved.env.TIMEZONE, "UTC $HOME");
     assert.equal(resolved.env.OWNER, "buhari@example.com");
     assert.equal(resolved.env.USERNAME, "buharimuslim526");
+  });
+
+  it("opens a website on its free address next to its own domain", () => {
+    const website = {
+      name: "web-${SITE}",
+      variables: [],
+      domains: [{ serviceName: "web", subdomain: "${ADDRESS}", port: 3001 }],
+    };
+    const own = resolveDeployment(
+      website,
+      {
+        ...builtIns,
+        ADDRESS: "kopisenja",
+        DOMAIN: "com",
+        ORIGINS: "https://kopisenja.com,https://web-jane.amfphub.com",
+      },
+      {},
+    );
+    assert.deepEqual(own.domains, [
+      { serviceName: "web", host: "kopisenja.com", port: 3001 },
+      { serviceName: "web", host: "web-jane.amfphub.com", port: 3001 },
+    ]);
+    // Other products never get it.
+    assert.equal("ORIGINS" in resolveDeployment(GOOD, builtIns, {}).env, false);
   });
 
   it("falls back to the product default for an editable variable", () => {
@@ -297,6 +323,8 @@ describe("overrides", () => {
   const builtIns = {
     USERNAME: "jane",
     SITE: "jane",
+    ADDRESS: "",
+    ORIGINS: "",
     EMAIL: "jane@example.com",
     USER_ID: "u1",
     DOMAIN: "example.com",

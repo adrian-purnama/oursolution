@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bot,
   Boxes,
   Code2,
   DatabaseBackup,
@@ -137,8 +138,8 @@ export const SERVICES: Service[] = [
           body: m.svc_software_o3_body(),
         },
         {
-          id: 'custom-software',
-          icon: Code2,
+          id: 'business-automation',
+          icon: Bot,
           title: m.svc_software_o4_title(),
           hint: m.svc_software_o4_hint(),
           body: m.svc_software_o4_body(),

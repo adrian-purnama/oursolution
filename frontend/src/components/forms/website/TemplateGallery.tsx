@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ExternalLink, ImageOff, LoaderCircle, Search } from 'lucide-react'
+import {
+  Check,
+  ExternalLink,
+  ImageOff,
+  LoaderCircle,
+  PencilRuler,
+  Search,
+} from 'lucide-react'
 import CategoryPicker from '#/components/forms/shared/CategoryPicker'
+import ListPagination from '#/components/forms/shared/ListPagination'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { toAbsoluteMediaUrl } from '#/lib/api'
 import { formatMoney } from '#/lib/billing'
+import { paginate } from '#/lib/pagination'
 import { fetchTemplateGallery, findTemplates, plainText } from '#/lib/template'
 import type {
   GalleryCategory,
@@ -23,28 +32,66 @@ type State =
 
 const NO_CATEGORIES: GalleryCategory[] = []
 
-function priceText(template: GalleryTemplate): string {
-  if (template.owned) return m.template_owned()
-  if (template.price === 0) return m.template_free()
-  return template.price === null
-    ? ''
-    : formatMoney(template.price, template.currency)
+/** Cards on a page: fills whole rows of two and of three. */
+const PAGE_SIZE = 6
+
+const OWNERSHIPS = ['all', 'owned', 'notOwned'] as const
+type Ownership = (typeof OWNERSHIPS)[number]
+
+const OWNERSHIP_LABELS: Record<Ownership, () => string> = {
+  all: m.template_filter_all,
+  owned: m.template_owned,
+  notOwned: m.template_filter_not_owned,
+}
+
+/** What a template costs this customer, on its cover so it is seen first. */
+function PriceBadge({ template }: { template: GalleryTemplate }) {
+  if (!template.owned && template.price === null) return null
+  const free = template.price === 0
+  return (
+    <p
+      className={cn(
+        'absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm font-semibold tabular-nums shadow-sm',
+        template.owned
+          ? 'border-primary bg-primary text-primary-foreground'
+          : free
+            ? 'border-emerald-700 bg-emerald-700 text-white'
+            : 'border-[var(--line)] bg-white text-[var(--ink)]',
+      )}
+    >
+      {template.owned ? (
+        <>
+          <Check className="size-3.5" aria-hidden />
+          {m.template_owned()}
+        </>
+      ) : free ? (
+        m.template_free()
+      ) : (
+        formatMoney(template.price ?? 0, template.currency)
+      )}
+    </p>
+  )
 }
 
 /**
- * Website templates to search by name or description and filter by category.
+ * Website templates to search by name or description and filter by category
+ * and by whether the customer owns them.
  * What can be done with one is the page's: choose it for a new website, or
  * use it on one that runs.
  */
 export default function TemplateGallery({
-  first,
+  blankAction,
   selectedId,
   ownedFirst = false,
   onlyId,
   action,
 }: {
-  /** A card before the templates, e.g. a blank site. Hidden while filtering. */
-  first?: ReactNode
+  /**
+   * What can be done with a blank site. Its card comes before the templates,
+   * even when there are none or they do not load; hidden while filtering.
+   */
+  blankAction?: ReactNode
+  /** The chosen one; null is the blank site. */
   selectedId?: string | null
   /** Lists what the customer already owns before the rest. */
   ownedFirst?: boolean
@@ -55,6 +102,10 @@ export default function TemplateGallery({
   const [state, setState] = useState<State>({ status: 'loading' })
   const [query, setQuery] = useState('')
   const [categoryIds, setCategoryIds] = useState<string[]>([])
+  const [ownership, setOwnership] = useState<Ownership>('all')
+  /** Null until they turn a page or filter: the one with their choice. */
+  const [page, setPage] = useState<number | null>(null)
+  const top = useRef<HTMLDivElement>(null)
 
   const load = useCallback(async () => {
     setState({ status: 'loading' })
@@ -80,30 +131,51 @@ export default function TemplateGallery({
   const found = useMemo(() => {
     if (onlyId) return (all ?? []).filter(({ id }) => id === onlyId)
     const ticked = categories.filter(({ id }) => categoryIds.includes(id))
-    const matches = findTemplates(all ?? [], query, ticked)
+    const kept = (all ?? []).filter(
+      ({ owned }) => ownership === 'all' || owned === (ownership === 'owned'),
+    )
+    const matches = findTemplates(kept, query, ticked)
     return ownedFirst && !query.trim()
       ? [...matches].sort((a, b) => Number(b.owned) - Number(a.owned))
       : matches
-  }, [all, categories, query, categoryIds, ownedFirst, onlyId])
+  }, [all, categories, query, categoryIds, ownership, ownedFirst, onlyId])
 
   if (state.status === 'error') {
     return (
-      <div className="flex flex-col items-start gap-3 py-4">
-        <p className={`text-sm ${hintClassName}`}>{m.template_load_failed()}</p>
-        <Button type="button" variant="outline" onClick={() => void load()}>
-          {m.common_retry()}
-        </Button>
+      <div className="space-y-4">
+        {blankAction ? (
+          <CardGrid>
+            <BlankCard selected={selectedId === null} action={blankAction} />
+          </CardGrid>
+        ) : null}
+        <div className="flex flex-col items-start gap-3 py-4">
+          <p className={`text-sm ${hintClassName}`}>
+            {m.template_load_failed()}
+          </p>
+          <Button type="button" variant="outline" onClick={() => void load()}>
+            {m.common_retry()}
+          </Button>
+        </div>
       </div>
     )
   }
 
   const loading = state.status === 'loading'
   const templates = all ?? []
-  const filtering = query.trim() !== '' || categoryIds.length > 0
+  const searching = query.trim() !== '' || categoryIds.length > 0
+  const filtering = searching || ownership !== 'all'
+  // The blank site is a card like the others: null.
+  const cards = !filtering && blankAction ? [null, ...found] : found
+  const chosenAt = cards.findIndex((card) => (card?.id ?? null) === selectedId)
+  const shown = paginate(
+    cards,
+    page ?? Math.floor(Math.max(0, chosenAt) / PAGE_SIZE) + 1,
+    PAGE_SIZE,
+  )
   const names = new Map(categories.map(({ id, name }) => [id, name]))
 
   return (
-    <div className="space-y-4">
+    <div ref={top} className="scroll-mt-24 space-y-4">
       {(loading || templates.length > 0) && !onlyId ? (
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-0 flex-1 basis-56">
@@ -116,7 +188,10 @@ export default function TemplateGallery({
               value={query}
               aria-label={m.template_search()}
               placeholder={m.template_search()}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => {
+                setQuery(event.target.value)
+                setPage(1)
+              }}
               className="bg-white pl-9"
             />
           </div>
@@ -126,7 +201,10 @@ export default function TemplateGallery({
               loading={loading}
               categories={categories}
               value={categoryIds}
-              onChange={setCategoryIds}
+              onChange={(ids) => {
+                setCategoryIds(ids)
+                setPage(1)
+              }}
               texts={{
                 button: m.template_categories(),
                 search: m.template_categories_search(),
@@ -140,6 +218,31 @@ export default function TemplateGallery({
               }}
             />
           ) : null}
+          <div
+            role="group"
+            aria-label={m.template_filter_aria()}
+            className="flex basis-full flex-wrap gap-2"
+          >
+            {OWNERSHIPS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={ownership === key}
+                onClick={() => {
+                  setOwnership(key)
+                  setPage(1)
+                }}
+                className={cn(
+                  'rounded-full border px-3.5 py-1.5 text-sm transition',
+                  ownership === key
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--ink)]',
+                )}
+              >
+                {OWNERSHIP_LABELS[key]()}
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
 
@@ -157,7 +260,13 @@ export default function TemplateGallery({
         </p>
       ) : filtering && found.length === 0 ? (
         <div className="flex flex-col items-start gap-3 py-6">
-          <p className={`text-sm ${hintClassName}`}>{m.template_no_match()}</p>
+          <p className={`text-sm ${hintClassName}`}>
+            {searching || ownership === 'all'
+              ? m.template_no_match()
+              : ownership === 'owned'
+                ? m.template_none_owned()
+                : m.template_all_owned()}
+          </p>
           <Button
             type="button"
             variant="outline"
@@ -165,49 +274,76 @@ export default function TemplateGallery({
             onClick={() => {
               setQuery('')
               setCategoryIds([])
+              setOwnership('all')
             }}
           >
             {m.template_show_all()}
           </Button>
         </div>
       ) : (
-        <div className="@container">
-          <ul className="grid gap-4 sm:grid-cols-2 @3xl:grid-cols-3">
-            {!filtering && first ? <li className="flex">{first}</li> : null}
-            {found.map((template) => (
-              <li key={template.id} className="flex">
-                <TemplateCard
-                  template={template}
-                  categories={template.categoryIds.flatMap(
-                    (id) => names.get(id) ?? [],
-                  )}
-                  selected={selectedId === template.id}
-                  action={action(template)}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+        <CardGrid>
+          {shown.pageItems.map((template) =>
+            template ? (
+              <TemplateCard
+                key={template.id}
+                template={template}
+                categories={template.categoryIds.flatMap(
+                  (id) => names.get(id) ?? [],
+                )}
+                selected={selectedId === template.id}
+                action={action(template)}
+              />
+            ) : (
+              <BlankCard
+                key="blank"
+                selected={selectedId === null}
+                action={blankAction}
+              />
+            ),
+          )}
+        </CardGrid>
       )}
-      {!loading && templates.length === 0 ? (
+      {!loading && shown.totalPages > 1 ? (
+        <ListPagination
+          page={shown.page}
+          totalPages={shown.totalPages}
+          totalItems={cards.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={(next) => {
+            setPage(next)
+            top.current?.scrollIntoView({ block: 'start' })
+          }}
+        />
+      ) : null}
+      {!loading && templates.length === 0 && !blankAction ? (
         <p className={`text-sm ${hintClassName}`}>{m.template_none()}</p>
       ) : null}
     </div>
   )
 }
 
+function CardGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container">
+      <ul className="grid gap-4 sm:grid-cols-2 @3xl:grid-cols-3">{children}</ul>
+    </div>
+  )
+}
+
 /** The frame of one choice in the gallery. */
-export function GalleryCard({
+function GalleryCard({
   selected,
   cover,
+  badge,
   children,
 }: {
   selected: boolean
   cover: ReactNode
+  badge?: ReactNode
   children: ReactNode
 }) {
   return (
-    <article
+    <li
       className={cn(
         'flex w-full min-w-0 flex-col overflow-hidden rounded-lg border bg-white',
         selected
@@ -215,11 +351,34 @@ export function GalleryCard({
           : 'border-[var(--line)]',
       )}
     >
-      <div className="flex aspect-16/10 items-center justify-center overflow-hidden border-b border-[var(--line)] bg-[var(--surface)]">
+      <div className="relative flex aspect-16/10 items-center justify-center overflow-hidden border-b border-[var(--line)] bg-[var(--surface)]">
         {cover}
+        {badge}
       </div>
       <div className="flex flex-1 flex-col gap-1.5 p-3.5">{children}</div>
-    </article>
+    </li>
+  )
+}
+
+/** The blank site, always there to choose. */
+function BlankCard({
+  selected,
+  action,
+}: {
+  selected: boolean
+  action: ReactNode
+}) {
+  return (
+    <GalleryCard
+      selected={selected}
+      cover={<PencilRuler className="size-6 text-[var(--muted)]" aria-hidden />}
+    >
+      <h3 className="text-sm font-medium">{m.website_template_blank()}</h3>
+      <p className={`text-sm ${hintClassName}`}>
+        {m.website_template_blank_body()}
+      </p>
+      <div className="mt-auto pt-2">{action}</div>
+    </GalleryCard>
   )
 }
 
@@ -239,6 +398,7 @@ function TemplateCard({
   return (
     <GalleryCard
       selected={selected}
+      badge={<PriceBadge template={template} />}
       cover={
         cover ? (
           <img
@@ -252,12 +412,7 @@ function TemplateCard({
         )
       }
     >
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="min-w-0 truncate text-sm font-medium">
-          {template.name}
-        </h3>
-        <p className="shrink-0 text-sm tabular-nums">{priceText(template)}</p>
-      </div>
+      <h3 className="truncate text-sm font-medium">{template.name}</h3>
       {text ? (
         <p className={`line-clamp-2 text-sm ${hintClassName}`}>{text}</p>
       ) : null}

@@ -409,6 +409,17 @@ export default function Header() {
                       <FileText className="size-5" aria-hidden />
                       {m.nav_terms()}
                     </Link>
+                    <Link
+                      to="/sending-rules"
+                      className={drawerSubLinkClass}
+                      activeProps={{
+                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
+                      }}
+                      onClick={closeMenu}
+                    >
+                      <Mail className="size-5" aria-hidden />
+                      {m.nav_sending()}
+                    </Link>
                   </>
                   <Link
                     to="/services"
@@ -605,6 +616,11 @@ function DashboardMenu({
   const legal = [
     { to: '/privacy' as const, label: m.nav_privacy(), icon: ShieldCheck },
     { to: '/terms' as const, label: m.nav_terms(), icon: FileText },
+    {
+      to: '/sending-rules' as const,
+      label: m.nav_sending(),
+      icon: Mail,
+    },
   ]
   const current = items.find((item) =>
     item.to === '/' ? pathname === '/' : pathname.startsWith(item.to),

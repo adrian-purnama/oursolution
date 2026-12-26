@@ -5,10 +5,13 @@ import type {
   DeploymentOutDto,
   DeploymentSyncOutDto,
   SetWebsiteTemplateOutDto,
+  WebsiteAddressCheckOutDto,
   WebsiteStatusDto,
 } from "../../dto/deployment.dto";
 import type { PaymentOutDto } from "../../dto/payment.dto";
 import {
+  parseAddressName,
+  parseChangeWebsiteAddressInDto,
   parseDeploymentActionInDto,
   parseDeploymentBulkInDto,
   parseUpdateDeploymentOverridesInDto,
@@ -232,6 +235,39 @@ export class DeploymentController {
     }
   };
 
+  /** Whether a website could have the address in `?name=`. */
+  checkAddress = async (req: Request, res: Response) => {
+    try {
+      const data = await deploymentService.checkWebsiteAddress(
+        target(req, this.view),
+        productIdOf(req),
+        parseAddressName(req.query.name),
+        slotOfRequest(req),
+      );
+      return ok<WebsiteAddressCheckOutDto>(res, "Address checked", data);
+    } catch (error) {
+      return fail(res, error, "Failed to check the address");
+    }
+  };
+
+  /** Changes a website's address; a running one is redeployed onto it. */
+  changeAddress = async (req: Request, res: Response) => {
+    try {
+      const { name } = parseChangeWebsiteAddressInDto(req.body);
+      const data = await deploymentService.changeWebsiteAddress(
+        target(req, this.view),
+        productIdOf(req),
+        name,
+        req.user!.id,
+        this.view,
+        slotOfRequest(req),
+      );
+      return ok<DeploymentOutDto>(res, "Address saved", data);
+    } catch (error) {
+      return fail(res, error, "Failed to change the address");
+    }
+  };
+
   /** Customer: the paid invoices of one of their websites. */
   websiteInvoices = async (req: Request, res: Response) => {
     try {
@@ -246,7 +282,7 @@ export class DeploymentController {
     }
   };
 
-  /** Customer: put a template they own on their running website. */
+  /** Customer: put their template, or a blank site, on a running website. */
   useTemplate = async (req: Request, res: Response) => {
     try {
       const data = await deploymentService.useTemplate(

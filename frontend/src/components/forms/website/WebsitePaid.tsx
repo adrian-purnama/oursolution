@@ -5,6 +5,8 @@ import { paidWith } from '#/components/forms/billing/InvoiceDetail'
 import { Button } from '#/components/ui/button'
 import {
   downloadInvoice,
+  domainLineLabel,
+  emailLineLabel,
   formatDateTime,
   formatMoney,
   periodLabel,
@@ -121,7 +123,11 @@ function PaidInvoice({
 }) {
   const [downloading, setDownloading] = useState(false)
   const mine = invoice.items.filter(
-    (item) => isWebsite(item) || isTemplate(item),
+    (item) =>
+      isWebsite(item) ||
+      isTemplate(item) ||
+      item.kind === 'domain' ||
+      item.kind === 'email',
   )
   const others = invoice.items.length - mine.length
 
@@ -182,14 +188,18 @@ function PaidInvoice({
             <div className="min-w-0">
               <p className="break-words">{item.name}</p>
               <p className={`text-xs break-words ${hintClassName}`}>
-                {isTemplate(item)
-                  ? m.website_step_template()
-                  : [
-                      item.description,
-                      periodLabel(item.quantity, item.durationDays),
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                {item.kind === 'domain'
+                  ? domainLineLabel(item.quantity)
+                  : item.kind === 'email'
+                    ? emailLineLabel(item.months === 1 ? 1 : 12)
+                    : isTemplate(item)
+                      ? m.website_step_template()
+                      : [
+                          item.description,
+                          periodLabel(item.quantity, item.durationDays),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
               </p>
             </div>
             <p className="shrink-0 tabular-nums">

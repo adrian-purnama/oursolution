@@ -21,6 +21,7 @@ import { encodeResetToken } from "../../utils/resetToken";
 import {
   normalizeFullName,
   normalizePhone,
+  parsePostalAddress,
 } from "../../validation/personalDetails";
 import { passwordProblem } from "../../validation/password";
 import { appConfigService } from "../appConfig/appConfig.service";
@@ -334,12 +335,13 @@ export class AuthService {
 
   /**
    * Saves the user's full name and phone (asked when setting up a
-   * website). Both are personal data: refused values are not echoed back,
-   * and nothing here is logged.
+   * website), and their address when it is sent: null removes it. All
+   * personal data: refused values are not echoed back, and nothing here is
+   * logged.
    */
   async updateContact(
     userId: string,
-    input: { fullName: unknown; phone: unknown },
+    input: { fullName: unknown; phone: unknown; address?: unknown },
   ): Promise<{ fullName: string; phone: string }> {
     const fullName = normalizeFullName(input.fullName);
     if (!fullName) {
@@ -351,7 +353,20 @@ export class AuthService {
         "Enter a phone number with its country code, e.g. +62 812 3456 7890",
       );
     }
-    await UserModel.updateOne({ _id: userId }, { $set: { fullName, phone } });
+    const address =
+      input.address === undefined || input.address === null
+        ? input.address
+        : parsePostalAddress(input.address);
+    await UserModel.updateOne(
+      { _id: userId },
+      {
+        $set: {
+          fullName,
+          phone,
+          ...(address === undefined ? {} : { address }),
+        },
+      },
+    );
     return { fullName, phone };
   }
 

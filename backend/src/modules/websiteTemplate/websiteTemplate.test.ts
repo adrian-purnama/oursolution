@@ -24,6 +24,7 @@ import { parseCreateProductDto } from "../../validation/product";
 import {
   parseCreateTemplateCategoryDto,
   parseUpdateTemplateCategoryDto,
+  parseUseTemplateInDto,
 } from "../../validation/template";
 import { deploymentService } from "../deployment/deployment.service";
 import { cloudflareService } from "../cloudflare/cloudflare.service";
@@ -472,6 +473,61 @@ describe("a template on a running website", () => {
     assert.equal(done.runs[0]?.status, "succeeded");
     assert.match(done.runs[0]?.template?.branchName ?? "", /\(2\)$/);
     assert.equal(done.template, null);
+  });
+
+  it("can be the blank site, without any template there or owned", async () => {
+    const userId = await user();
+    const productId = await website(userId);
+    await turnedOn(userId, productId);
+    const sent: { zip: Buffer; branchName: string | null }[] = [];
+    InstaticSite.prototype.applyTemplate = async (zip, input) => {
+      sent.push({ zip, branchName: input.branchName });
+      return {
+        target: "branch",
+        branch: { id: "blank-site", name: input.branchName ?? "" },
+      };
+    };
+
+    await deploymentService.useTemplate(
+      userId,
+      productId,
+      parseUseTemplateInDto({ templateId: null, target: "branch" }),
+      userId,
+    );
+    const done = await finished(userId, productId);
+    assert.equal(sent.length, 1);
+    assert.match(sent[0]?.branchName ?? "", /^Blank site \d{4}-\d\d-\d\d$/);
+    const zip = sent[0]?.zip.toString("latin1") ?? "";
+    assert.equal(zip.split('"tableId":"pages"').length - 1, 1);
+    // Lists of these, even empty, could replace what the live site shares.
+    assert.doesNotMatch(zip, /"(media|mediaFolders|redirects|publication)":/);
+    assert.equal(done.runs[0]?.status, "succeeded");
+    assert.equal(done.runs[0]?.template?.id, null);
+    assert.equal(done.runs[0]?.template?.name, "Blank site");
+    assert.equal(done.template, null);
+  });
+
+  it("never puts the blank site on the site itself", async () => {
+    assert.throws(
+      () => parseUseTemplateInDto({ templateId: null, target: "main" }),
+      /only go into a branch/,
+    );
+    assert.throws(
+      () => parseUseTemplateInDto({ target: "branch" }),
+      /Choose a template/,
+    );
+    const userId = await user();
+    const productId = await website(userId);
+    await turnedOn(userId, productId);
+    await assert.rejects(
+      deploymentService.useTemplate(
+        userId,
+        productId,
+        { templateId: null, target: "main" },
+        userId,
+      ),
+      /only go into a branch/,
+    );
   });
 
   it("tries the wizard's failed choice again with the same id", async () => {

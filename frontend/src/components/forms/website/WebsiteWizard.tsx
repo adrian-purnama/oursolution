@@ -1,18 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
-import { ArrowLeft, ArrowRight, Check, LoaderCircle } from 'lucide-react'
+import { AlertCircle, Check, LoaderCircle } from 'lucide-react'
 import CheckoutForm from '#/components/forms/billing/CheckoutForm'
 import InvoiceDetail from '#/components/forms/billing/InvoiceDetail'
 import ContactDetailsForm from '#/components/forms/profile/ContactDetailsForm'
+import DomainOwnerForm from '#/components/forms/website/DomainOwnerForm'
+import WebsiteDomainStep from '#/components/forms/website/WebsiteDomainStep'
 import WebsitePaid from '#/components/forms/website/WebsitePaid'
 import WebsiteTemplateStep from '#/components/forms/website/WebsiteTemplateStep'
+import WizardActions from '#/components/forms/website/WizardActions'
 import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import { withSlot } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
+import { chosenDomainOf, isDomainPaid, useWebsiteDomains } from '#/lib/domain'
+import type { WebsiteDomainsState } from '#/lib/domain'
+import { storageLabel, useWebsiteEmail } from '#/lib/email'
 import type { PricingProduct } from '#/lib/product'
 import { setWebsiteTemplate } from '#/lib/template'
 import { hintClassName } from '#/lib/ui-classes'
@@ -22,7 +27,7 @@ import {
   WEBSITE_STEP_LABELS,
   fetchWebsite,
   startWebsite,
-  websiteLabel,
+  websiteHost,
 } from '#/lib/website'
 import type { WebsiteStep } from '#/lib/website'
 import { m } from '#/paraglide/messages'
@@ -140,17 +145,17 @@ function useWizardSite(
 }
 
 /**
- * Setting up a website, one step at a time: domain, template, the
- * customer's name and phone, payment, plugins, then turning it on. Each
- * run of the wizard is one website (a draft until it is turned on), so a
- * customer can set up as many as they like. Domain and plugins only explain
- * what is coming for now.
+ * Setting up a website, one step at a time: its address, template, the
+ * customer's name and phone, payment, then turning it on. Each run of the
+ * wizard is one website (a draft until it is turned on), so a customer can
+ * set up as many as they like. Plugins are added later, from its page.
  */
 export default function WebsiteWizard({
   variantId,
   slot,
   paymentId,
   step,
+  domainQuery,
 }: {
   variantId?: string
   /** Which of the user's websites; missing starts or resumes one. */
@@ -158,6 +163,8 @@ export default function WebsiteWizard({
   /** The invoice being paid at the payment step. */
   paymentId?: string
   step: WebsiteStep
+  /** A domain searched before coming here, searched again at its step. */
+  domainQuery?: string
 }) {
   const navigate = useNavigate()
   const { state, reload } = useWebsiteProduct()
@@ -189,10 +196,15 @@ export default function WebsiteWizard({
     (started) =>
       void navigate({
         to: '/websites/new',
-        search: search(step, started.slot),
+        search: {
+          ...search(step, started.slot),
+          ...(domainQuery ? { domain: domainQuery } : {}),
+        },
         replace: true,
       }),
   )
+
+  const domains = useWebsiteDomains(websiteProductId, slot)
 
   // Another tab may have paid or changed the choice meanwhile.
   const siteReady = site.state.status === 'ready'
@@ -200,12 +212,25 @@ export default function WebsiteWizard({
   useEffect(() => {
     if (siteReady && (step === 'template' || step === 'payment')) {
       void refresh()
+      void domains.reload()
     }
   }, [step])
 
+  // Opened by its link: a domain is not paid for before its owner is known.
+  const ownerMissing = chosenDomainOf(domains)?.owner === null
+  useEffect(() => {
+    if (step === 'payment' && ownerMissing) {
+      void navigate({
+        to: '/websites/new',
+        search: search('identity'),
+        replace: true,
+      })
+    }
+  }, [step, ownerMissing])
+
   if (state.status === 'loading') {
     return (
-      <div className="flex items-center gap-2 py-16 text-sm text-[var(--muted)]">
+      <div className="flex items-center justify-center gap-2 py-16 text-sm text-[var(--muted)]">
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
         {m.website_loading()}
       </div>
@@ -214,7 +239,7 @@ export default function WebsiteWizard({
 
   if (state.status === 'error') {
     return (
-      <div className="flex flex-col items-start gap-3 py-12">
+      <div className="flex flex-col items-center gap-3 py-12 text-center">
         <p className="text-sm text-[var(--muted)]">{m.website_load_failed()}</p>
         <Button type="button" variant="outline" onClick={() => void reload()}>
           {m.common_retry()}
@@ -225,7 +250,7 @@ export default function WebsiteWizard({
 
   if (state.status === 'none') {
     return (
-      <div className="flex flex-col items-start gap-3 py-12">
+      <div className="flex flex-col items-center gap-3 py-12 text-center">
         <p className="text-sm text-[var(--muted)]">{m.website_not_sold()}</p>
         <Button asChild variant="outline">
           <Link to="/pricing" className="no-underline">
@@ -238,7 +263,7 @@ export default function WebsiteWizard({
 
   if (site.state.status === 'loading') {
     return (
-      <div className="flex items-center gap-2 py-16 text-sm text-[var(--muted)]">
+      <div className="flex items-center justify-center gap-2 py-16 text-sm text-[var(--muted)]">
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
         {m.website_loading()}
       </div>
@@ -246,7 +271,7 @@ export default function WebsiteWizard({
   }
   if (site.state.status === 'error') {
     return (
-      <div className="flex flex-col items-start gap-3 py-12">
+      <div className="flex flex-col items-center gap-3 py-12 text-center">
         <p className="text-sm text-[var(--muted)]">{site.state.message}</p>
         <Button
           type="button"
@@ -261,39 +286,120 @@ export default function WebsiteWizard({
 
   const product = state.product
   const website = site.state.site
-  const index = WEBSITE_STEPS.indexOf(step)
-  const next = WEBSITE_STEPS[index + 1] as WebsiteStep | undefined
-  const back = index > 0 ? WEBSITE_STEPS[index - 1] : undefined
-
+  const domain = domains.state?.domain
+  const chosen = chosenDomainOf(domains)
+  const choosingTemplate =
+    website.state === 'notDeployed' && !website.template?.locked
+  const paidDomain = domain ? isDomainPaid(domain) : false
   return (
-    <div className="grid gap-8 md:grid-cols-[13rem_minmax(0,1fr)]">
-      <Stepper current={step} />
-      {/* The template gallery uses the whole width; the rest reads better narrow. */}
+    <div>
+      <Stepper current={step} onGo={goTo} />
+      {/* The gallery uses the whole width, the checkout has two columns. */}
       <section
         aria-labelledby="website-step-title"
-        className={cn('min-w-0', step !== 'template' && 'max-w-[38rem]')}
+        className={cn(
+          'mx-auto mt-8 min-w-0 sm:mt-12',
+          step === 'payment' ? 'max-w-5xl' : step !== 'template' && 'max-w-2xl',
+        )}
       >
-        {website.site ? (
-          <p className={`mb-3 font-mono text-[13px] ${hintClassName}`}>
-            {m.website_wizard_address({
-              address: websiteLabel(website.site.name),
-            })}
-          </p>
-        ) : null}
-        <h2 id="website-step-title" className="mb-1 text-lg font-medium">
-          {WEBSITE_STEP_LABELS[step]}
-        </h2>
         {step === 'domain' ? (
-          <Placeholder
-            text={m.website_domain_body()}
-            soon={m.website_domain_soon()}
-          />
+          <>
+            <StepHeader
+              step={step}
+              title={
+                paidDomain
+                  ? m.website_title_domain_paid()
+                  : m.website_title_domain()
+              }
+              body={m.website_domain_intro()}
+            />
+            <WebsiteDomainStep
+              website={website}
+              domains={domains}
+              initialQuery={domainQuery}
+              // Chosen: a reload should not search for it again.
+              onChosen={() =>
+                void navigate({
+                  to: '/websites/new',
+                  search: search('domain'),
+                  replace: true,
+                })
+              }
+              onSaved={site.update}
+              onContinue={() => goTo('template')}
+            />
+          </>
         ) : null}
         {step === 'template' ? (
-          <WebsiteTemplateStep website={website} onChange={site.update} />
+          <>
+            <StepHeader
+              step={step}
+              title={m.website_title_template()}
+              body={choosingTemplate ? m.website_template_body() : undefined}
+            />
+            {choosingTemplate ? (
+              <WizardActions atTop onBack={() => goTo('domain')}>
+                <Button type="button" onClick={() => goTo('identity')}>
+                  {m.website_continue()}
+                </Button>
+              </WizardActions>
+            ) : null}
+            <WebsiteTemplateStep website={website} onChange={site.update} />
+            <WizardActions onBack={() => goTo('domain')}>
+              <Button type="button" onClick={() => goTo('identity')}>
+                {m.website_continue()}
+              </Button>
+            </WizardActions>
+          </>
         ) : null}
         {step === 'identity' ? (
-          <IdentityStep onDone={() => goTo('payment')} />
+          <>
+            <StepHeader
+              step={step}
+              title={
+                chosen
+                  ? m.domain_owner_title({ name: chosen.name })
+                  : m.website_title_identity()
+              }
+              body={
+                chosen
+                  ? m.domain_owner_account_body()
+                  : m.website_identity_body()
+              }
+            />
+            {/* A domain needs more than a name and phone: asked once, here. */}
+            {chosen && domains.state ? (
+              <DomainOwnerForm
+                key={chosen.id}
+                name={chosen.name}
+                productId={product.id}
+                slot={website.slot}
+                suggested={domains.state.suggestedOwner}
+                inWizard
+                onSaved={(next) => {
+                  domains.update(next)
+                  goTo('payment')
+                }}
+                onBack={() => goTo('template')}
+              />
+            ) : domains.state || domains.failed ? (
+              <ContactDetailsForm
+                idPrefix="website"
+                submitLabel={m.website_save_continue()}
+                renderSubmit={(button) => (
+                  <WizardActions onBack={() => goTo('template')}>
+                    {button}
+                  </WizardActions>
+                )}
+                onSaved={() => goTo('payment')}
+              />
+            ) : (
+              <LoaderCircle
+                className="mx-auto size-5 animate-spin text-[var(--muted)]"
+                aria-label={m.website_loading()}
+              />
+            )}
+          </>
         ) : null}
         {step === 'payment' ? (
           <PaymentStep
@@ -301,6 +407,7 @@ export default function WebsiteWizard({
             website={website}
             variantId={variantId}
             paymentId={paymentId}
+            domains={domains}
             onPaymentCreated={(id) => showPayment(id)}
             onRetry={() => {
               void site.refresh().then(() => showPayment(undefined))
@@ -319,77 +426,95 @@ export default function WebsiteWizard({
               await site.reload()
             }}
             onPaid={async () => {
+              await domains.reload()
               // Then this step shows what was paid, or asks for what is
               // left (a template chosen after an old invoice).
               if (await site.reload(true)) showPayment(undefined)
             }}
           />
         ) : null}
-        {step === 'plugins' ? (
-          <Placeholder
-            text={m.website_plugins_body()}
-            soon={m.website_plugins_soon()}
+        {step === 'activate' ? (
+          <ActivateStep
+            website={website}
+            domains={domains}
+            onFix={goTo}
+            onBack={() => goTo('payment')}
           />
         ) : null}
-        {step === 'activate' ? (
-          <ActivateStep website={website} onFix={(fix) => goTo(fix)} />
-        ) : null}
 
-        {/* The identity form has its own submit button; payment has Continue once paid. */}
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--line)] pt-6">
-          {back ? (
-            <Button type="button" variant="ghost" onClick={() => goTo(back)}>
-              <ArrowLeft className="size-4" aria-hidden />
-              {m.website_back()}
-            </Button>
-          ) : (
-            <span />
-          )}
-          {next && step !== 'identity' && step !== 'payment' ? (
-            <Button type="button" onClick={() => goTo(next)}>
-              {m.website_continue()}
-              <ArrowRight className="size-4" aria-hidden />
-            </Button>
-          ) : null}
-          {step === 'payment' &&
-          website.entitled &&
-          !unpaidTemplateOf(website) ? (
-            <Button type="button" onClick={() => goTo('plugins')}>
-              {m.website_continue()}
-              <ArrowRight className="size-4" aria-hidden />
-            </Button>
-          ) : null}
-        </div>
+        {step === 'payment' ? (
+          <WizardActions onBack={() => goTo('identity')}>
+            {website.entitled && !unpaidTemplateOf(website) ? (
+              <Button type="button" onClick={() => goTo('activate')}>
+                {m.website_continue()}
+              </Button>
+            ) : null}
+          </WizardActions>
+        ) : null}
       </section>
     </div>
   )
 }
 
+/** What a step asks, in one line, and why. */
+function StepHeader({
+  step,
+  title,
+  body,
+}: {
+  step: WebsiteStep
+  title: string
+  body?: string
+}) {
+  return (
+    <div className="mb-8 text-center">
+      {/* Wider screens name the steps along the top. */}
+      <p className={`mb-1 text-sm sm:hidden ${hintClassName}`}>
+        {m.website_step_count({
+          step: WEBSITE_STEPS.indexOf(step) + 1,
+          total: WEBSITE_STEPS.length,
+        })}
+      </p>
+      <h2
+        id="website-step-title"
+        className="text-2xl font-medium tracking-tight text-balance"
+      >
+        {title}
+      </h2>
+      {body ? (
+        <p
+          className={`mx-auto mt-2 max-w-xl text-sm text-pretty ${hintClassName}`}
+        >
+          {body}
+        </p>
+      ) : null}
+    </div>
+  )
+}
+
 /**
- * The steps as one connected path, filled in up to where the customer is.
- * On a phone only the dots show: the step's title is right below them.
+ * The steps as one connected path, filled in up to where the customer is;
+ * a step behind them opens again. On a phone only the dots show.
  */
-function Stepper({ current }: { current: WebsiteStep }) {
+function Stepper({
+  current,
+  onGo,
+}: {
+  current: WebsiteStep
+  onGo: (step: WebsiteStep) => void
+}) {
   const at = WEBSITE_STEPS.indexOf(current)
   return (
-    <nav aria-label={m.website_steps_aria()} className="min-w-0">
-      <ol className="flex md:flex-col">
+    <nav aria-label={m.website_steps_aria()} className="mx-auto max-w-2xl">
+      <ol className="grid grid-cols-5">
         {WEBSITE_STEPS.map((step, index) => {
           const done = index < at
           const active = index === at
-          const last = index === WEBSITE_STEPS.length - 1
-          return (
-            <li
-              key={step}
-              aria-current={active ? 'step' : undefined}
-              className={cn(
-                'relative flex items-center text-sm md:items-start md:gap-3',
-                !last && 'flex-1 md:pb-7',
-              )}
-            >
+          const content = (
+            <>
               <span
                 className={cn(
-                  'flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors duration-300 motion-reduce:transition-none',
+                  'flex size-7 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors duration-300 motion-reduce:transition-none',
                   done && 'border-primary bg-primary text-primary-foreground',
                   active &&
                     'border-primary bg-white text-primary ring-4 ring-primary/15',
@@ -401,24 +526,9 @@ function Stepper({ current }: { current: WebsiteStep }) {
               >
                 {done ? <Check className="size-3.5" /> : index + 1}
               </span>
-              {last ? null : (
-                <span
-                  className="mx-1.5 h-0.5 flex-1 overflow-hidden rounded-full bg-[var(--line)] md:absolute md:top-8 md:bottom-1 md:left-[13px] md:mx-0 md:h-auto md:w-0.5"
-                  aria-hidden
-                >
-                  <span
-                    className={cn(
-                      'block size-full origin-top-left bg-primary transition-transform duration-500 ease-out motion-reduce:transition-none',
-                      done
-                        ? 'scale-100'
-                        : 'scale-x-0 md:scale-x-100 md:scale-y-0',
-                    )}
-                  />
-                </span>
-              )}
               <span
                 className={cn(
-                  'sr-only md:not-sr-only md:leading-7',
+                  'sr-only sm:not-sr-only',
                   active
                     ? 'font-medium text-[var(--ink)]'
                     : done
@@ -428,6 +538,40 @@ function Stepper({ current }: { current: WebsiteStep }) {
               >
                 {WEBSITE_STEP_LABELS[step]}
               </span>
+            </>
+          )
+          const className =
+            'relative flex w-full flex-col items-center gap-2 text-center text-sm'
+          return (
+            <li
+              key={step}
+              aria-current={active ? 'step' : undefined}
+              className="relative"
+            >
+              {index === WEBSITE_STEPS.length - 1 ? null : (
+                <span
+                  className="absolute top-[13px] left-[calc(50%+1.375rem)] h-0.5 w-[calc(100%-2.75rem)] overflow-hidden rounded-full bg-[var(--line)]"
+                  aria-hidden
+                >
+                  <span
+                    className={cn(
+                      'block size-full origin-left bg-primary transition-transform duration-500 ease-out motion-reduce:transition-none',
+                      done ? 'scale-x-100' : 'scale-x-0',
+                    )}
+                  />
+                </span>
+              )}
+              {done ? (
+                <button
+                  type="button"
+                  className={cn(className, 'cursor-pointer hover:underline')}
+                  onClick={() => onGo(step)}
+                >
+                  {content}
+                </button>
+              ) : (
+                <span className={className}>{content}</span>
+              )}
             </li>
           )
         })}
@@ -442,30 +586,6 @@ function unpaidTemplateOf(website: Deployment): Deployment['template'] {
   return template?.status === 'waiting' && !template.owned ? template : null
 }
 
-/** A step that only explains what is coming. */
-function Placeholder({ text, soon }: { text: string; soon: string }) {
-  return (
-    <div className="space-y-3">
-      <p className="text-sm text-[var(--ink)]">{text}</p>
-      <p className={`text-xs ${hintClassName}`}>{soon}</p>
-    </div>
-  )
-}
-
-/** Full name and phone, kept on the account and pre-filled next time. */
-function IdentityStep({ onDone }: { onDone: () => void }) {
-  return (
-    <div className="space-y-4">
-      <p className={`text-sm ${hintClassName}`}>{m.website_identity_body()}</p>
-      <ContactDetailsForm
-        idPrefix="website"
-        submitLabel={m.website_save_continue()}
-        onSaved={onDone}
-      />
-    </div>
-  )
-}
-
 /**
  * Paying for this website, without leaving the wizard: the checkout, then
  * its invoice (Snap or the saved card) until it is paid, then what was paid.
@@ -475,6 +595,7 @@ function PaymentStep({
   website,
   variantId,
   paymentId,
+  domains,
   onPaymentCreated,
   onRetry,
   onWithoutTemplate,
@@ -484,6 +605,7 @@ function PaymentStep({
   website: Deployment
   variantId?: string
   paymentId?: string
+  domains: WebsiteDomainsState
   onPaymentCreated: (paymentId: string) => void
   onRetry: () => void
   /** The template was taken off the checkout: start with a blank site. */
@@ -491,33 +613,59 @@ function PaymentStep({
   onPaid: () => Promise<void>
 }) {
   const template = unpaidTemplateOf(website)
-  if (website.entitled && !template) {
-    return <WebsitePaid website={website} />
-  }
-  if (paymentId) {
+  const domain = chosenDomainOf(domains)
+  // Priced with it from the start, not a moment later.
+  if (domains.state === null && !paymentId) {
     return (
-      <InvoiceDetail
-        key={paymentId}
-        paymentId={paymentId}
-        embedded
-        onGranted={() => void onPaid()}
-        onRetry={onRetry}
+      <LoaderCircle
+        className="size-4 animate-spin text-[var(--muted)]"
+        aria-hidden
       />
     )
   }
+  if (website.entitled && !template && !domain) {
+    return (
+      <>
+        <StepHeader step="payment" title={m.website_title_paid()} />
+        <WebsitePaid website={website} />
+      </>
+    )
+  }
+  if (paymentId) {
+    return (
+      <>
+        <StepHeader step="payment" title={m.website_title_payment()} />
+        <InvoiceDetail
+          key={paymentId}
+          paymentId={paymentId}
+          embedded
+          onGranted={() => void onPaid()}
+          onRetry={onRetry}
+        />
+      </>
+    )
+  }
   return (
-    <div className="space-y-4">
-      <p className={`text-sm ${hintClassName}`}>
-        {website.entitled
-          ? m.website_payment_template_body({ name: template?.name ?? '' })
-          : template
-            ? m.website_payment_both_body({ name: template.name })
-            : m.website_payment_body()}
-      </p>
-      {website.entitled && template ? (
+    <>
+      <StepHeader
+        step="payment"
+        title={m.website_title_payment()}
+        body={
+          website.entitled
+            ? template
+              ? m.website_payment_template_body({ name: template.name })
+              : m.website_payment_domain_body({ name: domain?.name ?? '' })
+            : template
+              ? m.website_payment_both_body({ name: template.name })
+              : m.website_payment_body()
+        }
+      />
+      {website.entitled ? (
         <CheckoutForm
-          productId={template.id}
+          productId={template?.id}
+          domainId={domain?.id}
           onRemoved={() => void onWithoutTemplate()}
+          onDomainRemoved={() => void domains.remove()}
           onPaymentCreated={onPaymentCreated}
         />
       ) : (
@@ -526,23 +674,29 @@ function PaymentStep({
           variantId={variantId}
           slot={website.slot}
           templateId={template?.id}
+          domainId={domain?.id}
+          onDomainRemoved={() => void domains.remove()}
           onRemoved={(id) => {
             if (id === template?.id) void onWithoutTemplate()
           }}
           onPaymentCreated={onPaymentCreated}
         />
       )}
-    </div>
+    </>
   )
 }
 
-/** Turns the website on: the normal deploy, which also sets the site up. */
+/** What they get, then turning it on: the normal deploy, which also sets the site up. */
 function ActivateStep({
   website,
+  domains,
   onFix,
+  onBack,
 }: {
   website: Deployment
+  domains: WebsiteDomainsState
   onFix: (step: WebsiteStep) => void
+  onBack: () => void
 }) {
   const navigate = useNavigate()
   const { user } = useAuth()
@@ -601,22 +755,78 @@ function ActivateStep({
       : []),
   ]
 
+  const domain = domains.state?.domain
+  const email = useWebsiteEmail(productId, website.slot).state?.email
+  const host = website.site ? websiteHost(website.site) : ''
+  const ready = blockers.length === 0
+  const summary = [
+    {
+      label: m.website_summary_address(),
+      value: domain && isDomainPaid(domain) ? domain.name : host,
+    },
+    {
+      label: m.website_email_title(),
+      value:
+        email && email.status !== 'unpaid'
+          ? `${email.name} · ${storageLabel(email.storageGb)}`
+          : '',
+    },
+    {
+      label: m.website_summary_design(),
+      value: website.template?.name ?? m.website_template_blank(),
+    },
+    {
+      label: m.website_summary_contact(),
+      value: [user?.fullName, user?.phone].filter(Boolean).join(' · '),
+    },
+  ].filter(({ value }) => value)
+
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-[var(--ink)]">{m.website_activate_body()}</p>
-      {blockers.length > 0 ? (
-        <ul className="space-y-2">
+    <>
+      <StepHeader
+        step="activate"
+        title={
+          ready
+            ? m.website_title_activate()
+            : m.website_title_activate_waiting()
+        }
+        body={m.website_activate_body()}
+      />
+      <dl className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-white text-sm">
+        {summary.map(({ label, value }) => (
+          <div key={label} className="flex justify-between gap-6 px-4 py-3">
+            <dt className="text-[var(--muted)]">{label}</dt>
+            <dd className="min-w-0 text-right font-medium break-words">
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      {ready ? null : (
+        <ul className="mt-4 space-y-2">
           {blockers.map((blocker) => (
-            <li key={blocker.text}>
-              <Fix onClick={() => onFix(blocker.step)}>{blocker.text}</Fix>
+            <li
+              key={blocker.text}
+              className="flex items-center gap-3 rounded-lg bg-amber-50 px-4 py-2.5 text-sm text-amber-900"
+            >
+              <AlertCircle className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">{blocker.text}</span>
+              <button
+                type="button"
+                className="shrink-0 font-medium underline underline-offset-2"
+                aria-label={`${m.website_fix()}: ${blocker.text}`}
+                onClick={() => onFix(blocker.step)}
+              >
+                {m.website_fix()}
+              </button>
             </li>
           ))}
         </ul>
-      ) : (
+      )}
+      <WizardActions onBack={onBack}>
         <Button
           type="button"
-          size="lg"
-          disabled={starting}
+          disabled={!ready || starting}
           onClick={() => void activate()}
         >
           {starting ? (
@@ -624,25 +834,7 @@ function ActivateStep({
           ) : null}
           {m.website_activate_button()}
         </Button>
-      )}
-    </div>
-  )
-}
-
-function Fix({
-  children,
-  onClick,
-}: {
-  children: ReactNode
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="text-sm text-[var(--ink)] underline underline-offset-2"
-    >
-      {children}
-    </button>
+      </WizardActions>
+    </>
   )
 }

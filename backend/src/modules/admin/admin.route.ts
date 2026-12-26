@@ -11,7 +11,9 @@ import { AutoRenewalController } from "../autoRenewal/autoRenewal.controller";
 import { BroadcastController } from "../broadcast/broadcast.controller";
 import { CustomAppController } from "../customApp/customApp.controller";
 import { DeploymentController } from "../deployment/deployment.controller";
+import { DomainAdminController } from "../domain/domain.controller";
 import { DokployController } from "../dokploy/dokploy.controller";
+import { EmailAdminController } from "../email/emailAdmin.controller";
 import { PaymentController } from "../payment/payment.controller";
 import { ProductController } from "../product/product.controller";
 import { PurchaseController } from "../purchase/purchase.controller";
@@ -38,6 +40,8 @@ const autoRenewalController = new AutoRenewalController();
 const customAppController = new CustomAppController();
 const templateCategoryController = new TemplateCategoryController();
 const websitePluginController = new WebsitePluginController("admin");
+const domainController = new DomainAdminController();
+const mailController = new EmailAdminController();
 const uploadPlugin = uploadSingleFile("file", MAX_PLUGIN_FILE_BYTES, "The ZIP");
 
 // Everything under /admin is admin-only.
@@ -141,6 +145,14 @@ router.post(
   "/users/:id/deployments/:productId/commands/:commandId",
   deploymentController.runCommand,
 );
+router.get(
+  "/users/:id/deployments/:productId/address-check",
+  deploymentController.checkAddress,
+);
+router.put(
+  "/users/:id/deployments/:productId/address",
+  deploymentController.changeAddress,
+);
 router.post(
   "/users/:id/deployments/:productId/website-owner-link",
   deploymentController.websiteOwnerLink,
@@ -158,6 +170,38 @@ router.put(
   `${sitePlugins}/:key/settings`,
   websitePluginController.saveSettings,
 );
+
+// Domain names: what the team has to do, and what they sell for.
+router.get("/domains", domainController.list);
+router.get("/domains/settings", domainController.settings);
+router.put("/domains/settings", domainController.saveSettings);
+router.get("/domains/prices", domainController.listPrices);
+router.post("/domains/prices", domainController.checkPrice);
+router.patch("/domains/prices/:id", domainController.setPrice);
+router.post("/domains/prices/:id/refresh", domainController.refreshPrice);
+router.delete("/domains/prices/:id", domainController.removePrice);
+router.put("/domains/:id/name", domainController.changeName);
+router.put("/domains/:id/purchase", domainController.saveBought);
+router.post("/domains/:id/renewed", domainController.saveRenewed);
+router.post("/domains/:id/cloudflare", domainController.retryCloudflare);
+router.post("/domains/:id/activate", domainController.activate);
+router.post("/domains/:id/cancel", domainController.cancelOrder);
+
+// Customers' email: prices, and every domain with its mailboxes.
+const mailbox = "/mail/:id/mailboxes/:localPart";
+router.get("/mail", mailController.list);
+router.get("/mail/settings", mailController.settings);
+router.put("/mail/settings", mailController.saveSettings);
+router.get("/mail/:id", mailController.get);
+router.post("/mail/:id/check", mailController.check);
+router.put("/mail/:id/paused", mailController.setPaused);
+router.put("/mail/:id/plan", mailController.setPlan);
+router.put("/mail/:id/paid-until", mailController.setPaidUntil);
+router.get("/mail/:id/mailboxes", mailController.mailboxes);
+router.post("/mail/:id/mailboxes", mailController.createMailbox);
+router.patch(mailbox, mailController.updateMailbox);
+router.delete(mailbox, mailController.removeMailbox);
+router.post(`${mailbox}/reset-password`, mailController.resetPassword);
 
 router.get("/tickets", ticketController.listAll);
 router.get("/tickets/:id", ticketController.getAny);

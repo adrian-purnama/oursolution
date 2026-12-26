@@ -1,8 +1,9 @@
+import type { PostalAddress } from '#/lib/address'
 import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
 import type { Payment } from '#/lib/billing'
 import { withSlot } from '#/lib/deployment'
-import type { Deployment } from '#/lib/deployment'
+import type { Deployment, DeploymentSite } from '#/lib/deployment'
 import { m } from '#/paraglide/messages'
 
 /** The website wizard's steps, in order. */
@@ -11,7 +12,6 @@ export const WEBSITE_STEPS = [
   'template',
   'identity',
   'payment',
-  'plugins',
   'activate',
 ] as const
 export type WebsiteStep = (typeof WEBSITE_STEPS)[number]
@@ -34,9 +34,6 @@ export const WEBSITE_STEP_LABELS: Record<WebsiteStep, string> = {
   get payment() {
     return m.website_step_payment()
   },
-  get plugins() {
-    return m.website_step_plugins()
-  },
   get activate() {
     return m.website_step_activate()
   },
@@ -51,11 +48,11 @@ export function websiteWizardPath(
   return variantId ? `${path}&variantId=${encodeURIComponent(variantId)}` : path
 }
 
-/** A website's public address, from its name: "web-<name>.<domain>". */
 /** The website page's sections, in the order its menu lists them. */
 export const WEBSITE_TABS = [
   'overview',
   'domains',
+  'email',
   'templates',
   'plugins',
   'settings',
@@ -67,14 +64,14 @@ export function isWebsiteTab(value: unknown): value is WebsiteTab {
   return (WEBSITE_TABS as readonly unknown[]).includes(value)
 }
 
-export function websiteLabel(name: string): string {
-  return `web-${name}`
-}
-
-/** Saves the user's full name and phone (E.164 on the server). */
+/**
+ * Saves the user's full name and phone (E.164 on the server), and their
+ * address when given: null removes it.
+ */
 export function saveContactDetails(input: {
   fullName: string
   phone: string
+  address?: PostalAddress | null
 }): Promise<ApiResponse<{ fullName: string; phone: string }>> {
   return apiFetch<{ fullName: string; phone: string }>('/auth/contact', {
     method: 'PUT',
@@ -88,6 +85,57 @@ export function saveContactDetails(input: {
  */
 export function startWebsite(): Promise<ApiResponse<Deployment>> {
   return apiFetch<Deployment>('/me/deployments/websites', { method: 'POST' })
+}
+
+export type AddressProblem =
+  'tooShort' | 'tooLong' | 'invalid' | 'reserved' | 'taken'
+
+/** Whether a website could have an address, and if not, why. */
+export type AddressCheck = {
+  /** The name as it would be saved. */
+  name: string
+  available: boolean
+  problem: AddressProblem | null
+}
+
+/**
+ * Asks whether a website could have `name` as its subdomain. `apiBase`:
+ * "/me/deployments", or "/admin/users/:id/deployments".
+ */
+export function checkWebsiteAddress(
+  apiBase: string,
+  productId: string,
+  slot: number,
+  name: string,
+): Promise<ApiResponse<AddressCheck>> {
+  const query = new URLSearchParams({
+    name,
+    ...(slot ? { slot: String(slot) } : {}),
+  })
+  return apiFetch<AddressCheck>(
+    `${apiBase}/${productId}/address-check?${query.toString()}`,
+  )
+}
+
+/** The whole free address, e.g. "kopisenja.example.com". */
+export function websiteHost(
+  { address, domain }: DeploymentSite,
+  name = address,
+): string {
+  return domain ? `${name}.${domain}` : name
+}
+
+/** Saves a website's subdomain; a running website moves to it at once. */
+export function changeWebsiteAddress(
+  apiBase: string,
+  productId: string,
+  slot: number,
+  name: string,
+): Promise<ApiResponse<Deployment>> {
+  return apiFetch<Deployment>(
+    withSlot(`${apiBase}/${productId}/address`, slot),
+    { method: 'PUT', body: JSON.stringify({ name }) },
+  )
 }
 
 /** One of the user's websites. */

@@ -42,6 +42,7 @@ import {
 } from '#/components/forms/deployment/ServiceStatus'
 import DeploymentOverridesForm from '#/components/forms/admin/DeploymentOverridesForm'
 import ConfirmTextField from '#/components/forms/shared/ConfirmTextField'
+import WebsiteAddressForm from '#/components/forms/website/WebsiteAddressForm'
 import WebsiteOwnerButton from '#/components/forms/website/WebsiteOwnerButton'
 import { Button } from '#/components/ui/button'
 import {
@@ -226,6 +227,7 @@ export default function DeploymentPanel({
   refresh = 0,
   view = 'all',
   manageExtra,
+  overviewExtra,
 }: {
   /** "/me/deployments", or "/admin/users/:id/deployments". */
   apiBase: string
@@ -245,6 +247,8 @@ export default function DeploymentPanel({
   view?: 'all' | 'overview' | 'manage' | 'none'
   /** Shown in the manage part, above the activity. */
   manageExtra?: ReactNode
+  /** The last row of the service card. */
+  overviewExtra?: ReactNode
 }) {
   const [deployment, setDeployment] = useState<Deployment | null>(
     initial ?? null,
@@ -791,6 +795,7 @@ export default function DeploymentPanel({
                 </div>
               </div>
             ))}
+            {overviewExtra}
           </section>
         </ProductNotices>
       ) : null}
@@ -1156,6 +1161,21 @@ export default function DeploymentPanel({
               </li>
             ))}
           </ul>
+        </section>
+      ) : null}
+
+      {admin && section === 'overview' && deployment.site ? (
+        <section className="space-y-3">
+          <h3 className="text-sm font-medium">Address</h3>
+          <div className={`${cardClassName} px-5 py-4`}>
+            <WebsiteAddressForm
+              apiBase={apiBase}
+              website={deployment}
+              submitLabel={m.website_address_change()}
+              admin
+              onSaved={(next) => accept(next, true)}
+            />
+          </div>
         </section>
       ) : null}
 

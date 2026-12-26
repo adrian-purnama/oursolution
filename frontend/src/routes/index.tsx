@@ -26,15 +26,18 @@ export const Route = createFileRoute('/')({
 function HomePage() {
   const { isAuthenticated, isLoading } = useAuth()
   const navigate = useNavigate()
-  const showHome = useRouterState({
-    select: (state) => wantsHome(state.location.state),
+  // This page stays up while the next one loads: on the way somewhere else,
+  // such as the domain search's wizard, it must not send them away.
+  const toDashboard = useRouterState({
+    select: ({ location }) =>
+      location.pathname === '/' && !wantsHome(location.state),
   })
 
   useEffect(() => {
-    if (!isLoading && isAuthenticated && !showHome) {
+    if (!isLoading && isAuthenticated && toDashboard) {
       void navigate({ to: '/dashboard', replace: true })
     }
-  }, [isLoading, isAuthenticated, showHome, navigate])
+  }, [isLoading, isAuthenticated, toDashboard, navigate])
 
   return (
     <RevealScope className="overflow-x-clip bg-white text-[var(--ink)]">

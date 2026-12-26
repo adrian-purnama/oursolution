@@ -11,6 +11,7 @@ import type {
   ProductNotice,
   VariableVisibility,
 } from "../models/product/product.interface";
+import type { AddressProblem } from "../utils/websiteAddress";
 import type { ProductSummaryDto } from "./product.dto";
 
 export interface RunStepOutDto {
@@ -35,7 +36,8 @@ export interface DeploymentRunOutDto {
   commandLabel: string | null;
   /** Template runs only. */
   template: {
-    id: string;
+    /** Null for the blank site. */
+    id: string | null;
     name: string;
     target: TemplateTarget;
     branchName: string | null;
@@ -109,17 +111,48 @@ export interface DeploymentVariantOutDto {
   next: (VariantRefOutDto & { startsAt: string }) | null;
 }
 
+/** Which website a deployment is, and where it is found. */
+export interface DeploymentSiteOutDto {
+  slot: number;
+  /** ${SITE}: what its name in Dokploy and its folders are made of. */
+  name: string;
+  /** Never deployed yet. */
+  draft: boolean;
+  /** Its subdomain: the one its customer chose, or the default. */
+  address: string;
+  defaultAddress: string;
+  /** What every address ends with, e.g. "example.com"; empty when unset. */
+  domain: string;
+  /** The customer's own domain it runs on instead, or null. */
+  customDomain: string | null;
+  /** Whether the product lets customers choose an address. */
+  canChooseAddress: boolean;
+  /** When the customer may change it again; null when they may now. */
+  nextAddressChangeAt: string | null;
+}
+
+export interface ChangeWebsiteAddressInDto {
+  /** The subdomain; null for the default. */
+  name: string | null;
+}
+
+/** Whether a website could have an address. */
+export interface WebsiteAddressCheckOutDto {
+  /** The name as it would be saved. */
+  name: string;
+  available: boolean;
+  /** Why not; null when it is available. */
+  problem: AddressProblem | null;
+}
+
 export interface DeploymentOutDto {
   product: ProductSummaryDto;
   /** Deleted by an admin: it can no longer be extended. */
   productDeleted: boolean;
   /** Which of the user's websites (see utils/slot); 0 for other products. */
   slot: number;
-  /**
-   * Website products only: the website's name (${SITE}, the part of its
-   * address after "web-") and whether it is still a draft, never deployed.
-   */
-  site: { slot: number; name: string; draft: boolean } | null;
+  /** Website products only. */
+  site: DeploymentSiteOutDto | null;
   /**
    * Websites only: the template chosen for its start. waiting: the next
    * deploy puts it on the site. Null: a blank site.
@@ -295,9 +328,10 @@ export interface SetWebsiteTemplateOutDto extends DeploymentOutDto {
   cancelledInvoices: string[];
 }
 
-/** Puts an owned template on a running website. */
+/** Puts an owned template, or a blank site, on a running website. */
 export interface UseTemplateInDto {
-  templateId: string;
+  /** Null: a blank site, which only goes into a branch. */
+  templateId: string | null;
   target: TemplateTarget;
 }
 

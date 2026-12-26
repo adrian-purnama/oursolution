@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import type {
+  ChangeWebsiteAddressInDto,
   DeploymentActionInDto,
   DeploymentBulkInDto,
   UpdateDeploymentOverridesInDto,
@@ -33,6 +34,25 @@ export function parseDeploymentActionInDto(
     throw new Error(`action must be one of ${RUN_ACTIONS.join(", ")}`);
   }
   return { action: action as RunAction };
+}
+
+/** Longer than any address, so a wrong one is refused as too long. */
+const MAX_ADDRESS_INPUT = 200;
+
+/** A website address as typed; the service says what is wrong with it. */
+export function parseAddressName(value: unknown): string {
+  if (typeof value !== "string" || value.length > MAX_ADDRESS_INPUT) {
+    throw new Error("name must be a short text");
+  }
+  return value;
+}
+
+/** Body: `{ name }`; null goes back to the default address. */
+export function parseChangeWebsiteAddressInDto(
+  body: unknown,
+): ChangeWebsiteAddressInDto {
+  const { name } = asRecord(body);
+  return { name: name === null ? null : parseAddressName(name) };
 }
 
 /** Body: `{ action, targets: [{ userId, productId, slot? }] }`. */

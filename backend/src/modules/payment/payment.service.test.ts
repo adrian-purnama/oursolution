@@ -32,6 +32,8 @@ const USER = new Types.ObjectId().toString();
 const SUB = new Types.ObjectId().toString();
 const ONE = new Types.ObjectId().toString();
 const WEB = new Types.ObjectId().toString();
+const DOMAIN = new Types.ObjectId().toString();
+const EMAIL = new Types.ObjectId().toString();
 
 const subscription = {
   id: SUB,
@@ -114,6 +116,10 @@ function setup(
     savedToken?: string | null;
     /** The user's websites: their names by slot. */
     websites?: Record<number, string>;
+    /** What the chosen domain costs, or why it cannot be bought. */
+    domain?: { priceIdr: number; problem?: string };
+    /** Email chosen with that domain. */
+    email?: { priceIdr: number; problem?: string };
   } = {},
 ) {
   /** Cards saved, in order, and the order of saves and grants. */
@@ -136,6 +142,12 @@ function setup(
     [];
   const purchases: { productId: string; paymentId: string; id: string }[] = [];
   const granted: string[] = [];
+  /** Domain lines granted, and the websites each quote was asked with. */
+  const emailsPaid: { emailId: string; priceIdr: number; months: number }[] =
+    [];
+  const domainsPaid: { domainId: string; priceIdr: number; years: number }[] =
+    [];
+  const domainWebsites: string[][] = [];
   /** Makes adding time fail, like a database that is down. */
   const failGrants = { on: false };
   const products = opts.products ?? { [SUB]: subscription, [ONE]: oneTime };
@@ -298,6 +310,44 @@ function setup(
       },
     },
     store,
+    domains: {
+      quote: async (_userId, id, websites, _now, years) => {
+        domainWebsites.push(websites);
+        return opts.domain && id === DOMAIN
+          ? {
+              id,
+              name: "kopisenja.com",
+              priceIdr: opts.domain.priceIdr,
+              years,
+              yearOptions: [1, 2, 3, 5],
+              problem: opts.domain.problem ?? null,
+            }
+          : null;
+      },
+      paid: async ({ domainId, priceIdr, years }) => {
+        domainsPaid.push({ domainId, priceIdr, years });
+        return null;
+      },
+    },
+    emails: {
+      quote: async (_userId, domainId) =>
+        opts.email && domainId === DOMAIN
+          ? {
+              id: EMAIL,
+              name: "kopisenja.com",
+              productId: SUB,
+              slot: 1,
+              storageGb: 10,
+              months: 1,
+              priceIdr: opts.email.priceIdr,
+              problem: opts.email.problem ?? null,
+            }
+          : null,
+      paid: async ({ emailId, priceIdr, months }) => {
+        emailsPaid.push({ emailId, priceIdr, months });
+        return null;
+      },
+    },
     cards: {
       customerRefOf: async (userId) => `ref-${userId}`,
       tokenOf: async () => savedToken,
@@ -318,6 +368,7 @@ function setup(
   });
 
   return {
+    emailsPaid,
     service,
     payments,
     periods,
@@ -328,6 +379,8 @@ function setup(
     savedCards,
     events,
     failGrants,
+    domainsPaid,
+    domainWebsites,
   };
 }
 
@@ -424,12 +477,12 @@ describe("PaymentService with websites", () => {
     const { service, payments, periods } = setup({
       products,
       provider: allowAllProvider,
-      websites: { 0: "jo", 1: "jo-2" },
+      websites: { 0: "jo", 1: "web-jo-2" },
     });
     const quote = await service.quote(USER, [
       { productId: WEB, quantity: 1, slot: 1 },
     ]);
-    assert.deepEqual(quote.lines[0]!.site, { slot: 1, name: "jo-2" });
+    assert.deepEqual(quote.lines[0]!.site, { slot: 1, name: "web-jo-2" });
 
     const out = await service.checkout(USER, {
       items: [{ productId: WEB, quantity: 2, slot: 1 }],
@@ -1668,5 +1721,312 @@ describe("PaymentService: auto-renew", () => {
       service.checkout(USER, { ...basket, payWithSavedCard: true }),
       CheckoutError,
     );
+  });
+});
+
+describe("a domain on a checkout", () => {
+  const products = { [WEB]: website };
+  const items = [{ productId: WEB, quantity: 1, slot: 1 }];
+  const websites = { 1: "web-jo-2" };
+  const domain = { priceIdr: 252_000 };
+
+  it("is priced and paid together with its website", async () => {
+    const charges: ChargeRequest[] = [];
+    const t = setup({
+      products,
+      websites,
+      domain,
+      provider: pendingProvider(charges),
+    });
+    const quote = await t.service.quote(USER, items, new Date(), DOMAIN);
+    assert.equal(quote.total, 302_000);
+    assert.equal(quote.canCheckout, true);
+    assert.deepEqual(t.domainWebsites[0], [`${WEB}:1`]);
+
+    const out = await t.service.checkout(USER, {
+      items,
+      domainId: DOMAIN,
+      fromBasket: false,
+    });
+    assert.equal(charges[0]?.amount, 302_000);
+    assert.deepEqual(t.domainsPaid, []);
+
+    await t.service.applyProviderStatus(
+      out.paymentId,
+      paid(302_000),
+      "notification",
+    );
+    await t.service.applyProviderStatus(out.paymentId, paid(302_000), "poll");
+    assert.deepEqual(t.domainsPaid, [
+      { domainId: DOMAIN, priceIdr: 252_000, years: 1 },
+    ]);
+    assert.equal(t.periods.length, 1);
+  });
+
+  it("is charged for every year picked", async () => {
+    const charges: ChargeRequest[] = [];
+    const t = setup({
+      products,
+      websites,
+      domain,
+      provider: pendingProvider(charges),
+    });
+    const quote = await t.service.quote(USER, items, new Date(), DOMAIN, 3);
+    assert.equal(quote.domain?.unitPrice, 252_000);
+    assert.equal(quote.domain?.amount, 756_000);
+    assert.equal(quote.total, 806_000);
+
+    const out = await t.service.checkout(USER, {
+      items,
+      domainId: DOMAIN,
+      domainYears: 3,
+      fromBasket: false,
+    });
+    assert.equal(charges[0]?.amount, 806_000);
+    assert.equal(charges[0]?.lines[0]?.quantity, 3);
+    await t.service.applyProviderStatus(
+      out.paymentId,
+      paid(806_000),
+      "notification",
+    );
+    assert.deepEqual(t.domainsPaid, [
+      { domainId: DOMAIN, priceIdr: 756_000, years: 3 },
+    ]);
+  });
+
+  it("can be bought alone, for a website that has time", async () => {
+    const t = setup({ products, websites, domain });
+    const out = await t.service.checkout(USER, {
+      items: [],
+      domainId: DOMAIN,
+      fromBasket: false,
+    });
+    const payment = t.payments.get(out.paymentId)!;
+    assert.equal(payment.amount, 252_000);
+    assert.equal(payment.items[0]?.kind, "domain");
+  });
+
+  it("stops the checkout when it is taken or no longer chosen", async () => {
+    const taken = setup({
+      products,
+      websites,
+      domain: { ...domain, problem: "No longer available" },
+    });
+    const quote = await taken.service.quote(USER, items, new Date(), DOMAIN);
+    assert.equal(quote.canCheckout, false);
+    assert.equal(quote.total, 50_000);
+    const checkout = { items, domainId: DOMAIN, fromBasket: false };
+    await assert.rejects(taken.service.checkout(USER, checkout), CheckoutError);
+    const gone = setup({ products, websites });
+    await assert.rejects(gone.service.checkout(USER, checkout), CheckoutError);
+    assert.equal(gone.payments.size, 0);
+  });
+
+  it("charges its exact rupiah abroad, showing dollars", async () => {
+    const t = setup({
+      domain,
+      billing: {
+        regionOf: async () => ({ region: "INTL", locked: true }),
+        lockRegion: async () => {},
+      },
+    });
+    const quote = await t.service.quote(USER, [], new Date(), DOMAIN);
+    assert.equal(quote.domain?.amount, 1575);
+    assert.equal(quote.charge?.total, 252_000);
+  });
+
+  it("renews abroad in dollars by card, never without a rate", async () => {
+    const renew = (rate: number | null, charges: ChargeRequest[]) => {
+      const t = setup({
+        provider: instantProvider(
+          { status: "paid", reference: "tx-1" },
+          charges,
+        ),
+        billing: {
+          regionOf: async () => ({ region: "INTL", locked: true }),
+          lockRegion: async () => {},
+        },
+        rate,
+      });
+      const bill = t.service.issueDomainRenewal(
+        USER,
+        { id: DOMAIN, name: "kopisenja.com", priceIdr: 252_000 },
+        new Date(Date.now() + 60 * 60_000),
+      );
+      return { t, bill };
+    };
+    const charges: ChargeRequest[] = [];
+    const { t, bill } = renew(16_000, charges);
+    const { paymentId } = await bill;
+    assert.deepEqual(t.payments.get(paymentId)?.usdQuote, {
+      amountCents: 1575,
+      rate: 16_000,
+    });
+    assert.deepEqual(charges[0].methods, ["card", "googlePay"]);
+    const none = renew(null, []);
+    await assert.rejects(none.bill, CheckoutError);
+    assert.equal(none.t.payments.size, 0);
+  });
+
+  it("takes the email chosen with it on the same invoice", async () => {
+    const charges: ChargeRequest[] = [];
+    const t = setup({
+      products,
+      websites,
+      domain,
+      email: { priceIdr: 72_000 },
+      provider: pendingProvider(charges),
+    });
+    const quote = await t.service.quote(USER, items, new Date(), DOMAIN);
+    assert.equal(quote.email?.amount, 72_000);
+    assert.equal(quote.total, 374_000);
+    const checkout = { items, domainId: DOMAIN, fromBasket: false };
+    const out = await t.service.checkout(USER, { ...checkout, emailId: EMAIL });
+    assert.equal(charges[0]?.amount, 374_000);
+    assert.deepEqual(
+      t.payments.get(out.paymentId)?.items.map(({ kind }) => kind),
+      ["domain", "email", "subscription"],
+    );
+    await t.service.applyProviderStatus(
+      out.paymentId,
+      paid(374_000),
+      "notification",
+    );
+    assert.deepEqual(t.emailsPaid, [
+      { emailId: EMAIL, priceIdr: 72_000, months: 1 },
+    ]);
+    assert.equal(t.domainsPaid.length, 1);
+  });
+
+  it("charges only for the email that was shown", async () => {
+    const billing: BillingProfiles = {
+      regionOf: async () => ({ region: "INTL", locked: true }),
+      lockRegion: async () => {},
+    };
+    const t = setup({ domain, email: { priceIdr: 72_000 }, billing });
+    const checkout = { items: [], domainId: DOMAIN, fromBasket: false };
+    await assert.rejects(
+      t.service.checkout(USER, { ...checkout, emailId: ONE }),
+      /just changed/,
+    );
+    const without = await t.service.checkout(USER, checkout);
+    assert.equal(t.payments.get(without.paymentId)?.items.length, 1);
+    const both = await t.service.checkout(USER, {
+      ...checkout,
+      emailId: EMAIL,
+    });
+    assert.deepEqual(t.payments.get(both.paymentId)?.usdQuote, {
+      amountCents: 1575 + 450,
+      rate: 16_000,
+    });
+    const quote = await t.service.quote(USER, [], new Date(), DOMAIN);
+    assert.equal(quote.total, 2025);
+    assert.equal(quote.charge?.total, 324_000);
+
+    const unsold = setup({
+      domain,
+      email: { priceIdr: 0, problem: "No longer sold" },
+    });
+    assert.equal(
+      (await unsold.service.quote(USER, [], new Date(), DOMAIN)).canCheckout,
+      false,
+    );
+    await assert.rejects(
+      unsold.service.checkout(USER, { ...checkout, emailId: EMAIL }),
+      /No longer sold/,
+    );
+  });
+
+  it("cancels its unpaid checkout when another domain is chosen", async () => {
+    const t = setup({ products, websites, domain });
+    const out = await t.service.checkout(USER, {
+      items,
+      domainId: DOMAIN,
+      fromBasket: false,
+    });
+    await t.service.cancelForDomainChange(USER, DOMAIN);
+    assert.equal(t.payments.get(out.paymentId)?.status, "cancelled");
+  });
+
+  it("does not keep a website draft from being cancelled", async () => {
+    const t = setup({ products, websites, domain });
+    await t.service.checkout(USER, {
+      items,
+      domainId: DOMAIN,
+      fromBasket: false,
+    });
+    assert.equal((await t.service.cancelForWebsite(USER, WEB, 1)).length, 1);
+  });
+
+  it("keeps a renewal invoice open when the user checks out again", async () => {
+    const t = setup({ products, websites, domain });
+    const renewal = await t.service.issueDomainRenewal(
+      USER,
+      { id: DOMAIN, name: "kopisenja.com", priceIdr: 252_000 },
+      new Date(Date.now() + 30 * 24 * 60 * 60_000),
+    );
+    await t.service.checkout(USER, { items, fromBasket: false });
+    assert.equal(t.payments.get(renewal.paymentId)?.status, "pending");
+  });
+});
+
+describe("email on a domain", () => {
+  const email = {
+    id: new Types.ObjectId().toString(),
+    name: "kopisenja.com",
+    storage: "10 GB",
+    priceIdr: 864_000,
+    months: 12,
+  } as const;
+  const later = () => new Date(Date.now() + 60 * 60_000);
+
+  it("is billed for a year and granted once paid", async () => {
+    const t = setup({});
+    const { paymentId } = await t.service.issueEmail(
+      USER,
+      email,
+      false,
+      later(),
+    );
+    const invoice = t.payments.get(paymentId)!;
+    assert.equal(invoice.amount, 864_000);
+    assert.equal(invoice.source, "checkout");
+    assert.equal(invoice.items[0]?.kind, "email");
+    assert.deepEqual(t.emailsPaid, []);
+    await t.service.applyProviderStatus(
+      paymentId,
+      paid(864_000),
+      "notification",
+    );
+    assert.deepEqual(t.emailsPaid, [
+      { emailId: email.id, priceIdr: 864_000, months: 12 },
+    ]);
+  });
+
+  it("is billed for a month, and says so", async () => {
+    const t = setup({});
+    const { paymentId } = await t.service.issueEmail(
+      USER,
+      { ...email, priceIdr: 72_000, months: 1 },
+      false,
+      later(),
+    );
+    const mine = await t.service.getOwn(USER, paymentId);
+    assert.equal(mine.items[0]?.months, 1);
+    await t.service.applyProviderStatus(
+      paymentId,
+      paid(72_000),
+      "notification",
+    );
+    assert.equal(t.emailsPaid[0]?.months, 1);
+  });
+
+  it("cancels an order, but never a renewal", async () => {
+    const t = setup({});
+    const order = await t.service.issueEmail(USER, email, false, later());
+    const renewal = await t.service.issueEmail(USER, email, true, later());
+    await t.service.cancelForEmail(USER, email.id);
+    assert.equal(t.payments.get(order.paymentId)?.status, "cancelled");
+    assert.equal(t.payments.get(renewal.paymentId)?.status, "pending");
   });
 });

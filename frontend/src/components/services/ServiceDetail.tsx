@@ -6,7 +6,8 @@ import OfferingLink from '#/components/services/OfferingLink'
 import ServiceAction from '#/components/services/ServiceAction'
 import ServiceIcon from '#/components/services/ServiceIcon'
 import ServiceLogo from '#/components/services/ServiceLogo'
-import { getOffering } from '#/lib/offerings'
+import WhatsAppButton from '#/components/WhatsAppButton'
+import { CONTACT_URL } from '#/lib/config'
 import { SERVICES } from '#/lib/services'
 import type { Service } from '#/lib/services'
 import { m } from '#/paraglide/messages'
@@ -14,6 +15,8 @@ import { m } from '#/paraglide/messages'
 /** /services/<slug>: what one service is, what you get, and how it works. */
 export default function ServiceDetail({ service }: { service: Service }) {
   const steps = service.steps
+  const startsProject =
+    'href' in service.primary && service.primary.href === CONTACT_URL
   const others = SERVICES.filter((other) => other.slug !== service.slug)
 
   return (
@@ -42,6 +45,7 @@ export default function ServiceDetail({ service }: { service: Service }) {
             </p>
             <div className="flex flex-wrap gap-3">
               <ServiceAction action={service.primary} />
+              {startsProject ? <WhatsAppButton /> : null}
               {service.secondary ? (
                 <ServiceAction action={service.secondary} variant="outline" />
               ) : null}
@@ -83,9 +87,7 @@ export default function ServiceDetail({ service }: { service: Service }) {
                     >
                       {content}
                       <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium">
-                        {getOffering(id)
-                          ? m.offering_learn_more()
-                          : m.offering_talk_to_us()}
+                        {m.offering_learn_more()}
                         <ArrowRight
                           className="size-4 transition-transform duration-300 group-hover:translate-x-1"
                           aria-hidden
@@ -181,6 +183,7 @@ export default function ServiceDetail({ service }: { service: Service }) {
             </h2>
             <div className="flex flex-wrap gap-3">
               <ServiceAction action={service.primary} />
+              {startsProject ? <WhatsAppButton /> : null}
             </div>
           </div>
 

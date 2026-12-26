@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
-import { Check, LoaderCircle, Lock, PencilRuler } from 'lucide-react'
-import TemplateGallery, {
-  GalleryCard,
-} from '#/components/forms/website/TemplateGallery'
+import { Check, LoaderCircle, Lock } from 'lucide-react'
+import TemplateGallery from '#/components/forms/website/TemplateGallery'
 import { Button } from '#/components/ui/button'
 import {
   Dialog,
@@ -118,8 +116,12 @@ export default function WebsiteTemplateStep({
       <Button
         type="button"
         size="sm"
-        variant={selected ? 'default' : 'outline'}
-        className={selected ? undefined : 'border-input'}
+        variant="outline"
+        className={
+          selected
+            ? 'border-primary bg-primary/5 text-primary hover:bg-primary/5 hover:text-primary'
+            : 'border-input'
+        }
         aria-pressed={selected}
         aria-label={
           selected
@@ -145,25 +147,9 @@ export default function WebsiteTemplateStep({
 
   return (
     <div className="space-y-5">
-      <p className={`text-sm ${hintClassName}`}>{m.website_template_body()}</p>
       <TemplateGallery
         selectedId={chosen}
-        first={
-          <GalleryCard
-            selected={chosen === null}
-            cover={
-              <PencilRuler className="size-6 text-[var(--muted)]" aria-hidden />
-            }
-          >
-            <h3 className="text-sm font-medium">
-              {m.website_template_blank()}
-            </h3>
-            <p className={`text-sm ${hintClassName}`}>
-              {m.website_template_blank_body()}
-            </p>
-            <div className="mt-auto pt-2">{button(null)}</div>
-          </GalleryCard>
-        }
+        blankAction={button(null)}
         action={button}
       />
 

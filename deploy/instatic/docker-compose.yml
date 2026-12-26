@@ -53,7 +53,7 @@ services:
       - UPLOADS_DIR=/app/uploads
       - STATIC_DIR=/app/dist
       - RUNTIME_CACHE_DIR=/app/data/runtime-cache
-      - PUBLIC_ORIGIN=https://web-${SITE}.${DOMAIN}
+      - PUBLIC_ORIGIN=${ORIGINS}
       - INSTATIC_MANAGER_TOKEN=${INSTATIC_MANAGER_TOKEN}
       - INSTATIC_PUBLIC_SETUP=off
     expose:

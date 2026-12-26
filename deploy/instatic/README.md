@@ -28,7 +28,7 @@ websites; each is paid for on its own.
 `check` → `dokploy` → `route` → **`siteSetup`** → `ready`.
 
 `siteSetup` calls `POST /_instatic/manager/v1/bootstrap` on the site's
-public address, `https://web-<site>.<DEPLOY_DOMAIN>`, right after it is
+public address, `https://${ADDRESS}.<DEPLOY_DOMAIN>`, right after it is
 routed: the same from production and from a development machine. It creates
 the site, our Owner account (no password: admins open it with a one-time
 link from the customer's deployment), the `customer` role (everything but
@@ -50,8 +50,8 @@ purpose; watch for SQLite locking errors there.
 Each website is a deployment with a `slot` (0 for the first). `${SITE}` is
 the username for the first, then `<username>-2`, `-3`… (usernames are
 letters and digits only, so this never matches another customer's), and
-the name, subdomain and data folders all use it; a website product may not
-use `${USERNAME}` at all. `${SECRET}` is per website; the first keeps the
+the name and data folders use it; a website product may not use
+`${USERNAME}` at all. `${SECRET}` is per website; the first keeps the
 one it had before websites were numbered.
 
 - The wizard starts with `POST /me/deployments/websites`: the customer's
@@ -64,9 +64,35 @@ one it had before websites were numbered.
 - A website whose time ran out is turned off and keeps its data, like any
   other service.
 
+## Addresses
+
+`${ADDRESS}` is the website's subdomain: `web-<site>` until the customer
+chooses one (`kopisenja`), in the wizard's Domain step or the website's
+Domains tab. Only the domain and `PUBLIC_ORIGIN` use it, never the name or
+folders, so a change moves no data. Rules are in
+`backend/src/utils/websiteAddress.ts`:
+
+- Free to change until the website is first turned on. Then once per 24
+  hours for the customer; admins any time (the deployment's Overview tab).
+- A running website is redeployed onto the new address: Dokploy's domain and
+  `PUBLIC_ORIGIN` change (the site refuses sign-ins on any other address),
+  then the Cloudflare route. The old address stops, and is held 7 days for
+  that customer.
+- On the customer's own domain, the free address keeps working too. `${ORIGINS}`
+  lists both, the own domain first: the site takes forms and sign-ins on every
+  address in it, and makes its links with the first.
+- Reserved words, names starting with `web-`, names another product's
+  subdomain could give (`n8n-…`), and hosts already in Cloudflare are refused.
+
+The live Website product must have the subdomain `${ADDRESS}` and this
+folder's compose file (`PUBLIC_ORIGIN=${ORIGINS}`). Until
+then customers see their address but can't change it.
+
+## Moving to several websites
+
 Before the first customer gets a second website, run once:
 `npx tsx --env-file=.env src/scripts/migrateWebsiteSlots.ts --apply` (in
 `backend/`; without `--apply` it only counts). It gives older records
 `slot: 0` and drops the old one-per-user-and-product indexes, which would
 otherwise refuse a second website. The live Website product must use
-`${SITE}` too: paste the compose file, name and subdomain from this folder.
+`${SITE}` too: paste the compose file and name from this folder.

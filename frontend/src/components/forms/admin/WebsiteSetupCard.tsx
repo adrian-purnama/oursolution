@@ -107,9 +107,13 @@ export default function WebsiteSetupCard() {
       </dl>
       <p className={`text-xs ${hintClassName}`}>
         ${'{SITE}'} is the username for a customer's first website, then
-        username-2, -3… A saved compose change shows as “update available” on
-        each website below; select them and run Update, or open one to redeploy
-        it. Plugins and custom domains come later.
+        username-2, -3… {'${ADDRESS}'} is the subdomain the customer chooses,
+        web-{'${SITE}'} until then. A saved compose change shows as “update
+        available” on each website below; select them and run Update, or open
+        one to redeploy it. On a customer's own domain, both {'${ADDRESS}'} and{' '}
+        {'${DOMAIN}'} follow it. {'${ORIGINS}'} is every address the website
+        opens on: use it for PUBLIC_ORIGIN, or forms and sign-ins only work on
+        one.
       </p>
     </section>
   )

@@ -43,7 +43,8 @@ export type TemplateTarget = (typeof TEMPLATE_TARGETS)[number];
 
 /** What a template run puts where. */
 export interface TemplateUse {
-  productId: Types.ObjectId;
+  /** Null for the blank site, which is not a product. */
+  productId: Types.ObjectId | null;
   /** The template's name when it was used. */
   name: string;
   target: TemplateTarget;

@@ -1,3 +1,4 @@
+import type { EmailMonths } from "../emailDomain/emailDomain.interface";
 import { Types } from "mongoose";
 import type { ProductKind } from "../product/product.interface";
 import type { VariantApplyMode } from "../userProductPeriod/userProductPeriod.interface";
@@ -18,13 +19,18 @@ export const PAYMENT_STATUSES = [
 ] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 
-/** A store product, or "custom": a line an admin wrote, granting nothing. */
+/**
+ * A store product, "custom" (a line an admin wrote, granting nothing),
+ * "domain": a domain name, or "email": mailboxes on one, by the month or year.
+ */
 export const PAYMENT_ITEM_KINDS = [
   "subscription",
   "oneTime",
   "custom",
+  "domain",
+  "email",
 ] as const;
-export type PaymentItemKind = ProductKind | "custom";
+export type PaymentItemKind = ProductKind | "custom" | "domain" | "email";
 
 /**
  * When a subscription line's time starts:
@@ -63,14 +69,23 @@ export interface UsdQuote {
 
 /** One line on an invoice, priced as it was when the invoice was made. */
 export interface PaymentItem {
-  /** Null for a custom line. */
+  /** Null for a custom, domain or email line. */
   productId: Types.ObjectId | null;
+  /** Domain lines only: which one (see models/domain). */
+  domainId?: Types.ObjectId | null;
+  /** Email lines only: which one (see models/emailDomain). */
+  emailId?: Types.ObjectId | null;
+  /** Email lines only: months it pays for. Missing on older lines: 12. */
+  months?: EmailMonths | null;
   name: string;
   /** Extra detail shown under the name; custom lines mostly. */
   description: string | null;
   kind: PaymentItemKind;
   unitPrice: number;
-  /** Always 1 for a one-time product; periods to add for a subscription. */
+  /**
+   * Always 1 for a one-time product; periods to add for a subscription;
+   * years for a domain.
+   */
   quantity: number;
   /** Subscription only: days one period adds. */
   durationDays: number | null;

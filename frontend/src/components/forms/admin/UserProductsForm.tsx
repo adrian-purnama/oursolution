@@ -52,7 +52,7 @@ type Stopping = { product: ProductSummary; slot: number }
 
 /** "Website 2 (web-jane-2)": admins count websites from 1. */
 function websiteName(slot: number, name: string | null): string {
-  return name ? `Website ${slot + 1} (web-${name})` : `Website ${slot + 1}`
+  return name ? `Website ${slot + 1} (${name})` : `Website ${slot + 1}`
 }
 
 export default function UserProductsForm({ userId }: { userId: string }) {
@@ -242,7 +242,10 @@ export default function UserProductsForm({ userId }: { userId: string }) {
         { slot: 0, name: null as string | null },
         ...websites
           .filter((item) => item.product.id === productId && item.site)
-          .map((item) => ({ slot: item.slot, name: item.site?.name ?? null })),
+          .map((item) => ({
+            slot: item.slot,
+            name: item.site?.address ?? null,
+          })),
       ].map((choice) => [choice.slot, choice]),
     ).values(),
   ].sort((a, b) => a.slot - b.slot)

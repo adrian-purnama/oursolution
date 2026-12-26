@@ -50,6 +50,11 @@ export function siteNameOf(username: string, slot: Slot): string {
   return slot === FIRST_SLOT ? username : `${username}-${slot + 1}`;
 }
 
+/** The subdomain a website has until its customer chooses one. */
+export function defaultAddressOf(siteName: string): string {
+  return `web-${siteName}`;
+}
+
 /** The lowest slot not in use, or null when every one is. */
 export function firstFreeSlot(used: Iterable<number>): Slot | null {
   const taken = new Set(used);

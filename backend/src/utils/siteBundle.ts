@@ -142,15 +142,20 @@ function zipEntries(zip: Buffer): ZipEntry[] {
   }));
 }
 
-/** The manifest's entry with other content, stored uncompressed. */
-function manifestEntry(old: ZipEntry, manifest: Json): ZipEntry {
+/** The manifest's entry, stored uncompressed; keeps the old one's date. */
+function manifestEntry(manifest: Json, old?: ZipEntry): ZipEntry {
   const name = Buffer.from(MANIFEST_PATH);
   const content = Buffer.from(JSON.stringify(manifest));
   const header = Buffer.alloc(30);
   header.writeUInt32LE(LOCAL_HEADER, 0);
   header.writeUInt16LE(20, 4);
   header.writeUInt16LE(name.length, 26);
-  const listed = Buffer.concat([old.listed.subarray(0, 46), name]);
+  const fresh = Buffer.alloc(46);
+  fresh.writeUInt32LE(LISTED, 0);
+  fresh.writeUInt16LE(20, 4);
+  fresh.writeUInt16LE(20, 6);
+  fresh.writeUInt16LE(name.length, 28);
+  const listed = Buffer.concat([old?.listed.subarray(0, 46) ?? fresh, name]);
   listed.writeUInt32LE(0, 30); // no extra field, no comment
   for (const [record, at] of [
     [header, 6],
@@ -188,6 +193,11 @@ function writeZip(entries: ZipEntry[]): Buffer {
     ...directory,
     end,
   ]);
+}
+
+/** A site export of just this manifest, with no files. */
+export function writeSiteBundle(manifest: Json): Buffer {
+  return writeZip([manifestEntry(manifest)]);
 }
 
 /**
@@ -229,7 +239,7 @@ export function dropUnusedMedia(zip: Buffer): Buffer {
       .filter((item) => !kept.includes(item))
       .map(({ storagePath }) => `media/${String(storagePath)}`),
   );
-  entries[manifestAt] = manifestEntry(old, { ...rest, media: kept });
+  entries[manifestAt] = manifestEntry({ ...rest, media: kept }, old);
   return writeZip(entries.filter(({ name }) => !dropped.has(name)));
 }
 
