@@ -23,6 +23,14 @@ export function safeRedirect(value: unknown): string | undefined {
   return path
 }
 
+/** Signing in or up as a step of the website wizard, which has the title. */
+export type AuthInWizard = {
+  /** Signed in: the wizard goes on by itself. */
+  onDone: () => Promise<void>
+  /** To the other form: sign in instead of up, or the other way around. */
+  onSwitch: () => void
+}
+
 export type AuthSearch = { redirect?: string }
 
 /**

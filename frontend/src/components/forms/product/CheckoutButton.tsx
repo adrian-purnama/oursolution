@@ -7,7 +7,6 @@ import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { addToBasket } from '#/lib/billing'
 import { checkoutPath } from '#/lib/redirect'
-import { websiteWizardPath } from '#/lib/website'
 import type { PricingProduct } from '#/lib/product'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
@@ -111,23 +110,6 @@ export default function CheckoutButton({
   // its own page on the dashboard.
   const wizard = product.website
 
-  if (!isAuthenticated) {
-    return (
-      <Button asChild size={size} className={primary}>
-        <Link
-          to="/register"
-          search={{
-            redirect: wizard
-              ? websiteWizardPath(product.id, variantId)
-              : checkoutPath(product.id, variantId),
-          }}
-        >
-          {label}
-        </Link>
-      </Button>
-    )
-  }
-
   if (wizard) {
     return (
       <Button asChild size={size} className={primary}>
@@ -136,6 +118,21 @@ export default function CheckoutButton({
           search={{
             productId: product.id,
             ...(variantId ? { variantId } : {}),
+          }}
+        >
+          {label}
+        </Link>
+      </Button>
+    )
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <Button asChild size={size} className={primary}>
+        <Link
+          to="/register"
+          search={{
+            redirect: checkoutPath(product.id, variantId),
           }}
         >
           {label}

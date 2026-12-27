@@ -10,8 +10,8 @@ import { MAX_DOMAIN_QUERY } from '#/lib/domain'
 import { m } from '#/paraglide/messages'
 
 /**
- * A name for a new website: the wizard opens with it searched, after
- * signing in when needed. Nothing shows while no domains are sold.
+ * A name for a new website: the wizard opens with it searched, no
+ * account needed yet. Nothing shows while no domains are sold.
  */
 export default function HeroDomainSearch() {
   const id = useId()
@@ -63,7 +63,7 @@ export default function HeroDomainSearch() {
           className="h-10 border-0 bg-transparent shadow-none focus-visible:ring-0"
           value={query}
           maxLength={MAX_DOMAIN_QUERY}
-          placeholder="kopisenja.com"
+          placeholder="kopisenja"
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}

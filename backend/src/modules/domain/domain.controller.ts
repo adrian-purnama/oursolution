@@ -21,15 +21,18 @@ import {
 } from "../../validation/domain";
 import { parseRouteId } from "../../validation/parseParam";
 import { parsePageQuery } from "../../validation/payment";
+import { visitorOf } from "../payment/billingRegion";
 import { domainService } from "./domain.service";
 import { domainPriceService } from "./domainPrice.service";
 
 /** The signed-in user's own websites' domains. */
 export class DomainController {
+  /** Public: names for sale, priced for the visitor. */
   search = async (req: Request, res: Response) => {
     try {
+      const { region } = await visitorOf(req);
       const data = await domainService.search(
-        req.user!.id,
+        region,
         parseSearchText(req.query.q),
       );
       return ok<DomainSearchOutDto>(res, "Domains checked", data);

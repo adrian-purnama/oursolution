@@ -401,7 +401,8 @@ function DomainStanding({
   )
 }
 
-function DomainSearchForm({
+/** Looks a name up and lists what is free. Works without an account. */
+export function DomainSearchForm({
   initialQuery = '',
   saving,
   onChoose,
@@ -414,7 +415,9 @@ function DomainSearchForm({
 }) {
   const id = useId()
   const [query, setQuery] = useState(initialQuery)
-  const [busy, setBusy] = useState(false)
+  /** The name being looked up, if any. */
+  const [lookingFor, setLookingFor] = useState<string | null>(null)
+  const busy = lookingFor !== null
   const [found, setFound] = useState<DomainSearch | null>(null)
   const [error, setError] = useState<string | null>(null)
 
@@ -424,12 +427,13 @@ function DomainSearchForm({
 
   async function search(event?: FormEvent) {
     event?.preventDefault()
-    if (!query.trim() || busy) return
-    setBusy(true)
+    const name = query.trim()
+    if (!name || busy) return
+    setLookingFor(name)
     setError(null)
     try {
       const response = await apiFetch<DomainSearch>(
-        `/me/domains/search?q=${encodeURIComponent(query.trim())}`,
+        `/me/domains/search?q=${encodeURIComponent(name)}`,
       )
       setFound(response.data ?? null)
       if (!response.data) {
@@ -439,12 +443,14 @@ function DomainSearchForm({
       setFound(null)
       setError(m.common_error_network_short())
     } finally {
-      setBusy(false)
+      setLookingFor(null)
     }
   }
 
-  const free = found?.results.filter(({ available }) => available) ?? []
-  const taken = found?.results.filter(({ available }) => !available) ?? []
+  // While looking, the last answer makes room for the loading state.
+  const shown = busy ? null : found
+  const free = shown?.results.filter(({ available }) => available) ?? []
+  const taken = shown?.results.filter(({ available }) => !available) ?? []
 
   return (
     <>
@@ -477,9 +483,10 @@ function DomainSearchForm({
         {error ? (
           <p className="text-sm text-[var(--destructive)]">{error}</p>
         ) : null}
-        {found?.unsupported ? (
+        {lookingFor ? <LookingFor name={lookingFor} /> : null}
+        {shown?.unsupported ? (
           <p className={`text-sm ${hintClassName}`}>
-            {m.domain_unsupported({ ending: found.unsupported })}
+            {m.domain_unsupported({ ending: shown.unsupported })}
           </p>
         ) : null}
         {taken.length > 0 ? (
@@ -489,26 +496,21 @@ function DomainSearchForm({
             })}
           </p>
         ) : null}
-        {found && free.length === 0 && taken.length > 0 ? (
+        {shown && free.length === 0 && taken.length > 0 ? (
           <p className="text-sm">{m.domain_none_free()}</p>
         ) : null}
         {free.length > 0 ? (
-          <ul
-            className={cn(
-              'divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-white transition-opacity',
-              busy && 'opacity-60',
-            )}
-          >
+          <ul className="divide-y divide-[var(--line)] rounded-lg border border-[var(--line)] bg-white">
             {free.map(({ name, price }) => (
               <li key={name} className="flex items-center gap-4 px-4 py-3">
                 <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:justify-between sm:gap-4">
                   <p className="font-medium break-all">{name}</p>
-                  {price !== null && found ? (
+                  {price !== null && shown ? (
                     <p
                       className={`shrink-0 text-sm tabular-nums ${hintClassName}`}
                     >
                       {m.domain_price_year({
-                        price: formatMoney(price, found.currency),
+                        price: formatMoney(price, shown.currency),
                       })}
                     </p>
                   ) : null}
@@ -533,5 +535,34 @@ function DomainSearchForm({
         ) : null}
       </div>
     </>
+  )
+}
+
+/** Where the names will be: asking the registrar takes a few seconds. */
+function LookingFor({ name }: { name: string }) {
+  return (
+    <div className="rounded-lg border border-[var(--line)] bg-white">
+      <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
+        <LoaderCircle
+          className="size-9 animate-spin text-primary"
+          aria-hidden
+        />
+        <p className="text-xl font-medium text-balance break-words">
+          {m.domain_looking_for({ name })}
+        </p>
+        <p className={`text-sm ${hintClassName}`}>{m.domain_looking_wait()}</p>
+      </div>
+      <div
+        className="animate-pulse divide-y divide-[var(--line)] border-t border-[var(--line)] motion-reduce:animate-none"
+        aria-hidden
+      >
+        {['w-36', 'w-28', 'w-32'].map((width) => (
+          <div key={width} className="flex items-center gap-4 px-4 py-3">
+            <span className={cn('h-4 rounded bg-[var(--line)]', width)} />
+            <span className="ml-auto h-8 w-18 rounded-md bg-[var(--line)]" />
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }

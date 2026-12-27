@@ -7,6 +7,7 @@ import PasswordInput from '#/components/forms/shared/PasswordInput'
 import { apiFetch } from '#/lib/api'
 import { useAuth } from '#/context/authContext'
 import { safeRedirect } from '#/lib/redirect'
+import type { AuthInWizard } from '#/lib/redirect'
 import {
   buttonClassNameFull,
   cardClassName,
@@ -21,7 +22,13 @@ interface LoginResponse {
 }
 
 /** `redirect`: where to continue after signing in, e.g. the checkout. */
-export default function LoginForm({ redirect }: { redirect?: string }) {
+export default function LoginForm({
+  redirect,
+  wizard,
+}: {
+  redirect?: string
+  wizard?: AuthInWizard
+}) {
   const navigate = useNavigate()
   const router = useRouter()
   const { login } = useAuth()
@@ -53,6 +60,10 @@ export default function LoginForm({ redirect }: { redirect?: string }) {
 
       await login(response.data.jwt)
       toast.success(response.message || m.auth_signin_success())
+      if (wizard) {
+        await wizard.onDone()
+        return
+      }
       const next = safeRedirect(redirect)
       if (next) router.history.push(next)
       else await navigate({ to: '/dashboard' })
@@ -65,14 +76,22 @@ export default function LoginForm({ redirect }: { redirect?: string }) {
 
   return (
     <div className={`${cardClassName} w-full p-6 sm:p-8`}>
-      <h1 className="mb-6 text-2xl font-medium text-[var(--ink)]">
-        {m.auth_signin_title()}
-      </h1>
-      {redirect?.startsWith('/checkout') ? (
-        <p className={`-mt-3 mb-6 ${hintClassName}`}>
-          {m.auth_signin_checkout_hint()}
-        </p>
-      ) : null}
+      {wizard ? null : (
+        <>
+          <h1 className="mb-6 text-2xl font-medium text-[var(--ink)]">
+            {m.auth_signin_title()}
+          </h1>
+          {redirect?.startsWith('/checkout') ? (
+            <p className={`-mt-3 mb-6 ${hintClassName}`}>
+              {m.auth_signin_checkout_hint()}
+            </p>
+          ) : redirect?.includes('/websites/new') ? (
+            <p className={`-mt-3 mb-6 ${hintClassName}`}>
+              {m.auth_signin_website_hint()}
+            </p>
+          ) : null}
+        </>
+      )}
 
       <form className="w-full space-y-4" onSubmit={handleSubmit}>
         <div className="w-full">
@@ -102,6 +121,8 @@ export default function LoginForm({ redirect }: { redirect?: string }) {
             </label>
             <Link
               to="/forgot-password"
+              // The wizard stays open meanwhile.
+              target={wizard ? '_blank' : undefined}
               className={`${hintClassName} underline hover:text-[var(--ink)]`}
             >
               {m.auth_forgot_link()}
@@ -147,13 +168,23 @@ export default function LoginForm({ redirect }: { redirect?: string }) {
 
       <p className={`mt-6 ${hintClassName}`}>
         {m.auth_no_account()}{' '}
-        <Link
-          to="/register"
-          search={redirect ? { redirect } : {}}
-          className="text-[var(--ink)] underline"
-        >
-          {m.auth_register_link()}
-        </Link>
+        {wizard ? (
+          <button
+            type="button"
+            className="cursor-pointer text-[var(--ink)] underline"
+            onClick={wizard.onSwitch}
+          >
+            {m.auth_register_link()}
+          </button>
+        ) : (
+          <Link
+            to="/register"
+            search={redirect ? { redirect } : {}}
+            className="text-[var(--ink)] underline"
+          >
+            {m.auth_register_link()}
+          </Link>
+        )}
       </p>
     </div>
   )
