@@ -1396,7 +1396,7 @@
   "template_page": "1 halaman",
   "template_pages": "{count} halaman",
   "template_demo": "Demo",
-  "template_demo_of": "Demo {name}, terbuka di tab baru",
+  "template_demo_of": "Demo {name}",
   "checkout_template": "Template website",
   "website_plugins_title": "Plugin",
   "website_service_title": "Layanan",
