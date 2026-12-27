@@ -4,33 +4,44 @@ import {
   BuildFrame,
   BuilderCursor,
   MOVE,
-  clipToFrame,
   offscreen,
-  releaseClip,
 } from '#/components/home/builders'
-import { MOTION_OK, gsap, useGSAP } from '#/lib/gsap'
+import { EASE_OUT, MOTION_OK, gsap, useGSAP } from '#/lib/gsap'
 
 /**
- * What each builder lays out, in order. `target` matches a `data-build`
- * element of the hero; `at` is when the builder sets off.
+ * One block of the hero per builder. `target` matches a `data-build`
+ * element; `at` is when the builder sets off; `pad` is the room between the
+ * block and its frame.
  */
 const JOBS = [
-  { builder: 0, at: 0, targets: ['title1', 'actions'] },
-  { builder: 1, at: 0.18, targets: ['title2'] },
-  { builder: 2, at: 0.36, targets: ['copy', 'visual'] },
+  { target: 'title', at: 0, pad: 12 },
+  { target: 'intro', at: 0.3, pad: 12 },
+  { target: 'visual', at: 0.6, pad: 0 },
 ] as const
 
 /** Seconds until the last block is in, for whatever plays after. */
-export const BUILD_SECONDS = 2.8
+export const BUILD_SECONDS = 1.9
+
+/** Screens that get the lighter version. */
+export const PHONE = '(max-width: 639px)'
+
+/** Longest the hero stays hidden waiting for the page to load. */
+const MAX_WAIT_MS = 1500
+
+/** Fully shown, with room around the block for its shadow. */
+const SHOWN = 'inset(-100px -100px -100px -100px)'
 
 /**
- * The hero's entrance: three labelled cursors fly in from different sides
- * of the screen, each drags out a
- * selection frame for a block of the hero, and the block's content is drawn
- * in place under the frame as it grows. Place it as a child of the hero's positioned container; the
- * blocks are the `data-build` elements in there, and their content starts
- * hidden through `data-hero-line` / `data-hero-fade`. With
- * reduced motion nothing here shows and the hero is simply there.
+ * The hero's entrance in three parts: the headline, the text with its
+ * buttons, and the example browser. For each, a labelled cursor flies in,
+ * drags out a selection frame, and the block is drawn in place under it.
+ * On phones only the first two get a cursor; the browser, which is costly
+ * to redraw, just rises in.
+ *
+ * Place it as a child of the hero's positioned container, with the
+ * `data-build` blocks as its siblings; they start hidden through
+ * `data-hero-fade`. With reduced motion nothing here shows and the hero is
+ * simply there.
  */
 export default function HeroBuilders() {
   const overlay = useRef<HTMLDivElement>(null)
@@ -44,6 +55,8 @@ export default function HeroBuilders() {
         const root = overlay.current?.parentElement
         if (!root) return
         const q = gsap.utils.selector(root)
+        // Read once: turning the phone must not play the entrance again.
+        const phone = window.matchMedia(PHONE).matches
         // Held until styles and fonts are in, so the frames fit the text.
         const master = gsap.timeline({ paused: true })
         let cancelled = false
@@ -51,83 +64,97 @@ export default function HeroBuilders() {
           if (!cancelled) master.delay(0.1).play()
         })
 
-        for (const job of JOBS) {
-          const builder = BUILDERS[job.builder]
-          const cursor = q(`[data-builder="${job.builder}"]`).at(0)
-          if (!cursor) continue
-          const tl = gsap.timeline()
-          const start = offscreen(root, builder.from)
-          gsap.set(cursor, { x: start.x, y: start.y, autoAlpha: 1 })
-          // `next`: where the cursor sets off for its next block.
-          tl.addLabel('next', 0)
+        for (const [index, { target, at, pad }] of JOBS.entries()) {
+          const block = q(`[data-build="${target}"]`).at(0)
+          const cursor = q(`[data-builder="${index}"]`).at(0)
+          const frame = q(`[data-build-frame="${target}"]`).at(0)
+          if (!block || !cursor || !frame) continue
 
-          for (const [index, target] of job.targets.entries()) {
-            const block = q(`[data-build="${target}"]`).at(0)
-            const frame = q(`[data-build-frame="${target}"]`).at(0)
-            if (!block || !frame) continue
-            // What is drawn into the frame: a headline line, or the block.
-            const line = block.querySelector('[data-hero-line]')
-            const content = line instanceof HTMLElement ? line : block
-            const draw = () => clipToFrame(content, frame)
-            // Measured when each step starts, after fonts and layout settle.
-            const across = () => span(root, block)
-            const left = () => across().left
-            const width = () => across().width
-            const top = () => block.offsetTop
-            // A tall block (the visual) is framed only down to the fold.
-            const height = () =>
-              Math.min(block.offsetHeight, window.innerHeight * 0.45)
-
-            // The first trip, in from off screen, is longer: glide in.
-            const arrive =
-              index === 0 ? { duration: 0.6, ease: 'power2.out' } : MOVE
-            tl.to(cursor, { x: left, y: top, ...arrive }, 'next')
-              .set(frame, {
-                x: left,
-                y: top,
-                width: 0,
-                height: 0,
-                autoAlpha: 1,
-              })
-              .to(frame, {
-                width,
-                height,
-                ...MOVE,
-                onStart: draw,
-                onUpdate: draw,
-              })
-              .to(
-                cursor,
-                {
-                  x: () => left() + width(),
-                  y: () => top() + height(),
-                  ...MOVE,
-                },
-                '<',
-              )
-            // The content is in; the frame lets go while the cursor already
-            // heads for its next block.
-            const dragged = tl.labels.next + arrive.duration + MOVE.duration
-            tl.add(() => void releaseClip(content), dragged).to(
-              frame,
-              { autoAlpha: 0, duration: 0.45 },
-              dragged + 0.2,
+          if (phone && target === 'visual') {
+            master.fromTo(
+              block,
+              { opacity: 0, y: 32 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.8,
+                ease: EASE_OUT,
+                clearProps: 'transform',
+              },
+              at + 0.4,
             )
-            tl.addLabel('next', dragged)
+            continue
           }
 
-          // Done: off it goes, out its own side of the screen.
-          tl.to(
-            cursor,
-            {
-              x: () => offscreen(root, builder.to).x,
-              y: () => offscreen(root, builder.to).y,
-              duration: 0.7,
-              ease: 'power2.in',
-            },
-            'next',
-          )
-          master.add(tl, job.at)
+          const builder = BUILDERS[index]
+          const start = offscreen(root, builder.from)
+          gsap.set(cursor, { x: start.x, y: start.y, autoAlpha: 1 })
+
+          // Measured once, as each step starts. Nothing is measured while
+          // it moves: that is what made phones stutter.
+          const left = () => block.offsetLeft - pad
+          const top = () => block.offsetTop - pad
+          const width = () => block.offsetWidth + pad * 2
+          // A tall block (the visual) is framed only down to the fold.
+          const height = () =>
+            Math.min(block.offsetHeight + pad * 2, window.innerHeight * 0.45)
+
+          const tl = gsap
+            .timeline()
+            .to(cursor, { x: left, y: top, duration: 0.6, ease: 'power2.out' })
+            .addLabel('drag')
+            .set(block, { opacity: 1 }, 'drag')
+            .set(
+              frame,
+              { x: left, y: top, width: 0, height: 0, autoAlpha: 1 },
+              'drag',
+            )
+            .to(frame, { width, height, ...MOVE }, 'drag')
+            .to(
+              cursor,
+              {
+                x: () => left() + width(),
+                y: () => top() + height(),
+                ...MOVE,
+              },
+              'drag',
+            )
+            // Same distance and easing as the frame, so the two stay together.
+            .fromTo(
+              block,
+              { clipPath: () => clip(block, pad, 0, 0) },
+              {
+                clipPath: () => clip(block, pad, width(), height()),
+                ...MOVE,
+                immediateRender: false,
+              },
+              'drag',
+            )
+            .addLabel('done')
+            // Whatever the frame did not cover is drawn in after it.
+            .to(
+              block,
+              {
+                clipPath: SHOWN,
+                duration: 0.5,
+                ease: 'power2.out',
+                clearProps: 'clipPath',
+              },
+              'done',
+            )
+            .to(frame, { autoAlpha: 0, duration: 0.45 }, 'done+=0.2')
+            // Off it goes, out its own side of the screen.
+            .to(
+              cursor,
+              {
+                x: () => offscreen(root, builder.to).x,
+                y: () => offscreen(root, builder.to).y,
+                duration: 0.7,
+                ease: 'power2.in',
+              },
+              'done',
+            )
+          master.add(tl, at)
         }
         return () => {
           cancelled = true
@@ -143,15 +170,13 @@ export default function HeroBuilders() {
       aria-hidden
       className="pointer-events-none absolute inset-0 z-20 motion-reduce:hidden"
     >
-      {JOBS.flatMap((job) =>
-        job.targets.map((target) => (
-          <BuildFrame
-            key={target}
-            builder={BUILDERS[job.builder]}
-            data-build-frame={target}
-          />
-        )),
-      )}
+      {JOBS.map(({ target }, index) => (
+        <BuildFrame
+          key={target}
+          builder={BUILDERS[index]}
+          data-build-frame={target}
+        />
+      ))}
 
       {BUILDERS.map((builder, index) => (
         <BuilderCursor
@@ -164,31 +189,31 @@ export default function HeroBuilders() {
   )
 }
 
-/** Resolves once styles and fonts are in, so layout is final. */
-async function pageReady(): Promise<void> {
-  if (document.readyState !== 'complete') {
-    await new Promise((resolve) =>
-      window.addEventListener('load', resolve, { once: true }),
-    )
-  }
-  await document.fonts.ready
+/**
+ * The clip that shows `block` only under a frame of this size, dragged from
+ * `pad` outside the block's top left corner.
+ */
+function clip(block: HTMLElement, pad: number, width: number, height: number) {
+  const right = block.offsetWidth + pad - width
+  const bottom = block.offsetHeight + pad - height
+  return `inset(${-pad}px ${right}px ${bottom}px ${-pad}px)`
 }
 
-/** Room left and right of a headline line's text inside its frame. */
-const TEXT_PAD = 12
-
 /**
- * Where a block sits across `root`. A headline line spans the full width,
- * so its frame hugs the text instead.
+ * Resolves once styles and fonts are in, so layout is final, or after
+ * `MAX_WAIT_MS`: on a slow connection the headline should not wait longer.
  */
-function span(root: HTMLElement, block: HTMLElement) {
-  const line = block.querySelector('[data-hero-line]')
-  if (!line) return { left: block.offsetLeft, width: block.offsetWidth }
-  const range = document.createRange()
-  range.selectNodeContents(line)
-  const text = range.getBoundingClientRect()
-  return {
-    left: text.left - root.getBoundingClientRect().left - TEXT_PAD,
-    width: text.width + TEXT_PAD * 2,
+async function pageReady(): Promise<void> {
+  const loaded = async () => {
+    if (document.readyState !== 'complete') {
+      await new Promise((resolve) =>
+        window.addEventListener('load', resolve, { once: true }),
+      )
+    }
+    await document.fonts.ready
   }
+  await Promise.race([
+    loaded(),
+    new Promise((resolve) => setTimeout(resolve, MAX_WAIT_MS)),
+  ])
 }
