@@ -1,7 +1,7 @@
 # Graph Report - fedier  (2026-12-27)
 
 ## Corpus Check
-- 844 files · ~2,011,213 words
+- 844 files · ~2,011,276 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `affff962`
+- Built from commit: `806f89fe`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -356,8 +356,8 @@ Cohesion: 0.04
 Nodes (34): ALONG, BODY, bodyLines, burger, calm, CLOTHS, COLLAR_BACK, counts (+26 more)
 
 ### Community 17 - "route.tsx"
-Cohesion: 0.07
-Nodes (47): p(), ALONG, bend(), BODY, bodyLines, calmEnds(), clamp(), CLOTHS (+39 more)
+Cohesion: 0.06
+Nodes (46): ALONG, bend(), BODY, bodyLines, calmEnds(), clamp(), CLOTHS, COLLAR_BACK (+38 more)
 
 ### Community 18 - "scan.ts"
 Cohesion: 0.16
@@ -797,7 +797,7 @@ Nodes (18): customerFolders, hostPaths(), interpolate(), isInside(), isRecord(),
 
 ### Community 145 - "template.ts"
 Cohesion: 0.13
-Nodes (18): seed(), TABS, g(), garis(), logo(), r(), S, svg() (+10 more)
+Nodes (19): seed(), TABS, g(), garis(), logo(), p(), r(), S (+11 more)
 
 ### Community 146 - "autoRenewal.service.ts"
 Cohesion: 0.26
@@ -1049,9 +1049,9 @@ _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `cn()` connect `purchase.service.ts` to `ticket.dto.ts`, `widget.dto.ts`, `app-config.tsx`, `package.json`, `index.tsx`, `kit.js`, `AuthController`, `brandingContext.tsx`, `UsersAdminForm.tsx`, `helmet`, `.toOut`, `OfferingVisual.tsx`, `lucide-react`, `react`, `register.tsx`, `purchase.model.ts`, `deployments.tsx`, `ListPagination.tsx`, `$productId.tsx`?**
   _High betweenness centrality (0.091) - this node is a cross-community bridge._
-- **Why does `halamanKelas()` connect `template.ts` to `parseApiKeyId`, `product.variants.ts`, `appConfig.controller.ts`, `run.mjs`, `app-config.tsx`, `.sendOtp`, `register.tsx`, `route.tsx`, `UsersAdminForm.tsx`, `index.tsx`?**
+- **Why does `halamanKelas()` connect `template.ts` to `parseApiKeyId`, `product.variants.ts`, `appConfig.controller.ts`, `run.mjs`, `app-config.tsx`, `.sendOtp`, `register.tsx`, `UsersAdminForm.tsx`, `index.tsx`?**
   _High betweenness centrality (0.048) - this node is a cross-community bridge._
-- **Why does `p()` connect `route.tsx` to `appConfig.controller.ts`, `otp.service.ts`, `.sendOtp`, `render.mjs`, `template.ts`, `$userId.tsx`?**
+- **Why does `p()` connect `template.ts` to `appConfig.controller.ts`, `otp.service.ts`, `.sendOtp`, `render.mjs`, `route.tsx`, `$userId.tsx`?**
   _High betweenness centrality (0.045) - this node is a cross-community bridge._
 - **What connects `api.sh script`, `head`, `burger` to the rest of the system?**
   _2289 weakly-connected nodes found - possible documentation gaps or missing edges._
