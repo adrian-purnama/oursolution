@@ -154,6 +154,8 @@ export default function HeroBuilders() {
               },
               'done',
             )
+            // Gone for good, also when the screen is turned or resized.
+            .set(cursor, { autoAlpha: 0 })
           master.add(tl, at)
         }
         return () => {
