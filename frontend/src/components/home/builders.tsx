@@ -35,13 +35,20 @@ export type Builder = (typeof BUILDERS)[number]
 export const MOVE = { duration: 0.42, ease: 'power2.inOut' }
 
 /**
+ * Room for a cursor with its label, which hang to the right of its point: a
+ * fraction of a phone's width is too little to hide them on the left.
+ */
+const CURSOR_WIDTH = 100
+
+/**
  * A point given as fractions of the window (below 0 or above 1 is off
  * screen), in the coordinates of `root`, which clips what is outside.
  */
 export function offscreen(root: HTMLElement, point: { x: number; y: number }) {
   const box = root.getBoundingClientRect()
   return {
-    x: window.innerWidth * point.x - box.left,
+    x:
+      window.innerWidth * point.x - (point.x < 0 ? CURSOR_WIDTH : 0) - box.left,
     y: window.innerHeight * point.y - box.top,
   }
 }
