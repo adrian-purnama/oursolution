@@ -6,6 +6,7 @@ import { m } from '#/paraglide/messages'
 import { getLocale } from '#/paraglide/runtime'
 import type {
   CheckoutPlacement,
+  PeriodPlan,
   ProductKind,
   ProductSummary,
   VariantApplyMode,
@@ -41,7 +42,13 @@ export type CheckoutSwitch = {
 /** One product in the basket or checkout, priced now. */
 export type CheckoutLine = {
   product: ProductSummary
+  /** For one, with the discount of `quantity` off. */
   unitPrice: number
+  /** For one, before that discount. */
+  listPrice: number
+  discountPercent: number
+  /** Numbers of periods to pick from, fewest first; 0% when nothing is off. */
+  plans: PeriodPlan[]
   quantity: number
   /** 1 for a one-time product. */
   maxQuantity: number
@@ -177,6 +184,8 @@ export type PaymentItem = {
   description: string | null
   kind: PaymentItemKind
   unitPrice: number
+  /** Percent already off `unitPrice`. */
+  discountPercent: number
   quantity: number
   durationDays: number | null
   /** Email lines: months it pays for. */
@@ -186,6 +195,9 @@ export type PaymentItem = {
   slot: number | null
   amount: number
 }
+
+/** "paid": the money came another way; "waived": given for free. */
+export type SettlementKind = 'paid' | 'waived'
 
 export type Payment = {
   id: string
@@ -207,6 +219,14 @@ export type Payment = {
   snapToken: string | null
   expiresAt: string
   paidAt: string | null
+  /** An admin closed it by hand. */
+  settlement: {
+    kind: SettlementKind
+    at: string
+    /** For admins only, like `by`. */
+    reason: string | null
+    by: string | null
+  } | null
   grantedAt: string | null
   needsReview: boolean
   reviewNote: string | null
@@ -234,6 +254,12 @@ export const PAYMENT_GROUPS = [
     key: 'paid',
     get label() {
       return m.pay_group_paid()
+    },
+  },
+  {
+    key: 'waived',
+    get label() {
+      return m.pay_group_waived()
     },
   },
   {
@@ -300,6 +326,14 @@ export function periodLabel(
     : m.pay_period_single({ days: durationDays })
 }
 
+/** A subscription line on an invoice: its periods and any discount. */
+export function periodItemLabel(item: PaymentItem): string {
+  const period = periodLabel(item.quantity, item.durationDays)
+  return item.discountPercent
+    ? `${period} · ${m.checkout_plan_off({ percent: item.discountPercent })}`
+    : period
+}
+
 /** "Domain · 3 years", for a domain's line. */
 export function domainLineLabel(years: number): string {
   return years === 1
@@ -312,9 +346,13 @@ export function emailLineLabel(months: 1 | 12): string {
   return months === 1 ? m.email_line_kind_month() : m.email_line_kind()
 }
 
-/** Save an invoice PDF. */
+/** Save an invoice PDF, in the language the site is in. */
 export async function downloadInvoice(path: string, filename: string) {
-  await apiDownload(path, filename, m.pay_invoice_download_failed())
+  await apiDownload(
+    `${path}?lang=${getLocale()}`,
+    filename,
+    m.pay_invoice_download_failed(),
+  )
 }
 
 /* ---- Basket count, shared by the header and the buy buttons ---- */

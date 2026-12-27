@@ -7,6 +7,7 @@ import { appConfigService } from "../appConfig/appConfig.service";
 import { mailer } from "../mail/mail.service";
 import { notificationService } from "../notification/notification.service";
 import { buildInvoicePdf } from "./invoice.pdf";
+import { invoiceStateOf, type InvoiceLang } from "./invoice.text";
 import { formatMoney } from "./money";
 import { mongoPaymentStore, type PaymentRecord } from "./payment.service";
 
@@ -19,27 +20,9 @@ export function invoicePageUrl(paymentId: string): string {
   return `${siteUrl()}/billing/${paymentId}`;
 }
 
-function itemDetail(item: PaymentRecord["items"][number]): string {
-  let kind: string;
-  if (item.kind === "custom") kind = "";
-  else if (item.kind === "domain") {
-    kind = `Domain name · ${item.quantity === 1 ? "1 year" : `${item.quantity} years`}`;
-  } else if (item.kind === "email") {
-    kind = item.months === 1 ? "Email · 1 month" : "Email · 1 year";
-  } else if (item.kind === "oneTime") kind = "One-time purchase";
-  else {
-    const days = item.durationDays ?? 0;
-    kind =
-      item.quantity > 1
-        ? `Subscription · ${item.quantity} periods of ${days} days`
-        : `Subscription · ${days} days`;
-  }
-  return [kind, item.description].filter(Boolean).join("\n");
-}
+const FALLBACK_LOGO = path.join(__dirname, "../../../assets/invoice-logo.png");
 
-const FALLBACK_LOGO = path.join(__dirname, "../../../assets/email-logo.png");
-
-/** The logo the admin uploaded (PNG/JPEG only), else the bundled email logo. */
+/** The logo the admin uploaded (PNG/JPEG only), else the bundled one. */
 async function loadLogo(): Promise<Buffer | null> {
   const id = appConfigService.appLogo;
   if (id) {
@@ -64,36 +47,44 @@ async function loadLogo(): Promise<Buffer | null> {
   }
 }
 
+/**
+ * The invoice as a PDF. Without a language (an email, sent with nobody on
+ * the site) customers in Indonesia get Indonesian, everyone else English.
+ */
 export async function invoicePdfFor(
   payment: PaymentRecord,
+  lang: InvoiceLang | null = null,
 ): Promise<{ buffer: Buffer; filename: string }> {
-  const user = await UserModel.findById(payment.userId)
-    .select("email")
-    .lean()
-    .exec();
-  const logo = await loadLogo();
+  const [user, logo] = await Promise.all([
+    UserModel.findById(payment.userId)
+      .select("email fullName phone address billingRegion")
+      .lean()
+      .exec(),
+    loadLogo(),
+  ]);
   const buffer = await buildInvoicePdf({
+    lang: lang ?? (user?.billingRegion === "INTL" ? "en" : "id"),
     logo,
     brand: appConfigService.appName,
     siteUrl: siteUrl(),
-    supportEmail: env.mailFrom,
+    contact: appConfigService.getContact(),
     invoiceNumber: payment.invoiceNumber,
-    status: payment.status,
-    customerEmail: user?.email ?? "-",
+    state: invoiceStateOf(payment),
+    customer: {
+      email: user?.email ?? "-",
+      name: user?.fullName ?? null,
+      phone: user?.phone ?? null,
+      address: user?.address ?? null,
+    },
     createdAt: payment.createdAt ?? new Date(),
     expiresAt: payment.expiresAt,
     paidAt: payment.paidAt,
     paymentType: payment.paymentType,
-    items: payment.items.map((item) => ({
-      name: item.name,
-      detail: itemDetail(item),
-      quantity: item.quantity,
-      unitPrice: item.unitPrice,
-      amount: item.amount,
-    })),
+    items: payment.items,
     amount: payment.amount,
     currency: payment.currency ?? "IDR",
-    payUrl: payment.status === "pending" ? invoicePageUrl(payment.id) : null,
+    usdQuoteCents: payment.usdQuote?.amountCents ?? null,
+    payUrl: invoicePageUrl(payment.id),
   });
   return { buffer, filename: `${payment.invoiceNumber}.pdf` };
 }
@@ -152,6 +143,7 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
   if (!payment) return;
   const total = formatMoney(payment.amount, payment.currency ?? "IDR");
   const domain = payment.items.find((item) => item.kind === "domain");
+  const waived = payment.settlement?.kind === "waived";
   // A domain is registered by hand; anything else works at once.
   const next = domain
     ? `We are now taking care of ${domain.name} and will tell you when it is done.`
@@ -159,8 +151,10 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
   await notificationService.send(
     {
       userId: payment.userId.toString(),
-      title: "Payment received",
-      body: `Invoice ${payment.invoiceNumber} (${total}) is paid. ${next}`,
+      title: waived ? "Invoice waived" : "Payment received",
+      body: waived
+        ? `You do not need to pay invoice ${payment.invoiceNumber} (${total}). ${next}`
+        : `Invoice ${payment.invoiceNumber} (${total}) is paid. ${next}`,
       link: `/billing/${payment.id}`,
       channels: "both",
     },
@@ -168,6 +162,7 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
       customEmail: async (to) => {
         const { buffer } = await invoicePdfFor(payment);
         return mailer.sendInvoicePaid(to, {
+          waived,
           invoiceNumber: payment.invoiceNumber,
           items: emailItems(payment),
           total,

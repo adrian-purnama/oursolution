@@ -265,6 +265,18 @@ describe("planSwitch", () => {
     assert.equal(plan.endsAt.getTime(), day(15 + 37.5).getTime());
   });
 
+  it("credits discounted time for what was paid, not its full price", () => {
+    const plan = planSwitch(
+      [{ ...on("a", "p1", 0, 30), discountPercent: 20 }],
+      day(15),
+      priceOf,
+      prices.b,
+      30,
+    );
+    assert.equal(plan.creditIdr, 20_000);
+    assert.equal(plan.bonusMs, 6 * DAY);
+  });
+
   it("gives more days when switching to a cheaper variant", () => {
     const plan = planSwitch(
       [on("b", "p1", 0, 30)],

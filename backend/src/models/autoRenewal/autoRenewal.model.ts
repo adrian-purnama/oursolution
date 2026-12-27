@@ -11,6 +11,7 @@ const autoRenewalSchema = new Schema<AutoRenewalInterface>(
     productId: { type: Schema.Types.ObjectId, ref: "Product", required: true },
     status: { type: String, required: true, enum: AUTO_RENEWAL_STATUSES },
     variantId: { type: String, default: null },
+    quantity: { type: Number, default: 1, min: 1 },
     nextAttemptAt: { type: Date, default: null },
     failures: { type: Number, default: 0, min: 0 },
     lastFailure: { type: String, default: null },

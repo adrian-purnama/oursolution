@@ -14,6 +14,12 @@ import DeploymentFields, {
   checkDeployment,
   toDeploymentBody,
 } from '#/components/forms/admin/DeploymentFields'
+import PeriodPlansField, {
+  plansProblem,
+  toPlanDrafts,
+  toPlansBody,
+} from '#/components/forms/admin/PeriodPlansField'
+import type { PlanDraft } from '#/components/forms/admin/PeriodPlansField'
 import ProductImagesField, {
   saveProductImages,
   toImageItems,
@@ -81,6 +87,8 @@ type Draft = {
   deployment: DeploymentChoice
   /** The base variant first: the product's own price, days and settings. */
   variants: VariantDraft[]
+  /** Subscription only: discounts for several periods at once. */
+  plans: PlanDraft[]
 }
 
 function emptyDraft(): Draft {
@@ -93,6 +101,7 @@ function emptyDraft(): Draft {
     showOnPricingPage: true,
     deployment: 'none',
     variants: emptyVariants(),
+    plans: [],
   }
 }
 
@@ -106,6 +115,7 @@ function toDraft(product: Product): Draft {
     showOnPricingPage: product.showOnPricingPage,
     deployment: product.deployment ? product.deployment.type : 'none',
     variants: toVariantDrafts(product),
+    plans: toPlanDrafts(product.periodPlans),
   }
 }
 
@@ -135,6 +145,14 @@ function problemsOf(draft: Draft): Problem[] {
     problems.push(
       ...variantProblems(draft.variants, draft.deployment === 'dockerCompose'),
     )
+    const planIssue = plansProblem(draft.plans)
+    if (planIssue) {
+      problems.push({
+        tab: 'pricing',
+        severity: 'error',
+        message: `Payment plans: ${planIssue}`,
+      })
+    }
   } else {
     const price = Number(draft.variants[0].priceIdr)
     if (
@@ -454,6 +472,7 @@ export default function ProductEditorForm({
         ...(isSubscription
           ? {
               ...pricing,
+              periodPlans: toPlansBody(draft.plans),
               deployment: deploys
                 ? {
                     type: 'dockerCompose',
@@ -880,6 +899,15 @@ export default function ProductEditorForm({
                   </p>
                 </div>
               )}
+
+              {isSubscription ? (
+                <PeriodPlansField
+                  value={draft.plans}
+                  onChange={(plans) => setDraft({ ...draft, plans })}
+                  priceIdr={Number(base.priceIdr)}
+                  durationDays={Number(base.durationDays)}
+                />
+              ) : null}
 
               <label className="flex items-start gap-2 text-sm">
                 <input

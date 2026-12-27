@@ -41,6 +41,8 @@ function setup(
     paidUntil: "paidUntil" in opts ? opts.paidUntil : inDays(10),
     last: opts.last ?? null,
     during: opts.during,
+    /** Periods the last charge bought. */
+    renewedPeriods: undefined as number | undefined,
   };
 
   const store: AutoRenewalStore = {
@@ -106,8 +108,9 @@ function setup(
   const service = new AutoRenewalService({
     store,
     payments: {
-      async renew(_userId, productId, variantId) {
+      async renew(_userId, productId, variantId, _now, _slot, quantity) {
         renewCalls.push({ productId, variantId });
+        world.renewedPeriods = quantity;
         await world.during?.();
         const result = results.shift() ?? {
           status: "paid",
@@ -146,7 +149,11 @@ function setup(
   return { service, rows, renewCalls, notices, only, world };
 }
 
-const paidCheckout = (autoRenew: boolean, variantId: string | null = "pro") => ({
+const paidCheckout = (
+  autoRenew: boolean,
+  variantId: string | null = "pro",
+  bought: { quantity: number; discountPercent?: number } = { quantity: 1 },
+) => ({
   id: new Types.ObjectId().toString(),
   userId: new Types.ObjectId(USER),
   source: "checkout" as const,
@@ -156,6 +163,7 @@ const paidCheckout = (autoRenew: boolean, variantId: string | null = "pro") => (
       kind: "subscription" as const,
       variantId,
       autoRenew,
+      ...bought,
     },
   ],
 });
@@ -166,6 +174,25 @@ describe("AutoRenewalService: turning on at checkout", () => {
     await service.onPaymentGranted(paidCheckout(true), now);
     assert.equal(only().status, "active");
     assert.deepEqual(only().nextAttemptAt, now);
+  });
+
+  it("renews a plan as that plan, and anything else period by period", async () => {
+    const plan = setup();
+    await plan.service.onPaymentGranted(
+      paidCheckout(true, null, { quantity: 6, discountPercent: 10 }),
+      now,
+    );
+    assert.equal(plan.only().quantity, 6);
+    plan.world.paidUntil = inDays(1);
+    await plan.service.sweep(now);
+    assert.equal(plan.world.renewedPeriods, 6);
+
+    const noPlan = setup();
+    await noPlan.service.onPaymentGranted(
+      paidCheckout(true, null, { quantity: 3 }),
+      now,
+    );
+    assert.equal(noPlan.only().quantity, 1);
   });
 
   it("renews whatever variant the user is on, not the one bought then", async () => {
@@ -320,7 +347,10 @@ describe("AutoRenewalService.sweep", () => {
       await ctx.service.setOwn(USER, other, { active: false }, now);
     };
     await ctx.service.sweep(now);
-    assert.deepEqual(ctx.renewCalls.map((c) => c.productId), [SUB]);
+    assert.deepEqual(
+      ctx.renewCalls.map((c) => c.productId),
+      [SUB],
+    );
   });
 
   it("does not charge again when a charge broke after the money was taken", async () => {

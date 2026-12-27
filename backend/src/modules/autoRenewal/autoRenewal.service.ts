@@ -29,6 +29,7 @@ import {
   absoluteLink,
   notificationService,
 } from "../notification/notification.service";
+import { discounted, lineAmount } from "../payment/checkout.rules";
 import { paymentService, type RenewalResult } from "../payment/payment.service";
 import {
   forgetSavedCard,
@@ -90,7 +91,13 @@ export type GrantedPayment = {
   source: PaymentSource;
   items: Pick<
     PaymentItem,
-    "productId" | "kind" | "variantId" | "autoRenew" | "slot"
+    | "productId"
+    | "kind"
+    | "variantId"
+    | "autoRenew"
+    | "slot"
+    | "quantity"
+    | "discountPercent"
   >[];
 };
 
@@ -111,6 +118,7 @@ type Deps = {
       variantId: string | null,
       now: Date,
       slot?: Slot,
+      quantity?: number,
     ): Promise<RenewalResult>;
     /**
      * Read from the payments themselves, so a charge is known about even
@@ -203,6 +211,8 @@ export class AutoRenewalService {
           ...(await this.freshStart(userId, productId, now, slot)),
           // Whatever they are on then, also after a later upgrade by hand.
           variantId: null,
+          // A plan renews as that plan; any other time, period by period.
+          quantity: line.discountPercent ? line.quantity : 1,
         },
         slot,
       );
@@ -325,6 +335,7 @@ export class AutoRenewalService {
         renewal.variantId,
         now,
         slot,
+        renewal.quantity ?? 1,
       );
 
       if (result.status === "failed") {
@@ -689,8 +700,8 @@ async function lastRenewalOf(
 export const autoRenewalService = new AutoRenewalService({
   store: mongoAutoRenewalStore,
   payments: {
-    renew: (userId, productId, variantId, now, slot) =>
-      paymentService.renew(userId, productId, variantId, now, slot),
+    renew: (userId, productId, variantId, now, slot, quantity) =>
+      paymentService.renew(userId, productId, variantId, now, slot, quantity),
     lastRenewal: lastRenewalOf,
     async periodDays(userId, productId, variantId, slot) {
       const quote = await paymentService.quote(userId, [
@@ -761,6 +772,7 @@ export async function toAutoRenewalOuts(
       status: r.status,
       variantId: r.variantId,
       variantName: variant?.name ?? null,
+      quantity: r.quantity ?? 1,
       nextAttemptAt:
         r.status === "active" ? (r.nextAttemptAt?.toISOString() ?? null) : null,
       failures: r.failures,
@@ -830,16 +842,14 @@ export async function myAutoRenewals(
             (item) => item.productId === productId && item.slot === slot,
           ) ?? null;
         const [quote, last] = await Promise.all([
-          paymentService.quote(
+          paymentService.quoteRenewal(
             userId,
-            [
-              {
-                productId,
-                quantity: 1,
-                variantId: renewal?.variantId ?? null,
-                slot,
-              },
-            ],
+            {
+              productId,
+              quantity: renewal?.quantity ?? 1,
+              variantId: renewal?.variantId ?? null,
+              slot,
+            },
             now,
           ),
           lastRenewalOf(userId, productId, slot),
@@ -867,14 +877,22 @@ export async function myAutoRenewals(
               ? {
                   amount: line.amount,
                   currency: quote.currency,
-                  durationDays: line.durationDays,
+                  quantity: line.quantity,
+                  durationDays: line.durationDays
+                    ? line.durationDays * line.quantity
+                    : null,
                 }
               : null,
           variants: (line?.variants ?? []).map((variant) => ({
             id: variant.id,
             name: variant.name,
-            price: variant.unitPrice,
-            durationDays: variant.durationDays,
+            price: lineAmount(
+              discounted(variant.unitPrice, line?.discountPercent ?? 0),
+              line?.quantity ?? 1,
+            ),
+            durationDays: variant.durationDays
+              ? variant.durationDays * (line?.quantity ?? 1)
+              : null,
           })),
         };
       },

@@ -81,7 +81,10 @@ export interface PaymentItem {
   /** Extra detail shown under the name; custom lines mostly. */
   description: string | null;
   kind: PaymentItemKind;
+  /** What each unit costs, with `discountPercent` already off. */
   unitPrice: number;
+  /** Subscription only: off for buying several periods; missing is none. */
+  discountPercent?: number | null;
   /**
    * Always 1 for a one-time product; periods to add for a subscription;
    * years for a domain.
@@ -114,6 +117,23 @@ export interface PaymentItem {
   /** What was granted once paid. */
   periodIds: Types.ObjectId[];
   purchaseId: Types.ObjectId | null;
+}
+
+/**
+ * - paid: the money came another way, e.g. cash or a direct transfer.
+ * - waived: given for free, nothing was paid.
+ */
+export const SETTLEMENT_KINDS = ["paid", "waived"] as const;
+export type SettlementKind = (typeof SETTLEMENT_KINDS)[number];
+
+/** An admin closed an unpaid invoice by hand, and its products were given. */
+export interface PaymentSettlement {
+  kind: SettlementKind;
+  /** Why, in the admin's words. Never shown to the customer. */
+  reason: string;
+  at: Date;
+  /** The admin; the email as it was then. */
+  by: { id: Types.ObjectId; email: string };
 }
 
 /**
@@ -150,6 +170,8 @@ export interface PaymentInterface {
   failureReason: string | null;
   expiresAt: Date;
   paidAt: Date | null;
+  /** Set when an admin closed it by hand; its status is then "paid". */
+  settlement?: PaymentSettlement | null;
   /** When the products were granted. Null until then. */
   grantedAt: Date | null;
   /** Held while granting so two confirmations do not grant twice. */

@@ -35,6 +35,11 @@ export interface UserProductPeriodInterface {
   variantId: string;
   /** Whether a change of variant redeploys the service by itself. */
   applyVariant: VariantApplyMode;
+  /**
+   * Percent off it was bought with, so time left is never credited for more
+   * than was paid. Not whole after a switch; missing or 0 is full price.
+   */
+  discountPercent?: number;
   source: ProductPeriodSource;
   /** The admin who created it, when source is "admin". */
   createdBy?: Types.ObjectId;

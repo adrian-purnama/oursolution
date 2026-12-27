@@ -6,9 +6,11 @@ import type {
   CheckoutInDto,
   CheckoutItemInDto,
   CheckoutQuoteInDto,
+  SettlePaymentInDto,
 } from "../dto/payment.dto";
 import {
   CHECKOUT_PLACEMENTS,
+  SETTLEMENT_KINDS,
   type CheckoutPlacement,
 } from "../models/payment/payment.interface";
 import {
@@ -16,7 +18,36 @@ import {
   type VariantApplyMode,
 } from "../models/userProductPeriod/userProductPeriod.interface";
 import { MAX_CHECKOUT_LINES } from "../modules/payment/checkout.rules";
+import {
+  INVOICE_LANGS,
+  type InvoiceLang,
+} from "../modules/payment/invoice.text";
 import { parseSlot } from "../utils/slot";
+import { UserError } from "../utils/userError";
+
+const MAX_SETTLE_REASON = 500;
+
+/** Body: `{ kind: "paid" | "waived", reason }`. */
+export function parseSettlePaymentDto(body: unknown): SettlePaymentInDto {
+  const raw = (body ?? {}) as Record<string, unknown>;
+  const kind = SETTLEMENT_KINDS.find((known) => known === raw.kind);
+  if (!kind) {
+    throw new UserError(`kind must be one of ${SETTLEMENT_KINDS.join(", ")}`);
+  }
+  const reason = typeof raw.reason === "string" ? raw.reason.trim() : "";
+  if (!reason) throw new UserError("Say why");
+  if (reason.length > MAX_SETTLE_REASON) {
+    throw new UserError(
+      `The reason can have at most ${MAX_SETTLE_REASON} characters`,
+    );
+  }
+  return { kind, reason };
+}
+
+/** The language to write an invoice in; null when none we have is asked. */
+export function parseInvoiceLang(value: unknown): InvoiceLang | null {
+  return INVOICE_LANGS.find((lang) => lang === value) ?? null;
+}
 
 const VARIANT_ID = /^[A-Za-z0-9_-]{1,40}$/;
 

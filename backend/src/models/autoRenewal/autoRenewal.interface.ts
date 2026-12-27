@@ -28,7 +28,7 @@ export type AutoRenewalFailureKind =
 /**
  * A user's subscription product that renews itself on their saved card: one
  * per user and product, and per website for website products. Each renewal is a `Payment` with source "renewal"
- * that adds one period of `variantId` after the user's last one.
+ * that adds `quantity` periods of `variantId` after the user's last one.
  */
 export interface AutoRenewalInterface {
   userId: Types.ObjectId;
@@ -38,6 +38,11 @@ export interface AutoRenewalInterface {
   status: AutoRenewalStatus;
   /** The variant the next renewal buys; null is the one the user is on. */
   variantId: string | null;
+  /**
+   * Periods the next renewal buys: those of the plan it was bought with,
+   * else 1 (also when missing).
+   */
+  quantity?: number;
   /** When the scheduler next looks at it; null while not active. */
   nextAttemptAt: Date | null;
   /** Failed charges for the period being renewed now. */

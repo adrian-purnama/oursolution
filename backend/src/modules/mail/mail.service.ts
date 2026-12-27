@@ -484,12 +484,15 @@ class MailService {
     to: string,
     invoice: {
       invoiceNumber: string;
+      /** An admin gave it for free: nothing was paid. */
+      waived: boolean;
       items: { name: string; quantity: number; amount: string }[];
       total: string;
       invoiceUrl: string;
       pdf: Buffer;
     },
   ): Promise<boolean> {
+    const { waived } = invoice;
     const rows = invoice.items
       .map(
         (item) => `
@@ -501,19 +504,19 @@ class MailService {
       .join("");
     try {
       await this.sendMail({
-        subject: `Payment received: ${invoice.invoiceNumber}`,
+        subject: `${waived ? "Nothing to pay" : "Payment received"}: ${invoice.invoiceNumber}`,
         to,
         html: layout(
-          "Payment received",
-          "Thank you for your payment",
+          waived ? "Nothing to pay" : "Payment received",
+          waived ? "This one is on us" : "Thank you for your payment",
           `
             <p style="margin:0 0 20px;font-family:${sans};font-size:15px;line-height:1.6;color:${color.body};">
-              We received your payment for invoice <strong>${escapeHtml(invoice.invoiceNumber)}</strong>. Anything you bought from the store is now active on your account. The invoice is attached.
+              ${waived ? "You do not need to pay" : "We received your payment for"} invoice <strong>${escapeHtml(invoice.invoiceNumber)}</strong>. Anything you bought from the store is now active on your account. The invoice is attached.
             </p>
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 8px;">
               ${rows}
               <tr>
-                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.ink};">Total paid</td>
+                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.ink};">${waived ? "Total waived" : "Total paid"}</td>
                 <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.navy};text-align:right;white-space:nowrap;">${escapeHtml(invoice.total)}</td>
               </tr>
             </table>

@@ -9,6 +9,10 @@ import {
   LoaderCircle,
   RefreshCw,
 } from 'lucide-react'
+import {
+  SettleButtons,
+  SettlementNote,
+} from '#/components/forms/admin/SettlePayment'
 import { PaymentStatusBadge } from '#/components/forms/billing/PaymentParts'
 import SnapEmbed from '#/components/forms/billing/SnapEmbed'
 import { Button } from '#/components/ui/button'
@@ -36,7 +40,7 @@ import {
   domainLineLabel,
   formatDateTime,
   formatMoney,
-  periodLabel,
+  periodItemLabel,
 } from '#/lib/billing'
 import type { Payment } from '#/lib/billing'
 import { cn } from '#/lib/utils'
@@ -51,10 +55,19 @@ type State =
   | { status: 'ready'; payment: Payment }
 
 /** How it was paid, in words: "qris", "Midtrans". */
-export function paidWith(payment: Payment): string {
+function paidWith(payment: Payment): string {
   if (payment.paymentType) return payment.paymentType.replace(/_/g, ' ')
   if (payment.provider === 'paddle') return 'Paddle'
   return payment.provider === 'midtrans' ? 'Midtrans' : payment.provider
+}
+
+/** "Paid 3 Dec with qris"; an admin may have closed it by hand instead. */
+export function paidLine(payment: Payment, paidAt: string): string {
+  const date = formatDateTime(paidAt)
+  if (payment.settlement?.kind === 'waived') return m.invoice_waived({ date })
+  return payment.settlement
+    ? m.invoice_paid_by_hand({ date })
+    : m.invoice_paid({ date, method: paidWith(payment) })
 }
 
 /** A saved-card charge waiting for the bank: there is nothing to pay. */
@@ -72,10 +85,7 @@ function metaLine(payment: Payment): string {
   const issued = m.invoice_issued({ date: formatDateTime(payment.createdAt) })
   const who = payment.user ? ` · ${payment.user.email}` : ''
   if (payment.status === 'paid' && payment.paidAt) {
-    return `${issued} · ${m.invoice_paid({
-      date: formatDateTime(payment.paidAt),
-      method: paidWith(payment),
-    })}${who}`
+    return `${issued} · ${paidLine(payment, payment.paidAt)}${who}`
   }
   if (payment.status === 'pending' && !isConfirming(payment)) {
     return `${issued} · ${m.invoice_pay_before({
@@ -88,7 +98,7 @@ function metaLine(payment: Payment): string {
 /**
  * One invoice: its products and total. While unpaid, Midtrans' payment form
  * sits next to it and the page updates by itself once paid. Admins see any
- * user's invoice, read-only.
+ * user's invoice, and can mark an unpaid one as paid or waive it.
  */
 export default function InvoiceDetail({
   paymentId,
@@ -277,7 +287,7 @@ export default function InvoiceDetail({
             >
               {payment.invoiceNumber}
             </h2>
-            <PaymentStatusBadge status={payment.status} />
+            <PaymentStatusBadge payment={payment} />
           </div>
           <p className="mt-1 text-sm text-[var(--muted)] first-letter:uppercase">
             {metaLine(payment)}
@@ -331,6 +341,18 @@ export default function InvoiceDetail({
       >
         <div className="space-y-4 sm:space-y-5">
           <ItemsTable payment={payment} />
+
+          {admin && payment.settlement ? (
+            <SettlementNote settlement={payment.settlement} />
+          ) : null}
+          {admin && payment.status === 'pending' && !confirming ? (
+            <SettleButtons
+              payment={payment}
+              onSettled={(settled) =>
+                setState({ status: 'ready', payment: settled })
+              }
+            />
+          ) : null}
 
           {payHere ? (
             <Button
@@ -500,7 +522,7 @@ function ItemsTable({ payment }: { payment: Payment }) {
                           : m.email_line_kind()
                         : item.kind === 'oneTime'
                           ? m.product_kind_onetime()
-                          : periodLabel(item.quantity, item.durationDays)}
+                          : periodItemLabel(item)}
                   </p>
                 )}
                 {item.quantity > 1 ? (

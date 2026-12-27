@@ -110,8 +110,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.route.ts": {
-    "mtime": 1798252536.4670804,
-    "ast_hash": "c91f111b2ec940d32df411aa18c19ec0",
+    "mtime": 1798350440.4951966,
+    "ast_hash": "2ec346e0d7dd767f5ecca383081c47dc",
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.service.ts": {
@@ -150,8 +150,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/mail/mail.service.ts": {
-    "mtime": 1797884806.3848546,
-    "ast_hash": "c90dbdb6eac1803f8457bf73cf336d2d",
+    "mtime": 1798350440.4971802,
+    "ast_hash": "c9b1326144bb8e15469cd0885ee7e877",
     "semantic_hash": ""
   },
   "backend/src/modules/media/media.route.ts": {
@@ -665,13 +665,13 @@
     "semantic_hash": ""
   },
   "backend/src/dto/payment.dto.ts": {
-    "mtime": 1798253142.8232517,
-    "ast_hash": "60ba5c3c56c7330dbae2f79e3818a7b3",
+    "mtime": 1798357012.1267872,
+    "ast_hash": "a77a8fb14136b4ab2ee86a656d828a98",
     "semantic_hash": ""
   },
   "backend/src/dto/product.dto.ts": {
-    "mtime": 1797931299.4771118,
-    "ast_hash": "fcb76c949f871647635e3c67c1af0a5d",
+    "mtime": 1798350344.5823507,
+    "ast_hash": "6aaecdf4f242858de462819c7eebfd03",
     "semantic_hash": ""
   },
   "backend/src/dto/userProduct.dto.ts": {
@@ -680,38 +680,38 @@
     "semantic_hash": ""
   },
   "backend/src/models/payment/payment.interface.ts": {
-    "mtime": 1798251664.33541,
-    "ast_hash": "15f63e888709cc9d1e4e3fd524bce160",
+    "mtime": 1798350440.4911892,
+    "ast_hash": "1b75f51b68d14a89607707adbc9f71ed",
     "semantic_hash": ""
   },
   "backend/src/models/payment/payment.model.ts": {
-    "mtime": 1798251664.33541,
-    "ast_hash": "d3ffb25d24cc58875c11ce49e5ef660a",
+    "mtime": 1798350440.4921806,
+    "ast_hash": "949204ae484f6582e4f4f099b8e76949",
     "semantic_hash": ""
   },
   "backend/src/models/product/product.interface.ts": {
-    "mtime": 1797930785.0629933,
-    "ast_hash": "83142e01e2b109f9444007989941ee21",
+    "mtime": 1798357058.8481152,
+    "ast_hash": "47a80ebecd5733f668fd08f7f0213450",
     "semantic_hash": ""
   },
   "backend/src/models/product/product.model.ts": {
-    "mtime": 1797930785.0629933,
-    "ast_hash": "63875e35c13714c4e8c49c9195b4f5f7",
+    "mtime": 1798350344.5823507,
+    "ast_hash": "72053f401c455ebf2b1c84cd0bf39fdd",
     "semantic_hash": ""
   },
   "backend/src/models/userProductPeriod/userProductPeriod.interface.ts": {
-    "mtime": 1797910553.3921797,
-    "ast_hash": "13a34123cc6a02b07d7a51dcde0ba3b0",
+    "mtime": 1798350484.809926,
+    "ast_hash": "9ea2ea7fe3361cad12ba51f61c324e67",
     "semantic_hash": ""
   },
   "backend/src/models/userProductPeriod/userProductPeriod.model.ts": {
-    "mtime": 1797911599.425731,
-    "ast_hash": "1413ebd6a95804586f8c8aa890fb6def",
+    "mtime": 1798350484.813907,
+    "ast_hash": "45265a73a0c8f6524dc52230ad814186",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.controller.ts": {
-    "mtime": 1798178661.1404805,
-    "ast_hash": "3cd1268f991219a3582c93220d3fe869",
+    "mtime": 1798350440.4931815,
+    "ast_hash": "b4bec160459c9b2ac345c6511cc825e5",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.provider.ts": {
@@ -720,13 +720,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.service.test.ts": {
-    "mtime": 1798253222.1336925,
-    "ast_hash": "031ef9e7bb482f614df1ba5f60384963",
+    "mtime": 1798357012.1288452,
+    "ast_hash": "12dc69671f78ef8170ee3798b366f26e",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.service.ts": {
-    "mtime": 1798253144.7940118,
-    "ast_hash": "cfca11654653f5c24d4ee29b3763602a",
+    "mtime": 1798350485.2044005,
+    "ast_hash": "2bb2907391e77a60f0d65ec5d87d3f6a",
     "semantic_hash": ""
   },
   "backend/src/modules/product/product.controller.ts": {
@@ -740,8 +740,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/product/product.service.ts": {
-    "mtime": 1798088038.348892,
-    "ast_hash": "48ee10b519df7d2ab331670a09ba5763",
+    "mtime": 1798350344.5823507,
+    "ast_hash": "9d25ffda1f020f3a37c0fb392abb8ae3",
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.controller.ts": {
@@ -750,13 +750,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.planner.test.ts": {
-    "mtime": 1795232897.0545514,
-    "ast_hash": "79d36ed413ec11221c6cad3129e494cf",
+    "mtime": 1798350485.2472432,
+    "ast_hash": "99b872055a2c58c449ddaa8f8b89d586",
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.planner.ts": {
-    "mtime": 1796196419.449404,
-    "ast_hash": "47e322dbf73e1b5d0e6f9ca78f97eb75",
+    "mtime": 1798350485.2577758,
+    "ast_hash": "abe12140799e904ebb3921cce733c4e7",
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.route.ts": {
@@ -765,13 +765,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/userProduct/userProduct.service.ts": {
-    "mtime": 1798011549.0931602,
-    "ast_hash": "6beacf56bede767cbaeef12ed627f17f",
+    "mtime": 1798350371.252421,
+    "ast_hash": "509664bbb1eaa3dffd60dff46cf39380",
     "semantic_hash": ""
   },
   "backend/src/validation/product.ts": {
-    "mtime": 1798183618.254649,
-    "ast_hash": "8b017ba1cd280df2464fb36e56e6622b",
+    "mtime": 1798350371.252421,
+    "ast_hash": "954f4ee126d1bcf59e3ea56d25a69833",
     "semantic_hash": ""
   },
   "frontend/src/components/PlanGantt.tsx": {
@@ -795,8 +795,8 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/product.ts": {
-    "mtime": 1798080691.3206065,
-    "ast_hash": "b06d88286c5d3fd376ba97795aded28f",
+    "mtime": 1798350642.8390749,
+    "ast_hash": "69917032ed479fd5f1951bdb6a0e0164",
     "semantic_hash": ""
   },
   "backend/src/dto/purchase.dto.ts": {
@@ -825,8 +825,8 @@
     "semantic_hash": ""
   },
   "backend/src/validation/product.test.ts": {
-    "mtime": 1798171632.3915973,
-    "ast_hash": "1c614e186105968a711819bbd2d9c269",
+    "mtime": 1798350483.7117455,
+    "ast_hash": "41a1cdba5cc774440407bfd9c8e1fb52",
     "semantic_hash": ""
   },
   "frontend/src/components/PurchaseList.tsx": {
@@ -855,8 +855,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/ProductEditorForm.tsx": {
-    "mtime": 1798080691.3246152,
-    "ast_hash": "eed7ea190360c046bbef2902cabf41ac",
+    "mtime": 1798350642.8410952,
+    "ast_hash": "3b6f5a4b55db03cd3532c607a890555c",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/textarea.tsx": {
@@ -1120,13 +1120,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/checkout.rules.ts": {
-    "mtime": 1798178751.065604,
-    "ast_hash": "fe7c58ecb8c4087d598b53fa9cded542",
+    "mtime": 1798357012.1257865,
+    "ast_hash": "80a2ea1c55475309027c50c18b552090",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/invoice.pdf.ts": {
-    "mtime": 1798178751.0666037,
-    "ast_hash": "5bb097ae58232a3b0c14879cddaf6ec0",
+    "mtime": 1798350485.0219922,
+    "ast_hash": "90179da823ef82d295e403a27dea8bd8",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/midtrans.provider.ts": {
@@ -1135,8 +1135,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.invoice.ts": {
-    "mtime": 1798251664.3364072,
-    "ast_hash": "5623a1e9ec739982436326a4ad48a53c",
+    "mtime": 1798350440.4971802,
+    "ast_hash": "3cbfb6f42669d6ccc8ddcb767efcd196",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.route.ts": {
@@ -1150,8 +1150,8 @@
     "semantic_hash": ""
   },
   "backend/src/validation/payment.ts": {
-    "mtime": 1798253127.9430993,
-    "ast_hash": "b83d23efc355b4c25aaa611de448318a",
+    "mtime": 1798350485.2942138,
+    "ast_hash": "1b74d3854f357e50c57f9df233bbe9b0",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/UserPaymentsForm.tsx": {
@@ -1165,18 +1165,18 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/CheckoutForm.tsx": {
-    "mtime": 1798253542.7644272,
-    "ast_hash": "230c5c1f075a7517825ec48a98e99182",
+    "mtime": 1798357378.3532915,
+    "ast_hash": "99ae861c9ccf066e60ab130d18e2297e",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/InvoiceDetail.tsx": {
-    "mtime": 1798251827.5733783,
-    "ast_hash": "41d3551e0a75ec35229cb66f4857dd23",
+    "mtime": 1798350642.8420951,
+    "ast_hash": "3f9a23dcc05c43dcf7c05b795b65dd61",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/PaymentParts.tsx": {
-    "mtime": 1798170668.161996,
-    "ast_hash": "4fb382ce66c9906034beb6986f503e21",
+    "mtime": 1798350642.8410952,
+    "ast_hash": "e4ece2a671ca6ec24e4f3593c28b54f5",
     "semantic_hash": ""
   },
   "frontend/src/components/ui/table.tsx": {
@@ -1185,8 +1185,8 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/billing.ts": {
-    "mtime": 1798253363.681823,
-    "ast_hash": "e95734d7913b1279d0aaf5e2443788a7",
+    "mtime": 1798357012.127787,
+    "ast_hash": "fc8d2c582cce9c8eaf416392537cd2ae",
     "semantic_hash": ""
   },
   "frontend/src/routes/_authenticated/billing/$paymentId.tsx": {
@@ -2195,13 +2195,13 @@
     "semantic_hash": ""
   },
   "frontend/messages/en.json": {
-    "mtime": 1798346987.911267,
-    "ast_hash": "00c311e7c5e2d287de7f8f2ea133a1b3",
+    "mtime": 1798357298.2481132,
+    "ast_hash": "cfb4e6836693a8f4c65cb536afe54df6",
     "semantic_hash": ""
   },
   "frontend/messages/id.json": {
-    "mtime": 1798346987.9122863,
-    "ast_hash": "00ff7901663a91a930208efbeec2a015",
+    "mtime": 1798357298.2496316,
+    "ast_hash": "1f5117028027ad60a4e406af76d776f7",
     "semantic_hash": ""
   },
   "frontend/project.inlang/settings.json": {
@@ -2225,12 +2225,12 @@
     "semantic_hash": ""
   },
   "frontend/src/components/home/HeroBuilders.tsx": {
-    "mtime": 1798348140.766051,
+    "mtime": 1798348824.8336403,
     "ast_hash": "dc9719581846483f2823f2a627da0beb",
     "semantic_hash": ""
   },
   "frontend/src/components/home/builders.tsx": {
-    "mtime": 1798348141.7205565,
+    "mtime": 1798348824.834639,
     "ast_hash": "f42fafe8ada750c5279107886c392b02",
     "semantic_hash": ""
   },
@@ -2260,18 +2260,18 @@
     "semantic_hash": ""
   },
   "backend/src/dto/autoRenewal.dto.ts": {
-    "mtime": 1797910802.9355922,
-    "ast_hash": "889da78c35d3a28ee4dddf57d8a3fe6d",
+    "mtime": 1798350356.6250901,
+    "ast_hash": "a1c437788f3875c5cd28807d4c5828b9",
     "semantic_hash": ""
   },
   "backend/src/models/autoRenewal/autoRenewal.interface.ts": {
-    "mtime": 1797910802.5193791,
-    "ast_hash": "cb9e0c699799a7ad6b1e15ef0a9acb08",
+    "mtime": 1798350356.6240938,
+    "ast_hash": "189b93aaea32d303013e600acf07057e",
     "semantic_hash": ""
   },
   "backend/src/models/autoRenewal/autoRenewal.model.ts": {
-    "mtime": 1797911599.3534846,
-    "ast_hash": "556c71eab1de69819fb22f8ec399fd76",
+    "mtime": 1798350356.6240938,
+    "ast_hash": "4b7de1ba679ac0592ffe17f7bc7e81fc",
     "semantic_hash": ""
   },
   "backend/src/models/savedCard/savedCard.interface.ts": {
@@ -2310,13 +2310,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/autoRenewal/autoRenewal.service.test.ts": {
-    "mtime": 1797840992.2896783,
-    "ast_hash": "8a1688a523349fbff7335abefa7a9dc5",
+    "mtime": 1798350484.873221,
+    "ast_hash": "4600fa29fa992897a765c1c9b47bbade",
     "semantic_hash": ""
   },
   "backend/src/modules/autoRenewal/autoRenewal.service.ts": {
-    "mtime": 1797911599.530048,
-    "ast_hash": "6eda7e5a5efbb92085dcfc687d1622db",
+    "mtime": 1798350356.6773262,
+    "ast_hash": "dac0f6c50f71961e45446976fa75d135",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/savedCard.ts": {
@@ -2345,13 +2345,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/AutoRenewalsForm.tsx": {
-    "mtime": 1798170611.889952,
-    "ast_hash": "c20aef7100fd6c31ee59c5c6cdd5c81a",
+    "mtime": 1798350642.8420951,
+    "ast_hash": "22d93b08e155f665752d0828bbc8ff62",
     "semantic_hash": ""
   },
   "frontend/src/lib/autoRenewal.ts": {
-    "mtime": 1797911415.5910385,
-    "ast_hash": "76078d2e31751520828972fdc0423ea3",
+    "mtime": 1798350642.8400855,
+    "ast_hash": "b42c77cd01a1530dd9a51d37f7ac6bf1",
     "semantic_hash": ""
   },
   "frontend/src/routes/admin/auto-renewals.tsx": {
@@ -2400,8 +2400,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/customApp/customApp.service.ts": {
-    "mtime": 1798085588.383004,
-    "ast_hash": "f761aea3518b7eb6da728ba4073e3752",
+    "mtime": 1798350484.953066,
+    "ast_hash": "82df6e21d8e46feb8426941a5c5a94ec",
     "semantic_hash": ""
   },
   "backend/src/validation/customApp.ts": {
@@ -2985,8 +2985,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/website/WebsitePaid.tsx": {
-    "mtime": 1798253376.5042374,
-    "ast_hash": "9a27208b5e519de0e17962f7772e0b35",
+    "mtime": 1798350672.1409438,
+    "ast_hash": "53b954713a42a37efc04ead0f0ab50cf",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/data/daftar-menu.json": {
@@ -8057,6 +8057,36 @@
   "frontend/src/components/forms/website/TemplateDemoLink.tsx": {
     "mtime": 1798346987.9132679,
     "ast_hash": "fe5186311bddac47104f3605696708fe",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/invoice.test.ts": {
+    "mtime": 1798350483.708736,
+    "ast_hash": "85241b974ead69709d42b23e38be027f",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/invoice.text.ts": {
+    "mtime": 1798350440.4961803,
+    "ast_hash": "8885ecfcb1e1870f03b4ad84f280ee9c",
+    "semantic_hash": ""
+  },
+  "backend/assets/fonts/OFL.txt": {
+    "mtime": 1798349380.0312836,
+    "ast_hash": "7de427d2a411f14ebfa9bfbb119570bc",
+    "semantic_hash": ""
+  },
+  "backend/assets/invoice-logo.png": {
+    "mtime": 1798349379.9312713,
+    "ast_hash": "532d5ba4bd6ef6c830d5f6005d2e260a",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/PeriodPlansField.tsx": {
+    "mtime": 1798357062.0604808,
+    "ast_hash": "bf7217455581e8c010652bf43eb146fb",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/SettlePayment.tsx": {
+    "mtime": 1798350642.7290893,
+    "ast_hash": "f06d216e04536b0adcbcb43ce160d980",
     "semantic_hash": ""
   }
 }

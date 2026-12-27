@@ -227,6 +227,7 @@ router.post("/auto-renewals/:renewalId/off", autoRenewalController.turnOff);
 router.post("/auto-renewals/:renewalId/retry", autoRenewalController.retry);
 router.get("/payments", paymentController.listAll);
 router.get("/payments/:paymentId", paymentController.getAny);
+router.post("/payments/:paymentId/settle", paymentController.settleAny);
 router.get("/payments/:paymentId/invoice.pdf", paymentController.invoiceAny);
 
 router.get("/redeem-codes", redeemCodeController.list);

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
+import { Switch } from '#/components/ui/switch'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
@@ -33,7 +34,6 @@ import {
   emailLineLabel,
   emptyQuote,
   formatMoney,
-  periodLabel,
   syncBasket,
 } from '#/lib/billing'
 import type {
@@ -479,7 +479,7 @@ export default function CheckoutForm({
           <dl className="mt-4 space-y-2 text-sm">
             {quote.lines.map((line) => (
               <div key={line.product.id} className="flex justify-between gap-3">
-                <dt className="min-w-0 truncate text-[var(--muted)]">
+                <dt className="min-w-0 text-[var(--muted)]">
                   {line.product.name}
                   {line.variants.length > 1 && line.variant
                     ? ` (${line.variant.name})`
@@ -588,29 +588,107 @@ export default function CheckoutForm({
   )
 }
 
-/** A number with one less and one more; null when there is no such step. */
+/**
+ * Lengths to pick from side by side, each one click, with what is off it
+ * below the number. `value` may be none of them.
+ */
+function LengthPicker({
+  name,
+  legend,
+  value,
+  options,
+  busy,
+  onChange,
+}: {
+  name: string
+  legend: string
+  value: number
+  /** `label` is read out; only the number and the discount are shown. */
+  options: { value: number; label: string; discountPercent?: number }[]
+  busy: boolean
+  onChange: (value: number) => void
+}) {
+  return (
+    <fieldset disabled={busy} className="max-w-sm min-w-0">
+      <legend className="sr-only">{legend}</legend>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(2.75rem,1fr))] gap-0.5 rounded-lg border border-[var(--line)] p-0.5">
+        {options.map((option) => {
+          const chosen = option.value === value
+          return (
+            <label
+              key={option.value}
+              className={cn(
+                'flex min-h-9 cursor-pointer flex-col items-center justify-center rounded-md px-1 py-1 text-sm leading-tight tabular-nums transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--ink)]/30',
+                chosen
+                  ? 'bg-[var(--ink)] text-white'
+                  : 'text-[var(--ink)] hover:bg-[var(--ink)]/5',
+                busy && 'cursor-not-allowed opacity-60',
+              )}
+            >
+              <input
+                type="radio"
+                name={name}
+                checked={chosen}
+                onChange={() => onChange(option.value)}
+                aria-label={
+                  option.discountPercent
+                    ? `${option.label}, ${m.checkout_plan_off({ percent: option.discountPercent })}`
+                    : option.label
+                }
+                className="sr-only"
+              />
+              <span aria-hidden>{option.value}</span>
+              {option.discountPercent ? (
+                <span
+                  aria-hidden
+                  className={cn(
+                    'text-xs font-medium',
+                    chosen ? 'text-white/80' : 'text-emerald-700',
+                  )}
+                >
+                  −{option.discountPercent}%
+                </span>
+              ) : null}
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
+  )
+}
+
+/** A number from 1 to `max`: one less, one more, or typed. */
 function Stepper({
   value,
+  max,
   label,
-  less,
-  more,
   lessLabel,
   moreLabel,
   busy,
   onChange,
 }: {
   value: number
+  max: number
   label: string
-  less: number | null
-  more: number | null
   lessLabel: string
   moreLabel: string
   busy: boolean
   onChange: (value: number) => void
 }) {
+  // What is being typed; null while nobody is typing.
+  const [draft, setDraft] = useState<string | null>(null)
+
+  function commit() {
+    const typed = Number.parseInt(draft ?? '', 10)
+    setDraft(null)
+    if (Number.isNaN(typed)) return
+    const next = Math.min(max, Math.max(1, typed))
+    if (next !== value) onChange(next)
+  }
+
   return (
     <div
-      className="inline-flex items-center rounded-md border border-[var(--line)]"
+      className="inline-flex items-center rounded-md border border-[var(--line)] has-[input:focus-visible]:border-[var(--ink)]/40"
       role="group"
       aria-label={label}
     >
@@ -618,25 +696,95 @@ function Stepper({
         type="button"
         variant="ghost"
         size="icon-sm"
-        disabled={busy || less === null}
-        onClick={() => less !== null && onChange(less)}
+        disabled={busy || value <= 1}
+        onClick={() => onChange(value - 1)}
         aria-label={lessLabel}
       >
         <Minus className="size-3.5" aria-hidden />
       </Button>
-      <span className="w-8 text-center text-sm tabular-nums" aria-live="polite">
-        {value}
-      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label={label}
+        value={draft ?? value}
+        disabled={busy}
+        onFocus={(event) => event.target.select()}
+        onChange={(event) =>
+          setDraft(event.target.value.replace(/\D/g, '').slice(0, 2))
+        }
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') commit()
+          if (event.key === 'Escape') setDraft(null)
+        }}
+        className="w-8 bg-transparent text-center text-sm tabular-nums outline-none disabled:opacity-60"
+      />
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        disabled={busy || more === null}
-        onClick={() => more !== null && onChange(more)}
+        disabled={busy || value >= max}
+        onClick={() => onChange(value + 1)}
         aria-label={moreLabel}
       >
         <Plus className="size-3.5" aria-hidden />
       </Button>
+    </div>
+  )
+}
+
+/** Takes a line off, at the end of its price. */
+function RemoveButton({
+  name,
+  busy,
+  onRemove,
+}: {
+  name: string
+  busy: boolean
+  onRemove: () => void
+}) {
+  const label = `${m.common_remove()} ${name}`
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      disabled={busy}
+      onClick={onRemove}
+      aria-label={label}
+      title={label}
+      className="-mt-1 -mr-2 shrink-0 text-[var(--muted)] hover:text-red-600"
+    >
+      <Trash2 className="size-4" aria-hidden />
+    </Button>
+  )
+}
+
+/** One setting of a line: its name, and beside it (below, on phones) its control. */
+function Setting({
+  label,
+  htmlFor,
+  children,
+}: {
+  label: string
+  /** The control the label belongs to, when it is a single one. */
+  htmlFor?: string
+  children: ReactNode
+}) {
+  const className =
+    'text-xs text-[var(--muted)] sm:flex sm:min-h-8 sm:self-start sm:items-center sm:text-sm'
+  return (
+    <div className="grid gap-1.5 sm:grid-cols-[5.5rem_minmax(0,1fr)] sm:gap-4">
+      {htmlFor ? (
+        <label htmlFor={htmlFor} className={className}>
+          {label}
+        </label>
+      ) : (
+        <span className={className}>{label}</span>
+      )}
+      <div className="flex min-w-0 flex-col justify-center gap-2">
+        {children}
+      </div>
     </div>
   )
 }
@@ -661,7 +809,7 @@ function DomainRow({
       <span className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-[var(--line)] bg-white sm:size-20">
         <Globe className="size-5 text-[var(--muted)]" aria-hidden />
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs text-[var(--muted)]">
@@ -676,42 +824,31 @@ function DomainRow({
               </p>
             ) : null}
           </div>
-          <p className="shrink-0 font-medium tabular-nums">
-            {formatMoney(domain.amount, currency)}
-          </p>
+          <div className="flex shrink-0 items-start gap-1">
+            <p className="font-medium tabular-nums">
+              {formatMoney(domain.amount, currency)}
+            </p>
+            <RemoveButton name={domain.name} busy={busy} onRemove={onRemove} />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {yearOptions.length > 1 ? (
-            <div className="flex items-center gap-3">
-              <Stepper
-                value={years}
-                label={m.domain_years_of({ name: domain.name })}
-                less={
-                  yearOptions.filter((option) => option < years).at(-1) ?? null
-                }
-                more={yearOptions.find((option) => option > years) ?? null}
-                lessLabel={m.domain_years_less()}
-                moreLabel={m.domain_years_more()}
-                busy={busy}
-                onChange={onYears}
-              />
-              <span className="text-xs text-[var(--muted)]">
-                {years === 1 ? m.domain_year_unit() : m.domain_years_unit()}
-              </span>
-            </div>
-          ) : null}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={onRemove}
-            className="ml-auto text-[var(--muted)]"
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-            {m.common_remove()}
-          </Button>
-        </div>
+        {yearOptions.length > 1 ? (
+          <Setting label={m.checkout_years()}>
+            <LengthPicker
+              name={`years-${domain.id}`}
+              legend={m.domain_years_of({ name: domain.name })}
+              value={years}
+              options={yearOptions.map((option) => ({
+                value: option,
+                label:
+                  option === 1
+                    ? m.domain_year_one()
+                    : m.domain_years_count({ years: option }),
+              }))}
+              busy={busy}
+              onChange={onYears}
+            />
+          </Setting>
+        ) : null}
         {domain.problem ? (
           <p className="flex items-start gap-1.5 text-sm text-red-600">
             <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -748,26 +885,16 @@ function EmailRow({
             </p>
             <p className="font-medium break-all">{email.name}</p>
           </div>
-          <p className="shrink-0 font-medium tabular-nums">
-            {formatMoney(email.amount, currency)}
-          </p>
+          <div className="flex shrink-0 items-start gap-1">
+            <p className="font-medium tabular-nums">
+              {formatMoney(email.amount, currency)}
+            </p>
+            <RemoveButton name={email.name} busy={busy} onRemove={onRemove} />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-sm text-[var(--muted)]">
-            {storageLabel(email.storageGb)}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={onRemove}
-            className="text-[var(--muted)]"
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-            {m.common_remove()}
-          </Button>
-        </div>
+        <p className="text-sm text-[var(--muted)]">
+          {storageLabel(email.storageGb)}
+        </p>
         {email.problem ? (
           <p className="flex items-start gap-1.5 text-sm text-red-600">
             <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -801,9 +928,11 @@ function CheckoutLineRow({
   onRemove: () => void
 }) {
   const isSubscription = line.product.kind === 'subscription'
-  const period = periodLabel(line.quantity, line.durationDays)
   const onQuantity = (quantity: number) => onChange({ quantity })
-  const hasVariants = line.variants.length > 1
+  const periodsLabel = m.checkout_periods_of({ name: line.product.name })
+  const renewId = `renew-${line.product.id}`
+  // Several periods are only renewed together while that costs less.
+  const renewed = line.discountPercent > 0 ? line.quantity : 1
   const image = (
     <ProductImage
       product={line.product}
@@ -812,126 +941,173 @@ function CheckoutLineRow({
     />
   )
 
-  return (
-    <li className="flex gap-3 py-5 sm:gap-4">
-      {line.product.websiteTemplate ? (
-        <span className="shrink-0">{image}</span>
-      ) : (
-        <Link
-          to="/products/$productId"
-          params={{ productId: line.product.id }}
-          tabIndex={-1}
-          aria-hidden
-          className="shrink-0"
-        >
-          {image}
-        </Link>
-      )}
-
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-xs text-[var(--muted)]">
-              {line.product.websiteTemplate
-                ? m.checkout_template()
-                : PRODUCT_KIND_LABELS[line.product.kind]}
-            </p>
-            {line.product.websiteTemplate ? (
-              <p className="font-medium">{line.product.name}</p>
-            ) : (
-              <Link
-                to="/products/$productId"
-                params={{ productId: line.product.id }}
-                className="font-medium text-[var(--ink)] no-underline hover:underline"
-              >
-                {line.product.name}
-              </Link>
-            )}
-            {line.site ? (
-              <p className="mt-0.5 font-mono text-[13px] text-[var(--muted)]">
-                {line.site.name}
-              </p>
-            ) : null}
-            {line.quantity > 1 ? (
-              <p className="mt-0.5 text-sm text-[var(--muted)]">
-                {formatMoney(line.unitPrice, currency)}
-                {line.durationDays !== null
-                  ? m.checkout_per_days({ days: line.durationDays })
-                  : ''}
-              </p>
-            ) : null}
-          </div>
-          <p className="shrink-0 font-medium tabular-nums">
-            {formatMoney(line.amount, currency)}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {isSubscription ? (
-            <div className="flex items-center gap-3">
-              <Stepper
-                value={line.quantity}
-                label={m.checkout_periods_of({ name: line.product.name })}
-                less={line.quantity > 1 ? line.quantity - 1 : null}
-                more={
-                  line.quantity < line.maxQuantity ? line.quantity + 1 : null
-                }
-                lessLabel={m.checkout_one_less()}
-                moreLabel={m.checkout_one_more()}
-                busy={busy}
-                onChange={onQuantity}
-              />
-              <span className="text-xs text-[var(--muted)]">{period}</span>
-            </div>
-          ) : (
-            <span className="text-xs text-[var(--muted)]">
-              {m.checkout_quantity_one()}
-            </span>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={busy}
-            onClick={onRemove}
-            className="text-[var(--muted)]"
-          >
-            <Trash2 className="size-3.5" aria-hidden />
-            {m.common_remove()}
-          </Button>
-        </div>
-
-        {isSubscription && hasVariants ? (
-          <VariantChoices
-            line={line}
-            currency={currency}
-            subscribed={subscribed}
-            busy={busy}
-            onChange={onChange}
-          />
-        ) : null}
-
-        {isSubscription ? (
-          <label className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-            <Checkbox
-              checked={autoRenew}
-              disabled={busy}
-              onCheckedChange={(value) => onAutoRenew(value === true)}
-            />
-            {m.checkout_auto_renew()}
-            <span className="text-xs text-[var(--muted)]">
-              {m.checkout_auto_renew_hint()}
-            </span>
-          </label>
-        ) : null}
-
-        {line.problem ? (
-          <p className={cn('flex items-start gap-1.5 text-sm text-red-600')}>
-            <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-            {line.problem}
-          </p>
+  const periods = (
+    <Setting label={m.checkout_periods()}>
+      <div className="flex min-h-8 items-center gap-3">
+        <Stepper
+          value={line.quantity}
+          max={line.maxQuantity}
+          label={periodsLabel}
+          lessLabel={m.checkout_one_less()}
+          moreLabel={m.checkout_one_more()}
+          busy={busy}
+          onChange={onQuantity}
+        />
+        {line.durationDays !== null ? (
+          <span className="text-sm text-[var(--muted)]" aria-live="polite">
+            {m.pay_period_single({ days: line.quantity * line.durationDays })}
+          </span>
         ) : null}
       </div>
+      {line.plans.length > 0 ? (
+        <LengthPicker
+          name={`periods-${line.product.id}`}
+          legend={periodsLabel}
+          value={line.quantity}
+          options={[
+            { value: 1, label: m.checkout_plan_one() },
+            ...line.plans.map((plan) => ({
+              value: plan.periods,
+              label: m.checkout_plan_periods({ periods: plan.periods }),
+              discountPercent: plan.discountPercent,
+            })),
+          ]}
+          busy={busy}
+          onChange={onQuantity}
+        />
+      ) : null}
+    </Setting>
+  )
+
+  return (
+    <li className="space-y-4 py-5">
+      <div className="flex gap-3 sm:gap-4">
+        {line.product.websiteTemplate ? (
+          <span className="shrink-0">{image}</span>
+        ) : (
+          <Link
+            to="/products/$productId"
+            params={{ productId: line.product.id }}
+            tabIndex={-1}
+            aria-hidden
+            className="shrink-0"
+          >
+            {image}
+          </Link>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-[var(--muted)]">
+                {line.product.websiteTemplate
+                  ? m.checkout_template()
+                  : PRODUCT_KIND_LABELS[line.product.kind]}
+              </p>
+              {line.product.websiteTemplate ? (
+                <p className="font-medium">{line.product.name}</p>
+              ) : (
+                <Link
+                  to="/products/$productId"
+                  params={{ productId: line.product.id }}
+                  className="font-medium text-[var(--ink)] no-underline hover:underline"
+                >
+                  {line.product.name}
+                </Link>
+              )}
+              {line.site ? (
+                <p className="mt-0.5 font-mono text-[13px] text-[var(--muted)]">
+                  {line.site.name}
+                </p>
+              ) : null}
+              {line.quantity > 1 ? (
+                <p className="mt-0.5 text-sm text-[var(--muted)]">
+                  {formatMoney(line.unitPrice, currency)}
+                  {line.durationDays !== null
+                    ? m.checkout_per_days({ days: line.durationDays })
+                    : ''}
+                </p>
+              ) : null}
+            </div>
+            <div className="flex shrink-0 items-start gap-1">
+              <div className="text-right tabular-nums">
+                <p className="font-medium">
+                  {formatMoney(line.amount, currency)}
+                </p>
+                {line.listPrice > line.unitPrice ? (
+                  <>
+                    <p className="text-sm text-[var(--muted)] line-through">
+                      {formatMoney(line.listPrice * line.quantity, currency)}
+                    </p>
+                    <p className="text-xs text-emerald-700">
+                      {m.checkout_you_save({
+                        amount: formatMoney(
+                          line.listPrice * line.quantity - line.amount,
+                          currency,
+                        ),
+                      })}
+                    </p>
+                  </>
+                ) : null}
+              </div>
+              <RemoveButton
+                name={line.product.name}
+                busy={busy}
+                onRemove={onRemove}
+              />
+            </div>
+          </div>
+
+          {isSubscription ? null : (
+            <p className="text-xs text-[var(--muted)]">
+              {m.checkout_quantity_one()}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {isSubscription ? (
+        // In line with the name, past the picture; on phones it has the full width.
+        <div className="space-y-3 sm:pl-24">
+          {line.variants.length > 1 ? (
+            <VariantSettings
+              line={line}
+              currency={currency}
+              subscribed={subscribed}
+              busy={busy}
+              onChange={onChange}
+            >
+              {periods}
+            </VariantSettings>
+          ) : (
+            periods
+          )}
+          <Setting label={m.checkout_auto_renew()} htmlFor={renewId}>
+            <label className="flex items-center gap-2.5 text-sm">
+              <Switch
+                id={renewId}
+                checked={autoRenew}
+                disabled={busy}
+                onCheckedChange={onAutoRenew}
+              />
+              <span className={autoRenew ? undefined : 'text-[var(--muted)]'}>
+                {!autoRenew
+                  ? m.checkout_auto_renew_off()
+                  : m.checkout_auto_renew_on({
+                      days: renewed * (line.durationDays ?? 0),
+                    })}
+              </span>
+            </label>
+          </Setting>
+        </div>
+      ) : null}
+
+      {line.problem ? (
+        <p className="flex items-start gap-1.5 text-sm text-red-600 sm:pl-24">
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {line.problem}
+        </p>
+      ) : null}
     </li>
   )
 }
@@ -944,7 +1120,7 @@ function Disclosure({
   children,
 }: {
   label: string
-  /** Shown beside the link while closed: what is chosen now. */
+  /** Shown beside the link: what is chosen now. */
   summary?: string
   className?: string
   children: ReactNode
@@ -953,8 +1129,13 @@ function Disclosure({
   const id = useId()
   return (
     <div className={className}>
-      <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
-        {summary && !open ? (
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-x-2',
+          summary ? 'text-sm sm:min-h-8' : 'text-xs',
+        )}
+      >
+        {summary ? (
           <span className="text-[var(--muted)]">{summary}</span>
         ) : null}
         <button
@@ -1036,118 +1217,117 @@ function Segmented<T extends string>({
 /**
  * A subscription line's variant and, for a subscriber, when it starts and
  * whether their service restarts on it by itself: shown as one line until
- * opened.
+ * opened. `children` go between the two.
  */
-function VariantChoices({
+function VariantSettings({
   line,
   currency,
   subscribed,
   busy,
   onChange,
+  children,
 }: {
   line: CheckoutLine
   currency: Currency
   subscribed: boolean
   busy: boolean
   onChange: (patch: LinePatch) => void
+  children: ReactNode
 }) {
   const id = line.product.id
   const placement = line.placement ?? 'after'
   const applyVariant = line.applyVariant ?? 'auto'
 
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <label
-          htmlFor={`variant-${id}`}
-          className="text-xs text-[var(--muted)]"
-        >
-          {m.checkout_variant()}
-        </label>
+    <>
+      <Setting label={m.checkout_variant()} htmlFor={`variant-${id}`}>
         <Select
           value={line.variant?.id}
           disabled={busy}
           onValueChange={(variantId) => onChange({ variantId })}
         >
-          <SelectTrigger
-            id={`variant-${id}`}
-            className="h-8 w-full sm:w-auto sm:min-w-56"
-          >
+          <SelectTrigger id={`variant-${id}`} className="h-8 w-full max-w-sm">
             <SelectValue placeholder={m.checkout_choose_variant()} />
           </SelectTrigger>
           <SelectContent>
             {line.variants.map((option) => (
               <SelectItem key={option.id} value={option.id}>
                 {option.name} · {formatMoney(option.unitPrice, currency)}
-                {option.durationDays ? ` / ${option.durationDays} days` : ''}
+                {option.durationDays
+                  ? ` / ${m.pay_period_single({ days: option.durationDays })}`
+                  : ''}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </Setting>
+
+      {children}
 
       {subscribed ? (
-        <Disclosure
-          label={m.checkout_opts_change()}
-          summary={`${
-            placement === 'now'
-              ? m.checkout_opts_now()
-              : m.checkout_opts_after()
-          } · ${
-            applyVariant === 'auto'
-              ? m.checkout_opts_auto()
-              : m.checkout_opts_manual()
-          }`}
-        >
-          <div className="space-y-4 border-l-2 border-[var(--line)] pl-3">
-            <Segmented
-              name={`placement-${id}`}
-              legend={m.checkout_when_starts()}
-              value={placement}
-              disabled={busy}
-              options={[
-                {
-                  value: 'after',
-                  label: m.checkout_after_current(),
-                  hint: m.checkout_after_current_hint(),
-                },
-                {
-                  value: 'now',
-                  label: m.checkout_switch_now(),
-                  hint:
-                    placement === 'now' && line.switch
-                      ? m.checkout_switch_info({
-                          credit: formatMoney(line.switch.creditIdr, 'IDR'),
-                          bonus: line.switch.bonusDays,
-                          date: formatDateTime(line.switch.endsAt),
-                        })
-                      : m.checkout_switch_now_hint(),
-                },
-              ]}
-              onChange={(next) => onChange({ placement: next })}
-            />
-            <Segmented
-              name={`apply-${id}`}
-              legend={m.checkout_when_changes()}
-              value={applyVariant}
-              disabled={busy}
-              options={[
-                {
-                  value: 'auto',
-                  label: m.checkout_auto_restart(),
-                  hint: m.checkout_auto_restart_hint(),
-                },
-                {
-                  value: 'manual',
-                  label: m.checkout_manual_restart(),
-                  hint: m.checkout_manual_restart_hint(),
-                },
-              ]}
-              onChange={(next) => onChange({ applyVariant: next })}
-            />
-          </div>
-        </Disclosure>
+        <Setting label={m.checkout_starts()}>
+          <Disclosure
+            label={m.checkout_opts_change()}
+            summary={`${
+              placement === 'now'
+                ? m.checkout_opts_now()
+                : m.checkout_opts_after()
+            } · ${
+              applyVariant === 'auto'
+                ? m.checkout_opts_auto()
+                : m.checkout_opts_manual()
+            }`}
+          >
+            <div className="space-y-4">
+              <Segmented
+                name={`placement-${id}`}
+                legend={m.checkout_when_starts()}
+                value={placement}
+                disabled={busy}
+                options={[
+                  {
+                    value: 'after',
+                    label: m.checkout_after_current(),
+                    hint: m.checkout_after_current_hint(),
+                  },
+                  {
+                    value: 'now',
+                    label: m.checkout_switch_now(),
+                    hint:
+                      placement === 'now' && line.switch
+                        ? m.checkout_switch_info({
+                            credit: formatMoney(line.switch.creditIdr, 'IDR'),
+                            bonus: line.switch.bonusDays,
+                            date: formatDateTime(line.switch.endsAt),
+                          })
+                        : m.checkout_switch_now_hint(),
+                  },
+                ]}
+                onChange={(next) => onChange({ placement: next })}
+              />
+              <Segmented
+                name={`apply-${id}`}
+                legend={m.checkout_when_changes()}
+                value={applyVariant}
+                disabled={busy}
+                options={[
+                  {
+                    value: 'auto',
+                    label: m.checkout_auto_restart(),
+                    hint: m.checkout_auto_restart_hint(),
+                  },
+                  {
+                    value: 'manual',
+                    label: m.checkout_manual_restart(),
+                    hint: m.checkout_manual_restart_hint(),
+                  },
+                ]}
+                onChange={(next) => onChange({ applyVariant: next })}
+              />
+            </div>
+          </Disclosure>
+        </Setting>
       ) : null}
-    </div>
+    </>
   )
 }

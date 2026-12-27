@@ -41,6 +41,8 @@ import {
   type SwitchPlan,
 } from "./userProduct.planner";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 /** Where a period came from. */
 export type PeriodOrigin =
   | { source: Extract<ProductPeriodSource, "admin">; createdBy: string }
@@ -61,6 +63,8 @@ function originFields(origin: PeriodOrigin) {
 export interface PeriodVariant {
   variantId: string;
   applyVariant: VariantApplyMode;
+  /** Percent off it was bought with. */
+  discountPercent?: number;
 }
 
 const DEFAULT_PERIOD_VARIANT: PeriodVariant = {
@@ -82,6 +86,7 @@ function switchPlanOf(
     periods.map((doc) => ({
       ...toPeriodLike(doc),
       variantId: variantIdOf(doc.variantId),
+      discountPercent: doc.discountPercent ?? 0,
     })),
     now,
     (id) => {
@@ -632,6 +637,10 @@ export class UserProductService {
             endsAt: plan.endsAt,
             variantId: variant.variantId,
             applyVariant: variant.applyVariant,
+            // Only the days bought were discounted, not those of the credit.
+            discountPercent:
+              ((variant.discountPercent ?? 0) * purchasedDays * DAY_MS) /
+              (plan.endsAt.getTime() - plan.startsAt.getTime()),
             source: origin.source,
             ...originFields(origin),
           },
@@ -663,6 +672,7 @@ export class UserProductService {
       endsAt: plan.endsAt,
       variantId: variant.variantId,
       applyVariant: variant.applyVariant,
+      discountPercent: variant.discountPercent ?? 0,
       source: origin.source,
       ...originFields(origin),
     });

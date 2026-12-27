@@ -483,3 +483,45 @@ describe("a website's address", () => {
     );
   });
 });
+
+describe("period plans", () => {
+  const parse = (periodPlans: unknown) =>
+    parseCreateProductDto({
+      name: "n8n",
+      color: "#000000",
+      priceIdr: 1000,
+      periodPlans,
+    }).periodPlans;
+
+  it("sorts them and keeps one without a discount", () => {
+    assert.deepEqual(
+      parse([
+        { periods: 12, discountPercent: 0 },
+        { periods: 6, discountPercent: 10 },
+      ]),
+      [
+        { periods: 6, discountPercent: 10 },
+        { periods: 12, discountPercent: 0 },
+      ],
+    );
+    assert.deepEqual(parse(undefined), []);
+  });
+
+  it("refuses lengths and discounts that make no sense", () => {
+    for (const plan of [
+      { periods: 1, discountPercent: 10 },
+      { periods: 13, discountPercent: 10 },
+      { periods: 6, discountPercent: 100 },
+      { periods: 6, discountPercent: -1 },
+      { periods: 6, discountPercent: 2.5 },
+    ]) {
+      assert.throws(() => parse([plan]), JSON.stringify(plan));
+    }
+    assert.throws(() =>
+      parse([
+        { periods: 6, discountPercent: 10 },
+        { periods: 6, discountPercent: 20 },
+      ]),
+    );
+  });
+});

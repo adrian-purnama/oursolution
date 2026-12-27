@@ -130,7 +130,11 @@ export function planOverride(
 }
 
 /** A running or scheduled period, with the variant it pays for. */
-export type VariantPeriodLike = PeriodLike & { variantId: string };
+export type VariantPeriodLike = PeriodLike & {
+  variantId: string;
+  /** Percent off it was bought with; missing is none. */
+  discountPercent?: number;
+};
 
 export type SwitchPlan = {
   /** The running period, cut short at `startsAt`; null when none runs. */
@@ -149,7 +153,8 @@ export type SwitchPlan = {
  * Switch to another variant now: the running period ends now, scheduled
  * ones go, and one period on the new variant starts now. It lasts the days
  * bought plus what the time left was worth, priced per day on each
- * period's own variant and turned into days of the new one. A new variant
+ * period's own variant, less the discount it was bought with, and turned into
+ * days of the new one. A new variant
  * that costs nothing keeps the time left as it is.
  *
  * `dailyPriceOf` gives a variant's price per day; null for one that is gone,
@@ -178,7 +183,8 @@ export function planSwitch(
     const from = Math.max(period.startsAt.getTime(), now.getTime());
     const ms = Math.max(0, (period.endsAt as Date).getTime() - from);
     leftMs += ms;
-    credit += (ms / DAY_MS) * (dailyPriceOf(period.variantId) ?? 0);
+    const paidShare = 1 - (period.discountPercent ?? 0) / 100;
+    credit += (ms / DAY_MS) * (dailyPriceOf(period.variantId) ?? 0) * paidShare;
   }
   const bonusMs =
     targetDailyPriceIdr > 0 ? (credit / targetDailyPriceIdr) * DAY_MS : leftMs;
