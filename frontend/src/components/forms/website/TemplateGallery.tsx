@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Check,
-  ExternalLink,
   ImageOff,
   LoaderCircle,
   PencilRuler,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react'
 import CategoryPicker from '#/components/forms/shared/CategoryPicker'
 import ListPagination from '#/components/forms/shared/ListPagination'
+import TemplateDemoLink from '#/components/forms/website/TemplateDemoLink'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { useAuth } from '#/context/authContext'
@@ -432,18 +432,7 @@ function TemplateCard({
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
         {action}
         {template.demoSlug ? (
-          <Button asChild variant="ghost" size="sm">
-            <a
-              href={`/demo/${template.demoSlug}`}
-              target="_blank"
-              rel="noreferrer"
-              className="no-underline"
-              aria-label={m.template_demo_of({ name: template.name })}
-            >
-              {m.template_demo()}
-              <ExternalLink aria-hidden />
-            </a>
-          </Button>
+          <TemplateDemoLink slug={template.demoSlug} name={template.name} />
         ) : null}
       </div>
     </GalleryCard>

@@ -1396,7 +1396,7 @@
   "template_page": "1 page",
   "template_pages": "{count} pages",
   "template_demo": "Demo",
-  "template_demo_of": "Demo of {name}, opens in a new tab",
+  "template_demo_of": "Demo of {name}",
   "checkout_template": "Website template",
   "website_plugins_title": "Plugins",
   "website_service_title": "Service",

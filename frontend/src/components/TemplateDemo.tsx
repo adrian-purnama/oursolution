@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Monitor, Smartphone } from 'lucide-react'
+import { DialogTitle } from '#/components/ui/dialog'
 import { useBranding } from '#/context/brandingContext'
 import { API_BASE_URL } from '#/lib/config'
 import { SHOW_HOME_STATE } from '#/lib/home'
@@ -14,27 +15,50 @@ import { m } from '#/paraglide/messages'
 export default function TemplateDemo({
   slug,
   name,
+  onBack,
 }: {
   slug: string
   name: string
+  /** Shown in a dialog over a page: goes back to it. */
+  onBack?: () => void
 }) {
-  const { appName } = useBranding()
+  const Frame = onBack ? 'div' : 'main'
+  const Title = onBack ? DialogTitle : 'h1'
+  const { appName, appLogo } = useBranding()
   const [phone, setPhone] = useState(false)
 
   return (
-    <main className="flex h-dvh flex-col bg-[var(--surface)]">
+    <Frame className="flex h-dvh flex-col bg-[var(--surface)]">
       <div className="flex h-12 shrink-0 items-center gap-3 border-b border-[var(--line)] bg-white px-3 sm:px-4">
-        <Link
-          to="/"
-          state={SHOW_HOME_STATE}
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--muted)] no-underline hover:text-[var(--ink)]"
-        >
-          <ArrowLeft className="size-4" aria-hidden />
-          <span className="max-sm:sr-only">{appName}</span>
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-center text-sm font-medium">
-          {m.demo_title({ name })}
-        </h1>
+        {onBack ? (
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-full cursor-pointer items-center gap-1.5 text-sm text-[var(--muted)] hover:text-[var(--ink)]"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            {m.website_back()}
+          </button>
+        ) : (
+          <Link
+            to="/"
+            state={SHOW_HOME_STATE}
+            className="inline-flex items-center gap-1.5 text-sm text-[var(--muted)] no-underline hover:text-[var(--ink)]"
+          >
+            <ArrowLeft className="size-4" aria-hidden />
+            <span className="max-sm:sr-only">{appName}</span>
+          </Link>
+        )}
+        <Title className="flex min-w-0 flex-1 items-center justify-center gap-2 text-sm font-medium">
+          {appLogo ? (
+            <img
+              src={appLogo}
+              alt=""
+              className="size-6 shrink-0 object-contain"
+            />
+          ) : null}
+          <span className="truncate">{m.demo_title({ name })}</span>
+        </Title>
         <div
           role="group"
           aria-label={m.demo_size()}
@@ -70,6 +94,6 @@ export default function TemplateDemo({
           phone && 'sm:w-[390px] sm:border-x sm:border-[var(--line)]',
         )}
       />
-    </main>
+    </Frame>
   )
 }
