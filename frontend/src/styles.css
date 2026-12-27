@@ -258,8 +258,7 @@ body {
  */
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal],
-  [data-hero-fade],
-  [data-hero-line] {
+  [data-hero-fade] {
     opacity: 0;
   }
 }

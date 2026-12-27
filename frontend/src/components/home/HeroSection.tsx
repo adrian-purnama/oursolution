@@ -1,6 +1,9 @@
 import { useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
-import HeroBuilders, { BUILD_SECONDS } from '#/components/home/HeroBuilders'
+import HeroBuilders, {
+  BUILD_SECONDS,
+  PHONE,
+} from '#/components/home/HeroBuilders'
 import HeroDomainSearch from '#/components/home/HeroDomainSearch'
 import HeroVisual from '#/components/home/HeroVisual'
 import WhatsAppButton from '#/components/WhatsAppButton'
@@ -10,13 +13,12 @@ import { MOTION_OK, gsap, useGSAP } from '#/lib/gsap'
 import { m } from '#/paraglide/messages'
 import { localizeHref } from '#/paraglide/runtime'
 
-const lineMask = 'block overflow-hidden pb-[0.12em] -mb-[0.12em]'
-
 /**
  * Centered hero: the promise, two ways in, a domain search, and a moving
  * example of what we deliver. On load three teammates' cursors lay
- * the blocks out (see HeroBuilders) and the backdrop keeps breathing; with
- * reduced motion everything is simply there.
+ * the blocks out (see HeroBuilders) and the backdrop keeps breathing, except
+ * on phones, where it stays still; with reduced motion everything is simply
+ * there.
  */
 export default function HeroSection() {
   const root = useRef<HTMLElement>(null)
@@ -26,6 +28,8 @@ export default function HeroSection() {
       const mm = gsap.matchMedia()
 
       mm.add(MOTION_OK, () => {
+        // Repainting the blur and the masked grid is too much for phones.
+        if (window.matchMedia(PHONE).matches) return
         // The backdrop breathes: the accent grid glows and dims, and the
         // light behind it swells and drifts a little.
         gsap.to('[data-hero-grid-glow]', {
@@ -74,48 +78,43 @@ export default function HeroSection() {
 
       <div className="relative mx-auto flex max-w-6xl flex-col items-center px-6 pt-16 text-center sm:pt-24">
         <HeroBuilders />
-        <h1 className="font-display mb-5 max-w-4xl text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05]">
-          <span data-build="title1" className={lineMask}>
-            <span data-hero-line className="block">
-              {m.home_hero_title_1()}
-            </span>
-          </span>
-          <span data-build="title2" className={lineMask}>
-            <span data-hero-line className="block text-[var(--accent)]">
-              {m.home_hero_title_2()}
-            </span>
+        <h1
+          data-build="title"
+          data-hero-fade
+          className="font-display mb-5 max-w-4xl text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05]"
+        >
+          <span className="block">{m.home_hero_title_1()}</span>
+          <span className="block text-[var(--accent)]">
+            {m.home_hero_title_2()}
           </span>
         </h1>
 
-        <p
-          data-build="copy"
-          data-hero-fade
-          className="mb-8 max-w-xl text-base leading-relaxed text-[var(--muted)]"
-        >
-          {m.home_hero_copy()}
-        </p>
-
         <div
-          data-build="actions"
+          data-build="intro"
           data-hero-fade
-          className="flex w-full flex-col items-center gap-8"
+          className="flex flex-col items-center"
         >
-          <div className="flex flex-wrap justify-center gap-3">
-            <Button asChild size="lg" className="rounded-full px-6">
-              <a href={localizeHref(CONTACT_URL)} className="no-underline">
-                {m.home_hero_cta_primary()}
-                <ArrowRight aria-hidden />
-              </a>
-            </Button>
-            <WhatsAppButton />
+          <p className="mb-8 max-w-xl text-base leading-relaxed text-[var(--muted)]">
+            {m.home_hero_copy()}
+          </p>
+          <div className="flex w-full flex-col items-center gap-8">
+            <div className="flex flex-wrap justify-center gap-3">
+              <Button asChild size="lg" className="rounded-full px-6">
+                <a href={localizeHref(CONTACT_URL)} className="no-underline">
+                  {m.home_hero_cta_primary()}
+                  <ArrowRight aria-hidden />
+                </a>
+              </Button>
+              <WhatsAppButton />
+            </div>
+            <HeroDomainSearch />
           </div>
-          <HeroDomainSearch />
         </div>
 
         <div
           data-build="visual"
           data-hero-fade
-          className="mt-14 w-full sm:mt-20"
+          className="mt-14 w-full max-w-5xl sm:mt-20"
         >
           <HeroVisual introDelay={BUILD_SECONDS} />
         </div>

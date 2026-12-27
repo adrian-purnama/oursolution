@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
-import { Check, LoaderCircle, Lock } from 'lucide-react'
+import { Lock, LoaderCircle } from 'lucide-react'
+import TemplateChoiceButton from '#/components/forms/website/TemplateChoiceButton'
 import TemplateGallery from '#/components/forms/website/TemplateGallery'
 import { Button } from '#/components/ui/button'
 import {
@@ -110,38 +111,17 @@ export default function WebsiteTemplateStep({
 
   const button = (template: GalleryTemplate | null) => {
     const templateId = template?.id ?? null
-    const name = template?.name ?? m.website_template_blank()
-    const selected = chosen === templateId
     return (
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className={
-          selected
-            ? 'border-primary bg-primary/5 text-primary hover:bg-primary/5 hover:text-primary'
-            : 'border-input'
-        }
-        aria-pressed={selected}
-        aria-label={
-          selected
-            ? m.website_template_chosen_name({ name })
-            : m.website_template_choose_name({ name })
-        }
+      <TemplateChoiceButton
+        name={template?.name ?? m.website_template_blank()}
+        selected={chosen === templateId}
+        saving={saving === (templateId ?? 'blank')}
         disabled={saving !== null}
-        onClick={() => {
-          if (selected) return
+        onChoose={() => {
           if (template?.owned && website.entitled) setAsking(template)
           else void choose(templateId)
         }}
-      >
-        {saving === (templateId ?? 'blank') ? (
-          <LoaderCircle className="animate-spin" aria-hidden />
-        ) : selected ? (
-          <Check aria-hidden />
-        ) : null}
-        {selected ? m.website_template_chosen() : m.website_template_choose()}
-      </Button>
+      />
     )
   }
 

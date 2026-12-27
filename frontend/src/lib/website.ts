@@ -39,13 +39,26 @@ export const WEBSITE_STEP_LABELS: Record<WebsiteStep, string> = {
   },
 }
 
-/** The wizard's own path, as a redirect target after signing in. */
-export function websiteWizardPath(
-  productId: string,
-  variantId?: string,
-): string {
-  const path = `/websites/new?productId=${encodeURIComponent(productId)}`
-  return variantId ? `${path}&variantId=${encodeURIComponent(variantId)}` : path
+/**
+ * The steps open without an account: nothing is saved before signing in,
+ * which visitors do at "identity".
+ */
+export const VISITOR_STEPS = ['domain', 'template', 'identity'] as const
+export type VisitorStep = (typeof VISITOR_STEPS)[number]
+
+export function isVisitorStep(step: WebsiteStep): step is VisitorStep {
+  return (VISITOR_STEPS as readonly WebsiteStep[]).includes(step)
+}
+
+/**
+ * What a visitor picked, kept in the URL so it survives signing in, with
+ * Google too. Missing: the free address, a blank site.
+ */
+export type VisitorChoices = {
+  /** The domain, e.g. "kopisenja.com". */
+  pick?: string
+  /** The template's id. */
+  template?: string
 }
 
 /** The website page's sections, in the order its menu lists them. */

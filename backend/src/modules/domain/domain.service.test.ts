@@ -338,10 +338,9 @@ async function active(productId: string, expiresAt = inDays(365)) {
 
 describe("choosing a domain", () => {
   it("shows the yearly price with the markup, and only what can be sold", async () => {
-    const userId = await live(await websiteProduct());
     taken.add("kopisenja.com");
     const { currency, results } = await domainService.search(
-      userId,
+      "ID",
       "Kopi Senja",
     );
     assert.equal(currency, "IDR");
@@ -359,7 +358,7 @@ describe("choosing a domain", () => {
       markupPercent: null,
       endings: ["my.id"],
     });
-    await assert.rejects(domainService.search(userId, "kopisenja"));
+    await assert.rejects(domainService.search("ID", "kopisenja"));
     await assert.rejects(choose(userId, productId));
   });
 

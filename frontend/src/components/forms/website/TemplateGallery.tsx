@@ -12,6 +12,7 @@ import CategoryPicker from '#/components/forms/shared/CategoryPicker'
 import ListPagination from '#/components/forms/shared/ListPagination'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
+import { useAuth } from '#/context/authContext'
 import { toAbsoluteMediaUrl } from '#/lib/api'
 import { formatMoney } from '#/lib/billing'
 import { paginate } from '#/lib/pagination'
@@ -99,6 +100,7 @@ export default function TemplateGallery({
   onlyId?: string
   action: (template: GalleryTemplate) => ReactNode
 }) {
+  const { isAuthenticated } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
   const [query, setQuery] = useState('')
   const [categoryIds, setCategoryIds] = useState<string[]>([])
@@ -218,31 +220,34 @@ export default function TemplateGallery({
               }}
             />
           ) : null}
-          <div
-            role="group"
-            aria-label={m.template_filter_aria()}
-            className="flex basis-full flex-wrap gap-2"
-          >
-            {OWNERSHIPS.map((key) => (
-              <button
-                key={key}
-                type="button"
-                aria-pressed={ownership === key}
-                onClick={() => {
-                  setOwnership(key)
-                  setPage(1)
-                }}
-                className={cn(
-                  'rounded-full border px-3.5 py-1.5 text-sm transition',
-                  ownership === key
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--ink)]',
-                )}
-              >
-                {OWNERSHIP_LABELS[key]()}
-              </button>
-            ))}
-          </div>
+          {/* Visitors own none. */}
+          {isAuthenticated ? (
+            <div
+              role="group"
+              aria-label={m.template_filter_aria()}
+              className="flex basis-full flex-wrap gap-2"
+            >
+              {OWNERSHIPS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={ownership === key}
+                  onClick={() => {
+                    setOwnership(key)
+                    setPage(1)
+                  }}
+                  className={cn(
+                    'rounded-full border px-3.5 py-1.5 text-sm transition',
+                    ownership === key
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-[var(--line)] bg-white text-[var(--ink)] hover:border-[var(--ink)]',
+                  )}
+                >
+                  {OWNERSHIP_LABELS[key]()}
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
       ) : null}
 

@@ -20,6 +20,7 @@ import type {
 import { DomainModel } from "../../models/domain/domain.model";
 import { DomainPriceModel } from "../../models/domainPrice/domainPrice.model";
 import { PaymentModel } from "../../models/payment/payment.model";
+import type { BillingRegion } from "../../models/user/user.interface";
 import { UserModel } from "../../models/user/user.model";
 import { slotFilter, slotOf, type Slot } from "../../utils/slot";
 import { UserError } from "../../utils/userError";
@@ -126,11 +127,11 @@ async function dashboardLink(domain: DomainInterface): Promise<string> {
 export class DomainService {
   // -------------------------------------------------------------- customer
 
-  async search(userId: string, raw: string): Promise<DomainSearchOutDto> {
-    const [{ results, unsupported }, { region }] = await Promise.all([
-      domainPriceService.search(raw),
-      paymentService.regionOf(userId),
-    ]);
+  async search(
+    region: BillingRegion,
+    raw: string,
+  ): Promise<DomainSearchOutDto> {
+    const { results, unsupported } = await domainPriceService.search(raw);
     const intl = region === "INTL";
     const rate = intl ? await exchangeRates.usdToIdr() : null;
     if (intl && !rate) {

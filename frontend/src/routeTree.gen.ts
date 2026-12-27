@@ -36,6 +36,7 @@ import { Route as DemoSlugRouteImport } from './routes/demo.$slug'
 import { Route as ProductsProductIdRouteImport } from './routes/products/$productId'
 import { Route as ServicesIndexRouteImport } from './routes/services/index'
 import { Route as ServicesSlugRouteImport } from './routes/services/$slug'
+import { Route as WebsitesNewRouteImport } from './routes/websites/new'
 import { Route as AuthenticatedBillingIndexRouteImport } from './routes/_authenticated/billing/index'
 import { Route as AuthenticatedBillingPaymentIdRouteImport } from './routes/_authenticated/billing/$paymentId'
 import { Route as AuthenticatedCheckoutIndexRouteImport } from './routes/_authenticated/checkout/index'
@@ -43,7 +44,6 @@ import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedProfileIndexRouteImport } from './routes/_authenticated/profile/index'
 import { Route as AuthenticatedSupportIndexRouteImport } from './routes/_authenticated/support/index'
 import { Route as AuthenticatedSupportTicketIdRouteImport } from './routes/_authenticated/support/$ticketId'
-import { Route as AuthenticatedWebsitesNewRouteImport } from './routes/_authenticated/websites/new'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin/products/index'
 import { Route as AdminProductsProductIdRouteImport } from './routes/admin/products/$productId'
 import { Route as AdminProductsNewRouteImport } from './routes/admin/products/new'
@@ -194,6 +194,11 @@ const ServicesSlugRoute = ServicesSlugRouteImport.update({
   path: '/services/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const WebsitesNewRoute = WebsitesNewRouteImport.update({
+  id: '/websites/new',
+  path: '/websites/new',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedBillingIndexRoute =
   AuthenticatedBillingIndexRouteImport.update({
     id: '/billing/',
@@ -234,12 +239,6 @@ const AuthenticatedSupportTicketIdRoute =
   AuthenticatedSupportTicketIdRouteImport.update({
     id: '/support/$ticketId',
     path: '/support/$ticketId',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
-const AuthenticatedWebsitesNewRoute =
-  AuthenticatedWebsitesNewRouteImport.update({
-    id: '/websites/new',
-    path: '/websites/new',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
@@ -354,11 +353,11 @@ export interface FileRoutesByFullPath {
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/websites/new': typeof WebsitesNewRoute
   '/admin/': typeof AdminIndexRoute
   '/services/': typeof ServicesIndexRoute
   '/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
-  '/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -404,11 +403,11 @@ export interface FileRoutesByTo {
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/websites/new': typeof WebsitesNewRoute
   '/admin': typeof AdminIndexRoute
   '/services': typeof ServicesIndexRoute
   '/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
-  '/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -458,11 +457,11 @@ export interface FileRoutesById {
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
   '/services/$slug': typeof ServicesSlugRoute
+  '/websites/new': typeof WebsitesNewRoute
   '/admin/': typeof AdminIndexRoute
   '/services/': typeof ServicesIndexRoute
   '/_authenticated/billing/$paymentId': typeof AuthenticatedBillingPaymentIdRoute
   '/_authenticated/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
-  '/_authenticated/websites/new': typeof AuthenticatedWebsitesNewRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
@@ -511,11 +510,11 @@ export interface FileRouteTypes {
     | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
+    | '/websites/new'
     | '/admin/'
     | '/services/'
     | '/billing/$paymentId'
     | '/support/$ticketId'
-    | '/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -561,11 +560,11 @@ export interface FileRouteTypes {
     | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
+    | '/websites/new'
     | '/admin'
     | '/services'
     | '/billing/$paymentId'
     | '/support/$ticketId'
-    | '/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -614,11 +613,11 @@ export interface FileRouteTypes {
     | '/demo/$slug'
     | '/products/$productId'
     | '/services/$slug'
+    | '/websites/new'
     | '/admin/'
     | '/services/'
     | '/_authenticated/billing/$paymentId'
     | '/_authenticated/support/$ticketId'
-    | '/_authenticated/websites/new'
     | '/admin/products/$productId'
     | '/admin/products/new'
     | '/admin/tickets/$ticketId'
@@ -657,6 +656,7 @@ export interface RootRouteChildren {
   DemoSlugRoute: typeof DemoSlugRoute
   ProductsProductIdRoute: typeof ProductsProductIdRoute
   ServicesSlugRoute: typeof ServicesSlugRoute
+  WebsitesNewRoute: typeof WebsitesNewRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
   AuthGoogleCallbackRoute: typeof AuthGoogleCallbackRoute
   ServicesSoftwareOfferingRoute: typeof ServicesSoftwareOfferingRoute
@@ -853,6 +853,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicesSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/websites/new': {
+      id: '/websites/new'
+      path: '/websites/new'
+      fullPath: '/websites/new'
+      preLoaderRoute: typeof WebsitesNewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/billing/': {
       id: '/_authenticated/billing/'
       path: '/billing'
@@ -900,13 +907,6 @@ declare module '@tanstack/react-router' {
       path: '/support/$ticketId'
       fullPath: '/support/$ticketId'
       preLoaderRoute: typeof AuthenticatedSupportTicketIdRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
-    '/_authenticated/websites/new': {
-      id: '/_authenticated/websites/new'
-      path: '/websites/new'
-      fullPath: '/websites/new'
-      preLoaderRoute: typeof AuthenticatedWebsitesNewRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/admin/products/': {
@@ -1045,7 +1045,6 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedBillingPaymentIdRoute: typeof AuthenticatedBillingPaymentIdRoute
   AuthenticatedSupportTicketIdRoute: typeof AuthenticatedSupportTicketIdRoute
-  AuthenticatedWebsitesNewRoute: typeof AuthenticatedWebsitesNewRoute
   AuthenticatedBillingIndexRoute: typeof AuthenticatedBillingIndexRoute
   AuthenticatedCheckoutIndexRoute: typeof AuthenticatedCheckoutIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
@@ -1060,7 +1059,6 @@ interface AuthenticatedRouteRouteChildren {
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBillingPaymentIdRoute: AuthenticatedBillingPaymentIdRoute,
   AuthenticatedSupportTicketIdRoute: AuthenticatedSupportTicketIdRoute,
-  AuthenticatedWebsitesNewRoute: AuthenticatedWebsitesNewRoute,
   AuthenticatedBillingIndexRoute: AuthenticatedBillingIndexRoute,
   AuthenticatedCheckoutIndexRoute: AuthenticatedCheckoutIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
@@ -1140,6 +1138,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemoSlugRoute: DemoSlugRoute,
   ProductsProductIdRoute: ProductsProductIdRoute,
   ServicesSlugRoute: ServicesSlugRoute,
+  WebsitesNewRoute: WebsitesNewRoute,
   ServicesIndexRoute: ServicesIndexRoute,
   AuthGoogleCallbackRoute: AuthGoogleCallbackRoute,
   ServicesSoftwareOfferingRoute: ServicesSoftwareOfferingRoute,

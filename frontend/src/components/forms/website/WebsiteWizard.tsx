@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import toast from 'react-hot-toast'
-import { AlertCircle, Check, LoaderCircle } from 'lucide-react'
+import { AlertCircle, LoaderCircle } from 'lucide-react'
 import CheckoutForm from '#/components/forms/billing/CheckoutForm'
 import InvoiceDetail from '#/components/forms/billing/InvoiceDetail'
 import ContactDetailsForm from '#/components/forms/profile/ContactDetailsForm'
@@ -10,66 +10,31 @@ import WebsiteDomainStep from '#/components/forms/website/WebsiteDomainStep'
 import WebsitePaid from '#/components/forms/website/WebsitePaid'
 import WebsiteTemplateStep from '#/components/forms/website/WebsiteTemplateStep'
 import WizardActions from '#/components/forms/website/WizardActions'
+import {
+  StepHeader,
+  Stepper,
+  WebsiteProductNotice,
+  useWebsiteProduct,
+} from '#/components/forms/website/WizardParts'
 import { Button } from '#/components/ui/button'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import { withSlot } from '#/lib/deployment'
 import type { Deployment } from '#/lib/deployment'
-import { chosenDomainOf, isDomainPaid, useWebsiteDomains } from '#/lib/domain'
+import {
+  chooseDomain,
+  chosenDomainOf,
+  isDomainPaid,
+  useWebsiteDomains,
+} from '#/lib/domain'
 import type { WebsiteDomainsState } from '#/lib/domain'
 import { storageLabel, useWebsiteEmail } from '#/lib/email'
 import type { PricingProduct } from '#/lib/product'
 import { setWebsiteTemplate } from '#/lib/template'
-import { hintClassName } from '#/lib/ui-classes'
 import { cn } from '#/lib/utils'
-import {
-  WEBSITE_STEPS,
-  WEBSITE_STEP_LABELS,
-  fetchWebsite,
-  startWebsite,
-  websiteHost,
-} from '#/lib/website'
-import type { WebsiteStep } from '#/lib/website'
+import { fetchWebsite, startWebsite, websiteHost } from '#/lib/website'
+import type { VisitorChoices, WebsiteStep } from '#/lib/website'
 import { m } from '#/paraglide/messages'
-
-type ProductState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'none' }
-  | { status: 'ready'; product: PricingProduct }
-
-/** The website hosting product: there is at most one. */
-function useWebsiteProduct() {
-  const [state, setState] = useState<ProductState>({ status: 'loading' })
-
-  const load = useCallback(async () => {
-    setState({ status: 'loading' })
-    try {
-      const response = await apiFetch<PricingProduct | null>(
-        '/products/website',
-      )
-      if (!response.success) {
-        setState({ status: 'error' })
-        return
-      }
-      // None, or not sold where the visitor is.
-      const product = response.data
-      setState(
-        product && product.price !== null
-          ? { status: 'ready', product }
-          : { status: 'none' },
-      )
-    } catch {
-      setState({ status: 'error' })
-    }
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  return { state, reload: load }
-}
 
 type SiteState =
   | { status: 'loading' }
@@ -156,6 +121,7 @@ export default function WebsiteWizard({
   paymentId,
   step,
   domainQuery,
+  visitorChoices,
 }: {
   variantId?: string
   /** Which of the user's websites; missing starts or resumes one. */
@@ -165,6 +131,8 @@ export default function WebsiteWizard({
   step: WebsiteStep
   /** A domain searched before coming here, searched again at its step. */
   domainQuery?: string
+  /** Picked before signing in: saved on the website, then gone from the URL. */
+  visitorChoices: VisitorChoices
 }) {
   const navigate = useNavigate()
   const { state, reload } = useWebsiteProduct()
@@ -199,12 +167,63 @@ export default function WebsiteWizard({
         search: {
           ...search(step, started.slot),
           ...(domainQuery ? { domain: domainQuery } : {}),
+          ...visitorChoices,
         },
         replace: true,
       }),
   )
 
   const domains = useWebsiteDomains(websiteProductId, slot)
+
+  const { pick, template: pickedTemplate } = visitorChoices
+  const hasChoices = Boolean(pick || pickedTemplate)
+  /** Saving starts once: until the choices are gone from the URL. */
+  const savingChoices = useRef(false)
+
+  /** Puts what a visitor picked on their website; says where to go on. */
+  async function saveChoices(productId: string, on: number) {
+    let next = step
+    let query: string | undefined
+    try {
+      if (pickedTemplate) {
+        const response = await setWebsiteTemplate(productId, on, pickedTemplate)
+        // Loaded again, here and below: the first load may still be on its
+        // way, from before the choice.
+        if (response.data) await site.reload(true)
+        else {
+          toast.error(response.message || m.website_template_failed())
+          next = 'template'
+        }
+      }
+      if (pick) {
+        const response = await chooseDomain(productId, on, { name: pick })
+        if (response.data) await domains.reload()
+        else {
+          // Taken meanwhile, say: look for another.
+          toast.error(response.message || m.domain_save_failed())
+          next = 'domain'
+          query = pick
+        }
+      }
+    } catch {
+      toast.error(m.common_error_network_short())
+      next = 'domain'
+      query = pick
+    }
+    void navigate({
+      to: '/websites/new',
+      search: { ...search(next), ...(query ? { domain: query } : {}) },
+      replace: true,
+    })
+  }
+
+  useEffect(() => {
+    if (!hasChoices) savingChoices.current = false
+    if (!hasChoices || !websiteProductId || slot === undefined) return
+    if (site.state.status !== 'ready' || savingChoices.current) return
+    savingChoices.current = true
+    void saveChoices(websiteProductId, slot)
+  }, [hasChoices, websiteProductId, slot, site.state.status])
 
   // Another tab may have paid or changed the choice meanwhile.
   const siteReady = site.state.status === 'ready'
@@ -228,40 +247,14 @@ export default function WebsiteWizard({
     }
   }, [step, ownerMissing])
 
-  if (state.status === 'loading') {
-    return (
-      <div className="flex items-center justify-center gap-2 py-16 text-sm text-[var(--muted)]">
-        <LoaderCircle className="size-4 animate-spin" aria-hidden />
-        {m.website_loading()}
-      </div>
-    )
+  if (state.status !== 'ready') {
+    return <WebsiteProductNotice state={state} onRetry={() => void reload()} />
   }
 
-  if (state.status === 'error') {
-    return (
-      <div className="flex flex-col items-center gap-3 py-12 text-center">
-        <p className="text-sm text-[var(--muted)]">{m.website_load_failed()}</p>
-        <Button type="button" variant="outline" onClick={() => void reload()}>
-          {m.common_retry()}
-        </Button>
-      </div>
-    )
-  }
-
-  if (state.status === 'none') {
-    return (
-      <div className="flex flex-col items-center gap-3 py-12 text-center">
-        <p className="text-sm text-[var(--muted)]">{m.website_not_sold()}</p>
-        <Button asChild variant="outline">
-          <Link to="/pricing" className="no-underline">
-            {m.dash_shop()}
-          </Link>
-        </Button>
-      </div>
-    )
-  }
-
-  if (site.state.status === 'loading') {
+  if (
+    site.state.status === 'loading' ||
+    (hasChoices && site.state.status === 'ready')
+  ) {
     return (
       <div className="flex items-center justify-center gap-2 py-16 text-sm text-[var(--muted)]">
         <LoaderCircle className="size-4 animate-spin" aria-hidden />
@@ -453,130 +446,6 @@ export default function WebsiteWizard({
         ) : null}
       </section>
     </div>
-  )
-}
-
-/** What a step asks, in one line, and why. */
-function StepHeader({
-  step,
-  title,
-  body,
-}: {
-  step: WebsiteStep
-  title: string
-  body?: string
-}) {
-  return (
-    <div className="mb-8 text-center">
-      {/* Wider screens name the steps along the top. */}
-      <p className={`mb-1 text-sm sm:hidden ${hintClassName}`}>
-        {m.website_step_count({
-          step: WEBSITE_STEPS.indexOf(step) + 1,
-          total: WEBSITE_STEPS.length,
-        })}
-      </p>
-      <h2
-        id="website-step-title"
-        className="text-2xl font-medium tracking-tight text-balance"
-      >
-        {title}
-      </h2>
-      {body ? (
-        <p
-          className={`mx-auto mt-2 max-w-xl text-sm text-pretty ${hintClassName}`}
-        >
-          {body}
-        </p>
-      ) : null}
-    </div>
-  )
-}
-
-/**
- * The steps as one connected path, filled in up to where the customer is;
- * a step behind them opens again. On a phone only the dots show.
- */
-function Stepper({
-  current,
-  onGo,
-}: {
-  current: WebsiteStep
-  onGo: (step: WebsiteStep) => void
-}) {
-  const at = WEBSITE_STEPS.indexOf(current)
-  return (
-    <nav aria-label={m.website_steps_aria()} className="mx-auto max-w-2xl">
-      <ol className="grid grid-cols-5">
-        {WEBSITE_STEPS.map((step, index) => {
-          const done = index < at
-          const active = index === at
-          const content = (
-            <>
-              <span
-                className={cn(
-                  'flex size-7 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors duration-300 motion-reduce:transition-none',
-                  done && 'border-primary bg-primary text-primary-foreground',
-                  active &&
-                    'border-primary bg-white text-primary ring-4 ring-primary/15',
-                  !done &&
-                    !active &&
-                    'border-[var(--line)] bg-white text-[var(--muted)]',
-                )}
-                aria-hidden
-              >
-                {done ? <Check className="size-3.5" /> : index + 1}
-              </span>
-              <span
-                className={cn(
-                  'sr-only sm:not-sr-only',
-                  active
-                    ? 'font-medium text-[var(--ink)]'
-                    : done
-                      ? 'text-[var(--ink)]'
-                      : 'text-[var(--muted)]',
-                )}
-              >
-                {WEBSITE_STEP_LABELS[step]}
-              </span>
-            </>
-          )
-          const className =
-            'relative flex w-full flex-col items-center gap-2 text-center text-sm'
-          return (
-            <li
-              key={step}
-              aria-current={active ? 'step' : undefined}
-              className="relative"
-            >
-              {index === WEBSITE_STEPS.length - 1 ? null : (
-                <span
-                  className="absolute top-[13px] left-[calc(50%+1.375rem)] h-0.5 w-[calc(100%-2.75rem)] overflow-hidden rounded-full bg-[var(--line)]"
-                  aria-hidden
-                >
-                  <span
-                    className={cn(
-                      'block size-full origin-left bg-primary transition-transform duration-500 ease-out motion-reduce:transition-none',
-                      done ? 'scale-x-100' : 'scale-x-0',
-                    )}
-                  />
-                </span>
-              )}
-              {done ? (
-                <button
-                  type="button"
-                  className={cn(className, 'cursor-pointer hover:underline')}
-                  onClick={() => onGo(step)}
-                >
-                  {content}
-                </button>
-              ) : (
-                <span className={className}>{content}</span>
-              )}
-            </li>
-          )
-        })}
-      </ol>
-    </nav>
   )
 }
 

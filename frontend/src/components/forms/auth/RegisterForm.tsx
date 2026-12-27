@@ -11,6 +11,7 @@ import { apiFetch } from '#/lib/api'
 import { passwordProblem } from '#/lib/password'
 import { useAuth } from '#/context/authContext'
 import { safeRedirect } from '#/lib/redirect'
+import type { AuthInWizard } from '#/lib/redirect'
 import {
   buttonClassName,
   buttonClassNameFull,
@@ -27,7 +28,13 @@ interface RegisterResponse {
 }
 
 /** `redirect`: where to continue once the account exists, e.g. the checkout. */
-export default function RegisterForm({ redirect }: { redirect?: string }) {
+export default function RegisterForm({
+  redirect,
+  wizard,
+}: {
+  redirect?: string
+  wizard?: AuthInWizard
+}) {
   const navigate = useNavigate()
   const router = useRouter()
   const { login } = useAuth()
@@ -125,6 +132,10 @@ export default function RegisterForm({ redirect }: { redirect?: string }) {
 
       await login(response.data.jwt)
       toast.success(response.message || m.auth_register_success())
+      if (wizard) {
+        await wizard.onDone()
+        return
+      }
       const next = safeRedirect(redirect)
       if (next) router.history.push(next)
       else await navigate({ to: '/dashboard' })
@@ -137,14 +148,20 @@ export default function RegisterForm({ redirect }: { redirect?: string }) {
 
   return (
     <div className={`${cardClassName} w-full p-6 sm:p-8`}>
-      <h1 className="mb-1 text-2xl font-medium text-[var(--ink)]">
-        {m.auth_register_title()}
-      </h1>
-      <p className={`mb-6 ${hintClassName}`}>
-        {redirect?.startsWith('/checkout')
-          ? m.auth_register_checkout_hint()
-          : m.auth_register_hint()}
-      </p>
+      {wizard ? null : (
+        <>
+          <h1 className="mb-1 text-2xl font-medium text-[var(--ink)]">
+            {m.auth_register_title()}
+          </h1>
+          <p className={`mb-6 ${hintClassName}`}>
+            {redirect?.startsWith('/checkout')
+              ? m.auth_register_checkout_hint()
+              : redirect?.includes('/websites/new')
+                ? m.auth_register_website_hint()
+                : m.auth_register_hint()}
+          </p>
+        </>
+      )}
 
       {/* Agreement first: it covers Google and email sign-up alike. */}
       <label
@@ -314,13 +331,23 @@ export default function RegisterForm({ redirect }: { redirect?: string }) {
 
       <p className={`mt-6 ${hintClassName}`}>
         {m.auth_register_have_account()}{' '}
-        <Link
-          to="/login"
-          search={redirect ? { redirect } : {}}
-          className="text-[var(--ink)] underline"
-        >
-          {m.auth_register_signin()}
-        </Link>
+        {wizard ? (
+          <button
+            type="button"
+            className="cursor-pointer text-[var(--ink)] underline"
+            onClick={wizard.onSwitch}
+          >
+            {m.auth_register_signin()}
+          </button>
+        ) : (
+          <Link
+            to="/login"
+            search={redirect ? { redirect } : {}}
+            className="text-[var(--ink)] underline"
+          >
+            {m.auth_register_signin()}
+          </Link>
+        )}
       </p>
     </div>
   )
