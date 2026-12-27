@@ -254,6 +254,9 @@ export function toProductOut(product: ProductDoc): ProductOutDto {
     variantName: product.variantName ?? "",
     variantSpecs: product.variantSpecs ?? "",
     variants: variantListOf(product),
+    periodPlans: (product.periodPlans ?? []).map(
+      ({ periods, discountPercent }) => ({ periods, discountPercent }),
+    ),
     accessUrl: product.accessUrl,
     template: product.template
       ? {

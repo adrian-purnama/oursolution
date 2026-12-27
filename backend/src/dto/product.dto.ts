@@ -1,4 +1,5 @@
 import type {
+  PeriodPlan,
   ProductDeployment,
   ProductKind,
   ProductNotice,
@@ -78,6 +79,8 @@ export interface ProductOutDto {
   variantSpecs: string;
   /** Subscription only: variants besides the base one. */
   variants: ProductVariant[];
+  /** Subscription only: discounts for several periods at once. */
+  periodPlans: PeriodPlan[];
   /** One-time only; admins and owners see it, the pricing page never does. */
   accessUrl: string | null;
   /** Set for a website template (Admin, Websites, Templates). */
@@ -171,6 +174,7 @@ export interface CreateProductDto {
   variantName: string;
   variantSpecs: string;
   variants: ProductVariant[];
+  periodPlans: PeriodPlan[];
   accessUrl: string | null;
   template: ProductTemplate | null;
   showOnPricingPage: boolean;

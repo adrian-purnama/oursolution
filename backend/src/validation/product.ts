@@ -10,6 +10,7 @@ import {
   MAX_PRODUCT_IMAGES,
   MAX_PRODUCT_VARIANTS,
   MAX_TEMPLATE_CATEGORIES,
+  type PeriodPlan,
   type ProductVariant,
   type VariantDeployment,
   NOTICE_TONES,
@@ -32,6 +33,7 @@ import type {
   UpdateProductDto,
 } from "../dto/product.dto";
 import { env } from "../environment/env";
+import { MAX_SUBSCRIPTION_QUANTITY } from "../modules/payment/checkout.rules";
 import {
   checkDeployment,
   checkErrorMessage,
@@ -43,6 +45,8 @@ import { parseSlot } from "../utils/slot";
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const MAX_NAME_LENGTH = 60;
+/** More off than this is surely a typing mistake. */
+const MAX_DISCOUNT_PERCENT = 90;
 const MAX_PRICING_TEXT_LENGTH = 120;
 const MAX_DESCRIPTION_LENGTH = 4000;
 const MAX_NOTICES = 20;
@@ -629,6 +633,42 @@ function parseBoolean(value: unknown, field: string): boolean {
   return value;
 }
 
+/** Discounts for several periods at once, sorted; each length only once. */
+function parsePeriodPlans(value: unknown): PeriodPlan[] {
+  const plans = parseList(
+    value ?? [],
+    "periodPlans",
+    MAX_SUBSCRIPTION_QUANTITY - 1,
+  ).map((entry): PeriodPlan => {
+    const { periods, discountPercent } = asRecord(entry);
+    if (
+      typeof periods !== "number" ||
+      !Number.isInteger(periods) ||
+      periods < 2 ||
+      periods > MAX_SUBSCRIPTION_QUANTITY
+    ) {
+      throw new Error(
+        `A payment plan must be 2 to ${MAX_SUBSCRIPTION_QUANTITY} periods`,
+      );
+    }
+    if (
+      typeof discountPercent !== "number" ||
+      !Number.isInteger(discountPercent) ||
+      discountPercent < 0 ||
+      discountPercent > MAX_DISCOUNT_PERCENT
+    ) {
+      throw new Error(
+        `A payment plan's discount must be a whole number from 0 to ${MAX_DISCOUNT_PERCENT}`,
+      );
+    }
+    return { periods, discountPercent };
+  });
+  if (new Set(plans.map((plan) => plan.periods)).size < plans.length) {
+    throw new Error("Two payment plans have the same number of periods");
+  }
+  return plans.sort((a, b) => a.periods - b.periods);
+}
+
 function parseObjectId(value: unknown, field: string): string {
   if (typeof value !== "string" || !Types.ObjectId.isValid(value)) {
     throw new Error(`${field} is required`);
@@ -671,6 +711,8 @@ export function parseCreateProductDto(body: unknown): CreateProductDto {
         ? parseText(raw.variantSpecs ?? "", "variantSpecs", MAX_SPECS_LENGTH)
         : "",
     variants: kind === "subscription" ? parseVariants(raw.variants) : [],
+    periodPlans:
+      kind === "subscription" ? parsePeriodPlans(raw.periodPlans) : [],
     accessUrl:
       kind === "oneTime" ? parseLink(raw.accessUrl ?? null, "accessUrl") : null,
     template: kind === "oneTime" ? parseTemplate(raw.template ?? null) : null,
@@ -728,6 +770,9 @@ export function parseUpdateProductDto(
       );
     }
     if ("variants" in raw) patch.variants = parseVariants(raw.variants);
+    if ("periodPlans" in raw) {
+      patch.periodPlans = parsePeriodPlans(raw.periodPlans);
+    }
   }
   if ("accessUrl" in raw && kind === "oneTime") {
     patch.accessUrl = parseLink(raw.accessUrl, "accessUrl");

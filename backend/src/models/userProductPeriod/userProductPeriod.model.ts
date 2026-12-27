@@ -39,6 +39,10 @@ const userProductPeriodSchema = new Schema<UserProductPeriodInterface>(
       enum: VARIANT_APPLY_MODES,
       default: "auto",
     },
+    discountPercent: {
+      type: Number,
+      default: 0,
+    },
     source: {
       type: String,
       required: true,

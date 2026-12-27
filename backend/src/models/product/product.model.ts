@@ -13,6 +13,7 @@ import {
   ProductTemplate,
   ProductTemplateDemo,
   ProductTemplateFile,
+  PeriodPlan,
   ProductVariant,
   VARIABLE_VISIBILITIES,
   VariantDeployment,
@@ -92,6 +93,14 @@ const variantSchema = new Schema<ProductVariant>(
     deployment: { type: variantDeploymentSchema, default: null },
     // Legacy: read only while `deployment` is null.
     composeFile: { type: String, default: null },
+  },
+  { _id: false },
+);
+
+const periodPlanSchema = new Schema<PeriodPlan>(
+  {
+    periods: { type: Number, required: true, min: 2 },
+    discountPercent: { type: Number, required: true, min: 0 },
   },
   { _id: false },
 );
@@ -195,6 +204,10 @@ const productSchema = new Schema<ProductInterface>(
     },
     variants: {
       type: [variantSchema],
+      default: [],
+    },
+    periodPlans: {
+      type: [periodPlanSchema],
       default: [],
     },
     accessUrl: {

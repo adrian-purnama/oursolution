@@ -211,7 +211,7 @@ export default function AutoRenewalsForm() {
                   search={{
                     productId: item.productId,
                     renew: true,
-                    ...slotSearch(item),
+                    ...buySearch(item),
                   }}
                   className="group flex items-center gap-3 px-4 py-3 text-sm text-[var(--ink)] no-underline hover:bg-[var(--surface)]"
                 >
@@ -412,6 +412,15 @@ function slotSearch(item: SubscriptionRenewal): { slot?: number } {
   return item.slot ? { slot: item.slot } : {}
 }
 
+/** The same, for the periods its price is for. */
+function buySearch(item: SubscriptionRenewal): {
+  slot?: number
+  quantity?: number
+} {
+  const quantity = item.price?.quantity ?? 1
+  return { ...slotSearch(item), ...(quantity > 1 ? { quantity } : {}) }
+}
+
 function SubscriptionRow({
   item,
   hasCard,
@@ -463,7 +472,7 @@ function SubscriptionRow({
           <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link
               to="/checkout"
-              search={{ productId, renew: true, ...slotSearch(item) }}
+              search={{ productId, renew: true, ...buySearch(item) }}
             >
               {m.renew_setup()}
             </Link>
@@ -512,7 +521,7 @@ function SubscriptionRow({
           </p>
           {trouble.pay ? (
             <Button asChild size="sm" className="shrink-0">
-              <Link to="/checkout" search={{ productId, ...slotSearch(item) }}>
+              <Link to="/checkout" search={{ productId, ...buySearch(item) }}>
                 {m.renew_pay_now()}
               </Link>
             </Button>

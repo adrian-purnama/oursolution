@@ -190,6 +190,9 @@ export type ProductVariant = {
   composeFile: string | null
 }
 
+/** Paying for several periods at once, for less; 0% is offered to nobody. */
+export type PeriodPlan = { periods: number; discountPercent: number }
+
 /** A variant as customers see it; the base one comes first. */
 export type PricingVariant = {
   id: string
@@ -268,6 +271,7 @@ export type Product = ProductSummary & {
   variantSpecs: string
   /** Subscription only: variants besides the base one. */
   variants: ProductVariant[]
+  periodPlans: PeriodPlan[]
   /** One-time only: where buyers get what they bought. */
   accessUrl: string | null
   /** Set for a website template (Admin, Websites, Templates). */

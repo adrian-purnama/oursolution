@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import toast from 'react-hot-toast'
 import { Check, Download, LoaderCircle } from 'lucide-react'
-import { paidWith } from '#/components/forms/billing/InvoiceDetail'
+import { paidLine } from '#/components/forms/billing/InvoiceDetail'
 import { Button } from '#/components/ui/button'
 import {
   downloadInvoice,
   domainLineLabel,
   emailLineLabel,
-  formatDateTime,
   formatMoney,
-  periodLabel,
+  periodItemLabel,
 } from '#/lib/billing'
 import type { Payment, PaymentItem } from '#/lib/billing'
 import { deploymentName } from '#/lib/deployment'
@@ -156,12 +155,7 @@ function PaidInvoice({
         <div className="min-w-0">
           <h3 className="font-medium">{invoice.invoiceNumber}</h3>
           {invoice.paidAt ? (
-            <p className={hintClassName}>
-              {m.invoice_paid({
-                date: formatDateTime(invoice.paidAt),
-                method: paidWith(invoice),
-              })}
-            </p>
+            <p className={hintClassName}>{paidLine(invoice, invoice.paidAt)}</p>
           ) : null}
         </div>
         <Button
@@ -194,10 +188,7 @@ function PaidInvoice({
                     ? emailLineLabel(item.months === 1 ? 1 : 12)
                     : isTemplate(item)
                       ? m.website_step_template()
-                      : [
-                          item.description,
-                          periodLabel(item.quantity, item.durationDays),
-                        ]
+                      : [item.description, periodItemLabel(item)]
                           .filter(Boolean)
                           .join(' · ')}
               </p>

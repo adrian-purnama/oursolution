@@ -12,6 +12,7 @@ import type {
   CheckoutQuoteOutDto,
   PaymentListOutDto,
   PaymentOutDto,
+  SettlePaymentInDto,
 } from "../../dto/payment.dto";
 import { env } from "../../environment/env";
 import { logger } from "../../logger/logger";
@@ -68,11 +69,14 @@ import { PlanScheduleError } from "../userProduct/userProduct.planner";
 import { userProductService } from "../userProduct/userProduct.service";
 import {
   clampQuantity,
+  discounted,
   formatInvoiceNumber,
   lineAmount,
   MAX_CHECKOUT_LINES,
   maxQuantity,
   mergeDuplicateItems,
+  offeredPlans,
+  planDiscount,
   totalAmount,
 } from "./checkout.rules";
 import {
@@ -460,6 +464,7 @@ export function toPaymentOut(
       description: item.description ?? null,
       kind: item.kind,
       unitPrice: item.unitPrice,
+      discountPercent: item.discountPercent ?? 0,
       quantity: item.quantity,
       durationDays: item.durationDays,
       months: item.kind === "email" ? (item.months ?? 12) : null,
@@ -474,6 +479,15 @@ export function toPaymentOut(
     usdQuote: payment.usdQuote ?? null,
     expiresAt: payment.expiresAt.toISOString(),
     paidAt: payment.paidAt?.toISOString() ?? null,
+    settlement: payment.settlement
+      ? {
+          kind: payment.settlement.kind,
+          at: payment.settlement.at.toISOString(),
+          // `user` is only filled for admins, and so are these.
+          reason: user ? payment.settlement.reason : null,
+          by: user ? payment.settlement.by.email : null,
+        }
+      : null,
     grantedAt: payment.grantedAt?.toISOString() ?? null,
     needsReview: payment.needsReview,
     reviewNote: payment.reviewNote,
@@ -806,11 +820,14 @@ export class PaymentService {
         rupiahOnly && rate
           ? Math.round(((variant?.priceIdr ?? product.priceIdr) / rate) * 100)
           : ownPriceUsd;
-      const unitPrice = intl
+      const listPrice = intl
         ? (unitPriceUsd ?? 0)
         : (variant?.priceIdr ?? product.priceIdr);
+      const plans = isSubscription ? offeredPlans(product.periodPlans) : [];
+      const discountPercent = planDiscount(plans, quantity);
+      const unitPrice = discounted(listPrice, discountPercent);
       const unitPriceIdr = rupiahOnly
-        ? (variant?.priceIdr ?? product.priceIdr)
+        ? discounted(variant?.priceIdr ?? product.priceIdr, discountPercent)
         : intl
           ? usdCentsToIdr(unitPrice, rate ?? 0)
           : unitPrice;
@@ -886,6 +903,12 @@ export class PaymentService {
         unitPriceIdr,
         product: toProductSummary(product),
         unitPrice,
+        listPrice,
+        discountPercent,
+        plans: plans.map((plan) => ({
+          periods: plan.periods,
+          discountPercent: plan.discountPercent,
+        })),
         quantity,
         maxQuantity: maxQuantity(product.kind),
         durationDays,
@@ -1085,6 +1108,7 @@ export class PaymentService {
       slot: line.site?.slot ?? null,
       kind: line.product.kind,
       unitPrice: line.unitPriceIdr,
+      discountPercent: line.discountPercent || null,
       quantity: line.quantity,
       durationDays: line.durationDays,
       variantId: line.variant?.id ?? null,
@@ -1095,8 +1119,24 @@ export class PaymentService {
   }
 
   /**
-   * Charge the user's saved card for one more period of a subscription,
-   * priced as a checkout would be today (dollar prices at today's rate). It
+   * What the next renewal would cost: as many periods as `item` says while
+   * that many cost less, else one, so a plan that ended never bills several
+   * periods at full price.
+   */
+  async quoteRenewal(
+    userId: string,
+    item: CheckoutItemInDto,
+    now: Date = new Date(),
+  ): Promise<CheckoutQuoteOutDto> {
+    const quote = await this.quote(userId, [item], now);
+    return item.quantity === 1 || quote.lines[0]?.discountPercent
+      ? quote
+      : this.quote(userId, [{ ...item, quantity: 1 }], now);
+  }
+
+  /**
+   * Charge the user's saved card for the next renewal of a subscription (see
+   * `quoteRenewal`), priced as a checkout would be today (dollar prices at today's rate). It
    * starts after what the user has. Nothing is charged when there is no
    * saved card or the product cannot be bought; a refused charge leaves a
    * failed invoice.
@@ -1109,6 +1149,7 @@ export class PaymentService {
     variantId: string | null,
     now: Date = new Date(),
     slot: Slot = FIRST_SLOT,
+    quantity = 1,
   ): Promise<RenewalResult> {
     const token = (await this.deps.cards?.tokenOf(userId)) ?? null;
     if (!token) {
@@ -1116,22 +1157,29 @@ export class PaymentService {
     }
     const { region } = await this.regionOf(userId);
     const rate = await this.rateFor(region);
-    const [line] = await this.priceLines(
-      userId,
-      [
-        {
-          productId,
-          quantity: 1,
-          variantId,
-          applyVariant: "auto",
-          placement: "after",
-          slot,
-        },
-      ],
-      now,
-      region,
-      rate,
-    );
+    const price = async (periods: number) => {
+      const [priced] = await this.priceLines(
+        userId,
+        [
+          {
+            productId,
+            quantity: periods,
+            variantId,
+            applyVariant: "auto",
+            placement: "after",
+            slot,
+          },
+        ],
+        now,
+        region,
+        rate,
+      );
+      return priced;
+    };
+    let line = await price(quantity);
+    if (line && line.quantity > 1 && !line.discountPercent) {
+      line = await price(1);
+    }
     if (!line || line.product.kind !== "subscription") {
       return {
         status: "failed",
@@ -1703,6 +1751,7 @@ export class PaymentService {
           const variant = {
             variantId: variantIdOf(item.variantId),
             applyVariant: item.applyVariant ?? "auto",
+            discountPercent: item.discountPercent ?? 0,
           };
           try {
             if (item.placement === "now") {
@@ -1835,6 +1884,28 @@ export class PaymentService {
       ...(status.reference ? { reference: status.reference } : {}),
       ...(status.paymentType ? { paymentType: status.paymentType } : {}),
     };
+
+    // Closed by an admin already: money that still comes in must go back.
+    if (payment.settlement) {
+      const note =
+        status.state === "paid"
+          ? `Also paid online after it was ${payment.settlement.kind === "waived" ? "waived" : "marked as paid"}: refund the online payment`
+          : status.state === "refunded"
+            ? "The online payment was refunded"
+            : null;
+      await store.update(paymentId, {
+        ...known,
+        ...(note ? { needsReview: true, reviewNote: note } : {}),
+      });
+      if (note) {
+        logger.error(
+          `${payment.invoiceNumber}: ${note}`,
+          logSource,
+          "applyProviderStatus",
+        );
+      }
+      return;
+    }
 
     if (status.amount !== null && status.amount !== payment.amount) {
       const currency = payment.currency ?? "IDR";
@@ -1990,6 +2061,63 @@ export class PaymentService {
       ]);
       if (expired) await this.expireAtProvider(payment);
     }
+  }
+
+  /**
+   * An admin closes an unpaid invoice by hand: paid another way, or waived.
+   * What it is for is given either way, and it can no longer be paid online.
+   */
+  async settleByAdmin(
+    paymentId: string,
+    input: SettlePaymentInDto,
+    admin: { id: string; email: string },
+    now: Date = new Date(),
+  ): Promise<PaymentRecord> {
+    const { store } = this.deps;
+    // The customer may have paid it this minute.
+    await this.refresh(paymentId, now, true);
+    const payment = await store.get(paymentId);
+    if (!payment) throw new UserError("Invoice not found", 404);
+    if (payment.status !== "pending") {
+      throw new CheckoutError(
+        payment.status === "paid"
+          ? "This invoice is already paid"
+          : "Only an unpaid invoice can be marked as paid or waived",
+      );
+    }
+    if (!payment.redirectUrl) {
+      throw new CheckoutError(
+        "The customer's saved card may already be charged: wait for the result",
+      );
+    }
+    const settled = await store.update(
+      paymentId,
+      {
+        status: "paid",
+        paidAt: now,
+        settlement: {
+          ...input,
+          at: now,
+          by: { id: new Types.ObjectId(admin.id), email: admin.email },
+        },
+      },
+      ["pending"],
+    );
+    if (!settled) {
+      throw new CheckoutError("This invoice just changed: load it again");
+    }
+    logger.info(
+      `${payment.invoiceNumber} ${input.kind === "waived" ? "waived" : "marked as paid"} by admin ${admin.id}`,
+      logSource,
+      "settleByAdmin",
+    );
+    await this.expireAtProvider(payment);
+    try {
+      await this.grant(paymentId, now);
+    } catch {
+      // Logged there; the minute sweep finishes it.
+    }
+    return (await store.get(paymentId))!;
   }
 
   /** The user gives up on an unpaid invoice. */
@@ -2278,14 +2406,26 @@ export async function listPayments(
   return pagePayments(query, page, pageSize, withUser);
 }
 
-/** Admin list groups: paid, unpaid, closed without paying, refunded. */
+/**
+ * Admin list groups: paid, unpaid, closed without paying, refunded. Waived
+ * ones are stored as paid, but are a group of their own (see `groupQuery`).
+ */
 export const PAYMENT_GROUPS = {
   paid: ["paid"],
+  waived: ["paid"],
   pending: ["pending"],
   closed: ["failed", "expired", "cancelled"],
   refunded: ["refunded"],
 } as const satisfies Record<string, readonly PaymentStatus[]>;
 export type PaymentGroup = keyof typeof PAYMENT_GROUPS;
+
+function groupQuery(group: PaymentGroup): Record<string, unknown> {
+  return {
+    status: { $in: [...PAYMENT_GROUPS[group]] },
+    ...(group === "waived" ? { "settlement.kind": "waived" } : {}),
+    ...(group === "paid" ? { "settlement.kind": { $ne: "waived" } } : {}),
+  };
+}
 
 /**
  * Admin: every payment, filtered by group and searched by email or invoice
@@ -2319,21 +2459,40 @@ export async function listAllPayments(
       },
     ];
   }
-  const query = filter.group
-    ? { ...base, status: { $in: [...PAYMENT_GROUPS[filter.group]] } }
-    : base;
+  const query = filter.group ? { ...base, ...groupQuery(filter.group) } : base;
   const [list, byStatus] = await Promise.all([
     pagePayments(query, page, pageSize, true),
-    PaymentModel.aggregate<{ _id: PaymentStatus; n: number }>([
+    PaymentModel.aggregate<{
+      _id: { status: PaymentStatus; waived: boolean };
+      n: number;
+    }>([
       { $match: base },
-      { $group: { _id: "$status", n: { $sum: 1 } } },
+      {
+        $group: {
+          _id: {
+            status: "$status",
+            waived: { $eq: ["$settlement.kind", "waived"] },
+          },
+          n: { $sum: 1 },
+        },
+      },
     ]).exec(),
   ]);
-  const counts = { all: 0, paid: 0, pending: 0, closed: 0, refunded: 0 };
+  const counts = {
+    all: 0,
+    paid: 0,
+    waived: 0,
+    pending: 0,
+    closed: 0,
+    refunded: 0,
+  };
   for (const { _id, n } of byStatus) {
     counts.all += n;
     for (const [group, statuses] of Object.entries(PAYMENT_GROUPS)) {
-      if ((statuses as readonly string[]).includes(_id)) {
+      if (
+        (statuses as readonly string[]).includes(_id.status) &&
+        (_id.status !== "paid" || (group === "waived") === _id.waived)
+      ) {
         counts[group as PaymentGroup] += n;
       }
     }

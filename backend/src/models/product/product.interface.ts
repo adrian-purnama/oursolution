@@ -195,6 +195,16 @@ export interface ProductVariant {
   composeFile: string | null;
 }
 
+/**
+ * Paying for several periods of a subscription at once, for less. Applies
+ * to every variant, from this many periods up to the next plan.
+ */
+export interface PeriodPlan {
+  periods: number;
+  /** Percent off each period; 0 only makes it quick to pick. */
+  discountPercent: number;
+}
+
 /** How many categories one template can be in. */
 export const MAX_TEMPLATE_CATEGORIES = 20;
 
@@ -264,6 +274,8 @@ export interface ProductInterface {
   variantSpecs: string;
   /** Subscription only: variants besides the base one, in display order. */
   variants: ProductVariant[];
+  /** Subscription only: fewest periods first. Older products have none. */
+  periodPlans?: PeriodPlan[];
   /** One-time only: where buyers get what they bought. Never shown publicly. */
   accessUrl: string | null;
   /** One-time only: set for a website template, fixed at creation. */

@@ -26,21 +26,23 @@ const STATUS_CLASSES: Record<PaymentStatus, string> = {
 }
 
 export function PaymentStatusBadge({
-  status,
+  payment,
   className,
 }: {
-  status: PaymentStatus
+  payment: Pick<Payment, 'status' | 'settlement'>
   className?: string
 }) {
+  const { status } = payment
+  const waived = status === 'paid' && payment.settlement?.kind === 'waived'
   return (
     <span
       className={cn(
         'inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-medium',
-        STATUS_CLASSES[status],
+        waived ? 'bg-sky-50 text-sky-700' : STATUS_CLASSES[status],
         className,
       )}
     >
-      {PAYMENT_STATUS_LABELS[status]}
+      {waived ? m.pay_status_waived() : PAYMENT_STATUS_LABELS[status]}
     </span>
   )
 }
@@ -100,7 +102,7 @@ export function PaymentTable({
               <span className="text-sm tabular-nums">
                 {formatMoney(payment.amount, payment.currency)}
               </span>
-              <PaymentStatusBadge status={payment.status} />
+              <PaymentStatusBadge payment={payment} />
               {actions ? (
                 <div onClick={(event) => event.stopPropagation()}>
                   {actions(payment)}
@@ -164,7 +166,7 @@ export function PaymentTable({
                   {formatMoney(payment.amount, payment.currency)}
                 </TableCell>
                 <TableCell className="align-middle">
-                  <PaymentStatusBadge status={payment.status} />
+                  <PaymentStatusBadge payment={payment} />
                 </TableCell>
                 {actions ? (
                   <TableCell

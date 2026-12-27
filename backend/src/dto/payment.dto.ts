@@ -6,6 +6,7 @@ import type {
   PaymentItemKind,
   PaymentSource,
   PaymentStatus,
+  SettlementKind,
   UsdQuote,
 } from "../models/payment/payment.interface";
 import type { VariantApplyMode } from "../models/userProductPeriod/userProductPeriod.interface";
@@ -110,7 +111,14 @@ export interface CheckoutEmailOutDto {
 /** One line of a basket or checkout, priced now. */
 export interface CheckoutLineOutDto {
   product: ProductSummaryDto;
+  /** For one, with the discount of `quantity` off. */
   unitPrice: number;
+  /** For one, before that discount. */
+  listPrice: number;
+  /** Percent off for this many periods; 0 when there is none. */
+  discountPercent: number;
+  /** Subscription only: numbers of periods to pick from, fewest first; 0% when nothing is off. */
+  plans: { periods: number; discountPercent: number }[];
   quantity: number;
   /** 1 for a one-time product. */
   maxQuantity: number;
@@ -214,6 +222,12 @@ export interface AdminInvoiceInDto {
   notify: boolean;
 }
 
+/** Body of POST /admin/payments/:paymentId/settle. */
+export interface SettlePaymentInDto {
+  kind: SettlementKind;
+  reason: string;
+}
+
 export interface PaymentItemOutDto {
   /** Null for a custom, domain or email line. */
   productId: string | null;
@@ -221,6 +235,8 @@ export interface PaymentItemOutDto {
   description: string | null;
   kind: PaymentItemKind;
   unitPrice: number;
+  /** Percent already off `unitPrice`; 0 when there is none. */
+  discountPercent: number;
   quantity: number;
   durationDays: number | null;
   /** Email lines: months it pays for; null otherwise. */
@@ -251,6 +267,15 @@ export interface PaymentOutDto {
   usdQuote: UsdQuote | null;
   expiresAt: string;
   paidAt: string | null;
+  /** An admin closed it by hand; null when paid online or not paid. */
+  settlement: {
+    kind: SettlementKind;
+    at: string;
+    /** Filled for admins only, like `by`. */
+    reason: string | null;
+    /** The admin's email. */
+    by: string | null;
+  } | null;
   grantedAt: string | null;
   needsReview: boolean;
   reviewNote: string | null;
@@ -271,7 +296,9 @@ export interface PaymentListOutDto {
 export interface AdminPaymentListOutDto extends PaymentListOutDto {
   counts: {
     all: number;
+    /** Without the waived ones. */
     paid: number;
+    waived: number;
     pending: number;
     closed: number;
     refunded: number;

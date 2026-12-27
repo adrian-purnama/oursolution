@@ -8,6 +8,7 @@ import { PlanScheduleError } from "../userProduct/userProduct.planner";
 import {
   clampQuantity,
   formatInvoiceNumber,
+  planDiscount,
   mergeDuplicateItems,
   totalAmount,
 } from "./checkout.rules";
@@ -26,6 +27,7 @@ import {
   PaymentService,
   type PaymentRecord,
   type PaymentStore,
+  toPaymentOut,
 } from "./payment.service";
 
 const USER = new Types.ObjectId().toString();
@@ -1230,7 +1232,12 @@ describe("PaymentService with variants", () => {
       fromBasket: false,
     });
     assert.deepEqual(switches, [
-      { days: 30, variantId: "big", applyVariant: "manual" },
+      {
+        days: 30,
+        variantId: "big",
+        applyVariant: "manual",
+        discountPercent: 0,
+      },
     ]);
     assert.deepEqual(plannedDays, []);
     const [item] = payments.get(out.paymentId)!.items;
@@ -2028,5 +2035,178 @@ describe("email on a domain", () => {
     await t.service.cancelForEmail(USER, email.id);
     assert.equal(t.payments.get(order.paymentId)?.status, "cancelled");
     assert.equal(t.payments.get(renewal.paymentId)?.status, "pending");
+  });
+});
+
+describe("period plans", () => {
+  const plans = [
+    { periods: 6, discountPercent: 10 },
+    { periods: 12, discountPercent: 20 },
+  ];
+  const withPlans = (extra: Record<string, unknown> = {}) => ({
+    [SUB]: { ...subscription, periodPlans: plans, ...extra },
+    [ONE]: oneTime,
+  });
+  const buy = (quantity: number) => ({
+    items: [{ productId: SUB, quantity }],
+    fromBasket: false,
+  });
+
+  it("takes the discount of the largest plan reached", () => {
+    assert.deepEqual(
+      [1, 5, 6, 7, 11, 12].map((n) => planDiscount(plans, n)),
+      [0, 0, 10, 10, 10, 20],
+    );
+    assert.equal(planDiscount(undefined, 12), 0);
+  });
+
+  it("offers a plan without a discount too, at what really applies", async () => {
+    const offered = async (periodPlans: typeof plans) => {
+      const { service } = setup({ products: withPlans({ periodPlans }) });
+      return (await service.quote(USER, buy(12).items)).lines[0];
+    };
+    const free = { periods: 12, discountPercent: 0 };
+    const alone = await offered([free]);
+    assert.deepEqual(alone.plans, [free]);
+    assert.equal(alone.amount, 12 * 99_000);
+
+    // Past the plan of 6, twelve still get its discount: the button says so.
+    const after = await offered([free, plans[0]]);
+    assert.deepEqual(after.plans, [
+      plans[0],
+      { periods: 12, discountPercent: 10 },
+    ]);
+    assert.equal(after.amount, 12 * 89_100);
+  });
+
+  it("charges the discounted price, and the lines add up to the total", async () => {
+    const charges: ChargeRequest[] = [];
+    const { service, payments } = setup({
+      products: withPlans({ priceIdr: 99_999 }),
+      provider: pendingProvider(charges),
+    });
+    const { paymentId } = await service.checkout(USER, buy(6));
+    const [item] = payments.get(paymentId)!.items;
+    assert.equal(item.unitPrice, 89_999);
+    assert.equal(item.discountPercent, 10);
+    assert.equal(charges[0].amount, 6 * 89_999);
+    assert.equal(
+      charges[0].lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0),
+      charges[0].amount,
+    );
+  });
+
+  it("charges the rupiah worth of the discounted dollars abroad", async () => {
+    const { service } = setup({
+      products: withPlans({ priceUsdCents: 1000 }),
+      billing: {
+        regionOf: async () => ({ region: "INTL", locked: true }),
+        lockRegion: async () => {},
+      },
+    });
+    const quote = await service.quote(USER, buy(12).items);
+    assert.equal(quote.total, 12 * 800);
+    assert.equal(quote.charge?.total, 12 * 8 * 16_000);
+  });
+
+  it("renews a plan at its discount, and one period once the plan is gone", async () => {
+    const provider = instantProvider({ status: "paid", reference: "tx" });
+    const on = setup({
+      products: withPlans(),
+      provider,
+      savedToken: "tok",
+      subscribed: true,
+    });
+    await on.service.renew(USER, SUB, null, new Date(), 0, 6);
+    assert.equal([...on.payments.values()][0].amount, 6 * 89_100);
+    assert.equal(on.periods.length, 6);
+
+    const gone = setup({ provider, savedToken: "tok", subscribed: true });
+    await gone.service.renew(USER, SUB, null, new Date(), 0, 6);
+    assert.equal([...gone.payments.values()][0].amount, 99_000);
+    const quote = await gone.service.quoteRenewal(USER, {
+      productId: SUB,
+      quantity: 6,
+    });
+    assert.equal(quote.lines[0].quantity, 1);
+  });
+});
+
+describe("settleByAdmin", () => {
+  const ADMIN = {
+    id: new Types.ObjectId().toString(),
+    email: "admin@example.com",
+  };
+
+  it("waives an unpaid invoice, gives what it is for and says who and why", async () => {
+    const expired: string[] = [];
+    const { service, payments, periods, purchases } = setup({
+      provider: {
+        ...pendingProvider(),
+        expire: async (id) => void expired.push(id),
+      },
+    });
+    const { paymentId } = await service.checkout(USER, basket);
+    const now = new Date();
+    await service.settleByAdmin(
+      paymentId,
+      { kind: "waived", reason: "Partner" },
+      ADMIN,
+      now,
+    );
+    const payment = payments.get(paymentId)!;
+    assert.equal(payment.status, "paid");
+    assert.equal(payment.settlement?.kind, "waived");
+    assert.equal(payment.settlement?.reason, "Partner");
+    assert.equal(payment.settlement?.by.email, ADMIN.email);
+    assert.deepEqual(payment.settlement?.at, now);
+    assert.equal(periods.length, 3);
+    assert.equal(purchases.length, 1);
+    assert.deepEqual(expired, [paymentId]);
+
+    // The customer sees that it was waived, not why or by whom.
+    const own = toPaymentOut(payment);
+    assert.equal(own.settlement?.kind, "waived");
+    assert.equal(own.settlement?.reason, null);
+    assert.equal(own.settlement?.by, null);
+  });
+
+  it("asks for a refund when it is paid online anyway, giving nothing twice", async () => {
+    const { service, payments, periods } = setup({
+      provider: pendingProvider(),
+    });
+    const { paymentId } = await service.checkout(USER, basket);
+    await service.settleByAdmin(
+      paymentId,
+      { kind: "paid", reason: "Cash" },
+      ADMIN,
+    );
+    await service.applyProviderStatus(paymentId, paid(447_000), "poll");
+    const payment = payments.get(paymentId)!;
+    assert.equal(payment.needsReview, true);
+    assert.match(payment.reviewNote ?? "", /refund the online payment/);
+    assert.equal(periods.length, 3);
+
+    await service.applyProviderStatus(
+      paymentId,
+      { ...paid(447_000), state: "refunded", raw: "refund" },
+      "notification",
+    );
+    assert.equal(payments.get(paymentId)!.status, "paid");
+  });
+
+  it("refuses one the customer just paid", async () => {
+    const { service, payments } = setup({
+      provider: {
+        ...pendingProvider(),
+        fetchStatus: async () => paid(447_000),
+      },
+    });
+    const { paymentId } = await service.checkout(USER, basket);
+    await assert.rejects(
+      service.settleByAdmin(paymentId, { kind: "waived", reason: "x" }, ADMIN),
+      /already paid/,
+    );
+    assert.equal(payments.get(paymentId)!.settlement ?? null, null);
   });
 });

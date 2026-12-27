@@ -30,6 +30,8 @@ export type AutoRenewal = {
   /** The variant the next renewal buys; null keeps the one the user is on. */
   variantId: string | null
   variantName: string | null
+  /** Periods bought at once, while that costs less. */
+  quantity: number
   /** While active: when the server next looks at it, not always a charge. */
   nextAttemptAt: string | null
   failures: number
@@ -63,6 +65,9 @@ export type SubscriptionRenewal = {
   price: {
     amount: number
     currency: Currency
+    /** Periods it buys. */
+    quantity: number
+    /** Days all of them last. */
     durationDays: number | null
   } | null
   variants: {

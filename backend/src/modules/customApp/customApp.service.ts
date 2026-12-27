@@ -107,6 +107,7 @@ export class CustomAppService {
       variantName: "",
       variantSpecs: "",
       variants: [],
+      periodPlans: [],
       accessUrl: null,
       template: null,
       showOnPricingPage: false,
@@ -218,7 +219,10 @@ export class CustomAppService {
 
     const held = await this.holding(resource.id, async () => {
       // Checked while held, so the unpaid sweep cannot run in between.
-      if (on && !(await userProductService.hasActiveProduct(userId, productId))) {
+      if (
+        on &&
+        !(await userProductService.hasActiveProduct(userId, productId))
+      ) {
         throw new UserError("Pay for this app first, then turn it on", 402);
       }
       try {
@@ -304,7 +308,11 @@ export class CustomAppService {
             allOff = false;
             return;
           }
-          await this.deps.dokploy.setResource(resource.type, resource.id, false);
+          await this.deps.dokploy.setResource(
+            resource.type,
+            resource.id,
+            false,
+          );
           stopped++;
         });
         if (!held) allOff = false;
@@ -422,13 +430,15 @@ export class CustomAppService {
     if (!this.deps.kuma.configured) return;
     for (const monitorId of ids) {
       if (monitorId === null) continue;
-      await this.deps.kuma.deleteMonitor(monitorId).catch((error: unknown) =>
-        logger.warn(
-          `Monitor ${monitorId} was left in Uptime Kuma: ${messageOf(error)}`,
-          SOURCE,
-          "deleteMonitors",
-        ),
-      );
+      await this.deps.kuma
+        .deleteMonitor(monitorId)
+        .catch((error: unknown) =>
+          logger.warn(
+            `Monitor ${monitorId} was left in Uptime Kuma: ${messageOf(error)}`,
+            SOURCE,
+            "deleteMonitors",
+          ),
+        );
     }
   }
 
@@ -517,7 +527,10 @@ export class CustomAppService {
         ...(ownId ? { _id: { $ne: ownId } } : {}),
       })
     ) {
-      throw new UserError("A chosen resource is already in another custom app", 409);
+      throw new UserError(
+        "A chosen resource is already in another custom app",
+        409,
+      );
     }
     if (await DeploymentModel.exists({ "dokploy.composeId": { $in: ids } })) {
       throw new UserError(
@@ -545,7 +558,9 @@ export class CustomAppService {
     const products = await ProductModel.find({
       _id: { $in: apps.map((app) => app.productId) },
     }).exec();
-    const productOf = new Map(products.map((item) => [item.id as string, item]));
+    const productOf = new Map(
+      products.map((item) => [item.id as string, item]),
+    );
     const projectIds = [...new Set(apps.map((app) => app.projectId))];
     // Null when Dokploy cannot say: the apps are still listed.
     const projects = new Map(
@@ -633,7 +648,10 @@ export class CustomAppService {
         .exec(),
     ]);
     const emailOf = new Map(
-      users.map((user) => [(user._id as Types.ObjectId).toString(), user.email]),
+      users.map((user) => [
+        (user._id as Types.ObjectId).toString(),
+        user.email,
+      ]),
     );
     return outs.map((out, index) => {
       const app = apps[index];

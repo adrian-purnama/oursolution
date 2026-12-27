@@ -6,8 +6,10 @@ import {
   PAYMENT_ITEM_KINDS,
   PAYMENT_SOURCES,
   PAYMENT_STATUSES,
+  SETTLEMENT_KINDS,
   type PaymentInterface,
   type PaymentItem,
+  type PaymentSettlement,
 } from "./payment.interface";
 
 const paymentItemSchema = new Schema<PaymentItem>(
@@ -24,6 +26,7 @@ const paymentItemSchema = new Schema<PaymentItem>(
     description: { type: String, default: null },
     kind: { type: String, required: true, enum: PAYMENT_ITEM_KINDS },
     unitPrice: { type: Number, required: true, min: 0 },
+    discountPercent: { type: Number, default: null, min: 0 },
     quantity: { type: Number, required: true, min: 1 },
     durationDays: { type: Number, default: null, min: 1 },
     variantId: { type: String, default: null },
@@ -38,6 +41,19 @@ const paymentItemSchema = new Schema<PaymentItem>(
       default: [],
     },
     purchaseId: { type: Schema.Types.ObjectId, ref: "Purchase", default: null },
+  },
+  { _id: false },
+);
+
+const settlementSchema = new Schema<PaymentSettlement>(
+  {
+    kind: { type: String, required: true, enum: SETTLEMENT_KINDS },
+    reason: { type: String, required: true },
+    at: { type: Date, required: true },
+    by: {
+      id: { type: Schema.Types.ObjectId, ref: "User", required: true },
+      email: { type: String, required: true },
+    },
   },
   { _id: false },
 );
@@ -82,6 +98,7 @@ const paymentSchema = new Schema<PaymentInterface>(
     failureReason: { type: String, default: null },
     expiresAt: { type: Date, required: true },
     paidAt: { type: Date, default: null },
+    settlement: { type: settlementSchema, default: null },
     grantedAt: { type: Date, default: null },
     grantClaimedAt: { type: Date, default: null },
     checkedAt: { type: Date, default: null },

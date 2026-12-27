@@ -20,7 +20,9 @@ import {
   parseAdminInvoiceInDto,
   parseCheckoutInDto,
   parseCheckoutQuoteInDto,
+  parseInvoiceLang,
   parsePageQuery,
+  parseSettlePaymentDto,
 } from "../../validation/payment";
 import { basketService } from "../basket/basket.service";
 import {
@@ -237,7 +239,10 @@ export class PaymentController {
         req.user!.id,
         parseRouteId(req.params.id),
       );
-      return sendPdf(res, await invoicePdfFor(payment));
+      return sendPdf(
+        res,
+        await invoicePdfFor(payment, parseInvoiceLang(req.query.lang)),
+      );
     } catch (error) {
       return fail(res, error, "Could not make the invoice");
     }
@@ -320,13 +325,36 @@ export class PaymentController {
     }
   };
 
+  /** Admin: mark an unpaid invoice as paid another way, or waive it. */
+  settleAny = async (req: Request, res: Response) => {
+    try {
+      const input = parseSettlePaymentDto(req.body);
+      const { id, email } = req.user!;
+      const payment = await paymentService.settleByAdmin(
+        parseRouteId(req.params.paymentId),
+        input,
+        { id, email },
+      );
+      return ok<PaymentOutDto>(
+        res,
+        `Invoice ${payment.invoiceNumber} ${input.kind === "waived" ? "waived" : "marked as paid"}`,
+        await withUser(payment),
+      );
+    } catch (error) {
+      return fail(res, error, "Could not update the invoice");
+    }
+  };
+
   invoiceAny = async (req: Request, res: Response) => {
     try {
       const payment = await mongoPaymentStore.get(
         parseRouteId(req.params.paymentId),
       );
       if (!payment) throw new UserError("Invoice not found", 404);
-      return sendPdf(res, await invoicePdfFor(payment));
+      return sendPdf(
+        res,
+        await invoicePdfFor(payment, parseInvoiceLang(req.query.lang)),
+      );
     } catch (error) {
       return fail(res, error, "Could not make the invoice");
     }

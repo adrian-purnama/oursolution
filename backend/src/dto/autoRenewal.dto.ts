@@ -23,6 +23,8 @@ export interface AutoRenewalOutDto {
   /** The variant the next renewal buys; null keeps the one the user is on. */
   variantId: string | null;
   variantName: string | null;
+  /** Periods bought at once, when that still costs less; else one. */
+  quantity: number;
   /**
    * When the scheduler next looks at it, which is not always a charge: see
    * `SubscriptionRenewalOutDto.chargeAt`. Null when not active.
@@ -60,9 +62,15 @@ export interface SubscriptionRenewalOutDto {
     /** Whole rupiah, or US cents. */
     amount: number;
     currency: PaymentCurrency;
+    /** Periods it buys. */
+    quantity: number;
+    /** Days all of them last. */
     durationDays: number | null;
   } | null;
-  /** What it could renew with, the base first; empty when unknown. */
+  /**
+   * What it could renew with, the base first; empty when unknown. Priced
+   * for as many periods as `price` is.
+   */
   variants: {
     id: string;
     name: string;
