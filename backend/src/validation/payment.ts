@@ -10,8 +10,11 @@ import type {
 } from "../dto/payment.dto";
 import {
   CHECKOUT_PLACEMENTS,
+  DISCOUNT_KINDS,
   SETTLEMENT_KINDS,
   type CheckoutPlacement,
+  type Discount,
+  type PaymentCurrency,
 } from "../models/payment/payment.interface";
 import {
   VARIANT_APPLY_MODES,
@@ -22,6 +25,7 @@ import {
   INVOICE_LANGS,
   type InvoiceLang,
 } from "../modules/payment/invoice.text";
+import { formatMoney } from "../modules/payment/money";
 import { parseSlot } from "../utils/slot";
 import { UserError } from "../utils/userError";
 
@@ -80,7 +84,7 @@ function parseApplyVariant(value: unknown): VariantApplyMode {
   return value as VariantApplyMode;
 }
 
-function asRecord(body: unknown): Record<string, unknown> {
+export function asRecord(body: unknown): Record<string, unknown> {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     throw new Error("Invalid request body");
   }
@@ -197,24 +201,61 @@ export function parseBasketLinePatchInDto(body: unknown): BasketLinePatchInDto {
   return patch;
 }
 
-/** Largest price on one invoice line, in rupiah (Rp 1 billion). */
-const MAX_LINE_PRICE_IDR = 1_000_000_000;
 /** Most units of one custom line. */
 const MAX_CUSTOM_QUANTITY = 1000;
 
-function parsePrice(value: unknown, field: string): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isInteger(value) ||
-    value < 0 ||
-    value > MAX_LINE_PRICE_IDR
-  ) {
-    throw new Error(`${field} must be a whole number of rupiah, 0 or more`);
+/** Highest price or discount: Rp 1 billion, or $50,000 in cents. */
+const MAX_AMOUNT: Record<PaymentCurrency, number> = {
+  IDR: 1_000_000_000,
+  USD: 5_000_000,
+};
+
+export function parseAmount(
+  value: unknown,
+  currency: PaymentCurrency,
+  what: string,
+): number {
+  const max = MAX_AMOUNT[currency];
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new Error(
+      `${what} must be a whole number of ${currency === "USD" ? "US cents" : "rupiah"}, 0 or more`,
+    );
+  }
+  if (value > max) {
+    throw new Error(`${what} must be at most ${formatMoney(max, currency)}`);
   }
   return value;
 }
 
-function parseOptionalText(value: unknown, max: number, field: string) {
+/** `{ kind: "percent" | "amount", value }`; none, or nothing off, is null. */
+export function parseDiscount(
+  value: unknown,
+  currency: PaymentCurrency,
+): Discount | null {
+  if (value === undefined || value === null) return null;
+  const raw = asRecord(value);
+  const kind = DISCOUNT_KINDS.find((known) => known === raw.kind);
+  if (!kind) {
+    throw new Error(
+      `A discount's kind must be one of ${DISCOUNT_KINDS.join(", ")}`,
+    );
+  }
+  if (kind === "amount") {
+    const amount = parseAmount(raw.value, currency, "A discount");
+    return amount === 0 ? null : { kind, value: amount };
+  }
+  if (
+    typeof raw.value !== "number" ||
+    !Number.isInteger(raw.value) ||
+    raw.value < 0 ||
+    raw.value > 100
+  ) {
+    throw new Error("A discount must be a whole number from 0 to 100 percent");
+  }
+  return raw.value === 0 ? null : { kind, value: raw.value };
+}
+
+export function parseOptionalText(value: unknown, max: number, field: string) {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") throw new Error(`${field} must be text`);
   const text = value.trim();
@@ -224,19 +265,26 @@ function parseOptionalText(value: unknown, max: number, field: string) {
   return text || null;
 }
 
-function parseInvoiceLine(entry: unknown): AdminInvoiceLineInDto {
+export function parseInvoiceLine(entry: unknown): AdminInvoiceLineInDto {
   const raw = asRecord(entry);
+  const discount = parseDiscount(raw.discount, "IDR");
   if (raw.type === "product") {
     return {
       type: "product",
       productId: parseProductId(raw.productId),
       quantity: parseQuantity(raw.quantity, 1),
       variantId: parseVariantId(raw.variantId),
+      // Unlike a checkout's: missing is not the first website.
+      slot:
+        raw.slot === undefined || raw.slot === null
+          ? null
+          : parseSlot(raw.slot),
       unitPriceIdr:
         raw.unitPriceIdr === undefined || raw.unitPriceIdr === null
           ? null
-          : parsePrice(raw.unitPriceIdr, "unitPriceIdr"),
+          : parseAmount(raw.unitPriceIdr, "IDR", "A price"),
       description: parseOptionalText(raw.description, 1000, "description"),
+      discount,
     };
   }
   if (raw.type === "custom") {
@@ -253,14 +301,15 @@ function parseInvoiceLine(entry: unknown): AdminInvoiceLineInDto {
       type: "custom",
       name,
       description: parseOptionalText(raw.description, 1000, "description"),
-      unitPriceIdr: parsePrice(raw.unitPriceIdr, "unitPriceIdr"),
+      unitPriceIdr: parseAmount(raw.unitPriceIdr, "IDR", "A price"),
       quantity,
+      discount,
     };
   }
   throw new Error('Each line needs a type: "product" or "custom"');
 }
 
-/** Body: `{ lines: [...], dueDays?, notify? }`. */
+/** Body: `{ lines: [...], discount?, dueDays?, notify? }`. */
 export function parseAdminInvoiceInDto(body: unknown): AdminInvoiceInDto {
   const raw = asRecord(body);
   if (!Array.isArray(raw.lines)) throw new Error("lines must be a list");
@@ -278,6 +327,7 @@ export function parseAdminInvoiceInDto(body: unknown): AdminInvoiceInDto {
   }
   return {
     lines: raw.lines.map(parseInvoiceLine),
+    discount: parseDiscount(raw.discount, "IDR"),
     dueDays,
     notify: raw.notify !== false,
   };

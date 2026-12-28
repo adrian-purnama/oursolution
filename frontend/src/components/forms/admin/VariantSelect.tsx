@@ -6,26 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
-import { BASE_VARIANT_ID, formatDays, formatIdr } from '#/lib/product'
+import { formatDays, formatIdr, variantOptionsOf } from '#/lib/product'
 import type { Product } from '#/lib/product'
-
-/** A product's variants, the base one first, as admins pick them. */
-export function variantOptionsOf(product: Product) {
-  return [
-    {
-      id: BASE_VARIANT_ID,
-      name: product.variantName.trim() || product.name,
-      priceIdr: product.priceIdr,
-      durationDays: product.durationDays,
-    },
-    ...product.variants.map((variant) => ({
-      id: variant.id,
-      name: variant.name,
-      priceIdr: variant.priceIdr,
-      durationDays: variant.durationDays,
-    })),
-  ]
-}
 
 /**
  * Which variant of a subscription to give. Shows nothing for a product

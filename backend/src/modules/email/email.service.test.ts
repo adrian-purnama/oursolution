@@ -22,6 +22,7 @@ import {
 } from "../cloudflare/cloudflare.service";
 import { exchangeRates } from "../payment/exchangeRate";
 import { paymentService } from "../payment/payment.service";
+import type { InvoiceLine } from "../payment/sold/sold.types";
 import { PaymentModel } from "../../models/payment/payment.model";
 import {
   dropEmailOrder,
@@ -245,8 +246,8 @@ beforeEach(async () => {
   mock.method(paymentService, "refresh", async () => {});
   mock.method(
     paymentService,
-    "cancelForEmail",
-    async (_user: string, emailId: string) => {
+    "cancelOrder",
+    async (_user: string, _kind: "email", emailId: string) => {
       await PaymentModel.collection.updateMany(
         { "items.emailId": new Types.ObjectId(emailId), status: "pending" },
         { $set: { status: "cancelled" } },
@@ -256,32 +257,26 @@ beforeEach(async () => {
   );
   mock.method(
     paymentService,
-    "issueEmail",
+    "issueOrder",
     async (
       owner: string,
-      email: { id: string; name: string; priceIdr: number; months: 1 | 12 },
-      renewal: boolean,
-      expiresAt: Date,
+      line: InvoiceLine,
+      order: { isRenewal: boolean; expiresAt: Date },
       now: Date,
     ) => {
-      billed.push({ priceIdr: email.priceIdr, renewal });
+      const emailId = line.emailId!;
+      const months = line.months!;
+      const { isRenewal, expiresAt } = order;
+      billed.push({ priceIdr: line.amount, renewal: isRenewal });
       const { insertedId } = await PaymentModel.collection.insertOne({
         userId: new Types.ObjectId(owner),
-        items: [
-          { emailId: new Types.ObjectId(email.id), months: email.months },
-        ],
+        items: [{ emailId: new Types.ObjectId(emailId), months }],
         status: pays ? "paid" : "pending",
         expiresAt,
         createdAt: now,
       });
       if (pays)
-        await payFor(
-          owner,
-          email.id,
-          insertedId as Types.ObjectId,
-          now,
-          email.months,
-        );
+        await payFor(owner, emailId, insertedId as Types.ObjectId, now, months);
       return { paymentId: insertedId.toString() };
     },
   );
@@ -577,7 +572,7 @@ describe("paying for email", () => {
   });
 
   it("keeps no order when there is nothing to pay with", async () => {
-    mock.method(paymentService, "issueEmail", async () => {
+    mock.method(paymentService, "issueOrder", async () => {
       throw new Error("Payments are not set up yet");
     });
     await assert.rejects(start({ ...START, name: "mine.com" }), /not set up/);
@@ -863,7 +858,7 @@ describe("from paid to working", () => {
 
   it("goes with a deleted website draft only while unpaid", async () => {
     const cancel = (user: string, id: string) =>
-      paymentService.cancelForEmail(user, id);
+      paymentService.cancelOrder(user, "email", id);
     assert.equal(await dropEmailOrder(websiteId, cancel), true);
     pays = false;
     await start(order);

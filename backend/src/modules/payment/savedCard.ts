@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Types } from "mongoose";
 import { SavedCardModel } from "../../models/savedCard/savedCard.model";
-import type { SavedCards } from "./payment.service";
+import type { SavedCards } from "./payment.types";
 
 /** Saved cards in MongoDB: one document per user. */
 export const mongoSavedCards: SavedCards = {

@@ -33,14 +33,13 @@ import { notifyInvoiceIssued, invoicePdfFor } from "./payment.invoice";
 import {
   listAllPayments,
   listPayments,
-  mongoPaymentStore,
   PAYMENT_GROUPS,
-  type PaymentGroup,
-  paymentProvider,
-  paymentService,
   toPaymentOut,
-  type PaymentRecord,
-} from "./payment.service";
+  type PaymentGroup,
+} from "./payment.lists";
+import { paymentProvider, paymentService } from "./payment.service";
+import { mongoPaymentStore } from "./payment.store";
+import type { PaymentRecord } from "./payment.types";
 import { fail, ok, refuse } from "../../utils/respond";
 import { UserError } from "../../utils/userError";
 
@@ -287,13 +286,7 @@ export class PaymentController {
       const payment = await mongoPaymentStore.get(created.paymentId);
       if (!payment) throw new UserError("Invoice not found", 404);
       if (input.notify && payment.status === "pending") {
-        void notifyInvoiceIssued(payment.id).catch((error: unknown) =>
-          logger.error(
-            `Could not send invoice ${payment.invoiceNumber}: ${error instanceof Error ? error.message : String(error)}`,
-            logSource,
-            "createForUser",
-          ),
-        );
+        void notifyInvoiceIssued(payment.id);
       }
       return ok<PaymentOutDto>(
         res,

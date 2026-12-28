@@ -1,7 +1,9 @@
 import type { EmailMonths } from "../models/emailDomain/emailDomain.interface";
 import type { BillingRegion } from "../models/user/user.interface";
 import type {
+  AppliedDiscount,
   CheckoutPlacement,
+  Discount,
   PaymentCurrency,
   PaymentItemKind,
   PaymentSource,
@@ -143,6 +145,22 @@ export interface CheckoutLineOutDto {
   problem: string | null;
 }
 
+/** What it comes to, as shown at the bottom right (see payment/totals). */
+export interface TotalsOutDto {
+  /** Of the full prices. */
+  total: number;
+  /** What is taken off, each on its own row. */
+  discounts: {
+    /** The line it is for; null when it is off the total. */
+    itemName: string | null;
+    /** Null for a fixed amount. */
+    percent: number | null;
+    amount: number;
+  }[];
+  /** What is left to pay. */
+  grandTotal: number;
+}
+
 /**
  * The basket, or what a checkout would charge. Every amount is in
  * `currency`: whole rupiah for IDR, cents for USD. Midtrans always charges
@@ -156,6 +174,7 @@ export interface CheckoutQuoteOutDto {
   email: CheckoutEmailOutDto | null;
   /** Total of the lines without a problem. */
   total: number;
+  totals: TotalsOutDto;
   /** True when there are lines and none has a problem. */
   canCheckout: boolean;
   currency: PaymentCurrency;
@@ -200,10 +219,20 @@ export type AdminInvoiceLineInDto =
       quantity: number;
       /** Subscription only: the variant; null or missing is the base one. */
       variantId?: string | null;
+      /**
+       * Website products only: which of the user's websites it pays for (see
+       * utils/slot). Null or missing: the one they are setting up, or a new
+       * one when there is none.
+       */
+      slot?: number | null;
       /** Overrides the store price; null keeps it. */
       unitPriceIdr: number | null;
       /** Extra detail on the invoice line. */
       description: string | null;
+      /** Off the whole line. */
+      discount?: Discount | null;
+      /** From a quotation: the name and days it promised, not today's. */
+      promised?: { name: string; durationDays: number | null };
     }
   | {
       type: "custom";
@@ -211,11 +240,22 @@ export type AdminInvoiceLineInDto =
       description: string | null;
       unitPriceIdr: number;
       quantity: number;
+      /** Off the whole line. */
+      discount?: Discount | null;
     };
 
 /** An invoice an admin makes for a user: products at any price, or custom work. */
 export interface AdminInvoiceInDto {
   lines: AdminInvoiceLineInDto[];
+  /** Off the total of the lines. */
+  discount?: Discount | null;
+  /** The quotation it is made from. */
+  quotationId?: string;
+  /**
+   * From a quotation in dollars: what it said, and the rate the rupiah
+   * prices here were worked out with.
+   */
+  usdQuote?: UsdQuote | null;
   /** Days the user has to pay. */
   dueDays: number;
   /** Email the user that the invoice is waiting. */
@@ -235,8 +275,12 @@ export interface PaymentItemOutDto {
   description: string | null;
   kind: PaymentItemKind;
   unitPrice: number;
+  /** For one, before anything is taken off. */
+  listPrice: number;
   /** Percent already off `unitPrice`; 0 when there is none. */
   discountPercent: number;
+  /** Off the whole line: `unitPrice` is before it, `amount` after it. */
+  discount: AppliedDiscount | null;
   quantity: number;
   durationDays: number | null;
   /** Email lines: months it pays for; null otherwise. */
@@ -256,6 +300,9 @@ export interface PaymentOutDto {
   /** Every amount on the invoice is in it: whole rupiah, or US cents. */
   currency: PaymentCurrency;
   amount: number;
+  /** Off the total of the items; `amount` is after it. */
+  discount: AppliedDiscount | null;
+  totals: TotalsOutDto;
   items: PaymentItemOutDto[];
   provider: string;
   paymentType: string | null;

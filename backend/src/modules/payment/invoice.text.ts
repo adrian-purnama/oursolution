@@ -1,7 +1,10 @@
 import type {
+  PaymentCurrency,
   PaymentInterface,
   PaymentItem,
 } from "../../models/payment/payment.interface";
+import type { TotalsOutDto } from "../../dto/payment.dto";
+import { formatMoney } from "./money";
 
 /** The languages of the site (frontend/project.inlang/settings.json). */
 export const INVOICE_LANGS = ["en", "id"] as const;
@@ -107,6 +110,33 @@ export function methodName(paymentType: string, lang: InvoiceLang): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/**
+ * The rows at the bottom right, in words: the total, each discount, then the
+ * grand total. Only the total when nothing is taken off.
+ */
+export function totalRows(
+  { total, discounts, grandTotal }: TotalsOutDto,
+  lang: InvoiceLang,
+  currency: PaymentCurrency,
+): { label: string; amount: string }[] {
+  const label = LABELS[lang];
+  const last = formatMoney(grandTotal, currency);
+  if (discounts.length === 0) return [{ label: label.total, amount: last }];
+  return [
+    { label: label.total, amount: formatMoney(total, currency) },
+    ...discounts.map(({ itemName, percent, amount }) => ({
+      label: [
+        percent === null ? label.discount : `${label.discount} ${percent}%`,
+        itemName,
+      ]
+        .filter(Boolean)
+        .join(" \u00b7 "),
+      amount: `\u2212${formatMoney(amount, currency)}`,
+    })),
+    { label: label.grandTotal, amount: last },
+  ];
+}
+
 /** What a line is, under its name; then what the admin wrote about it. */
 export function itemDetail(
   item: Pick<
@@ -117,6 +147,7 @@ export function itemDetail(
     | "months"
     | "description"
     | "discountPercent"
+    | "listPrice"
   >,
   lang: InvoiceLang,
 ): string {
@@ -146,11 +177,10 @@ export function itemDetail(
           ? `Subscription · ${n} periods of ${days} days`
           : `Langganan · ${n} periode, masing-masing ${days} hari`;
       } else {
-        kind = en
-          ? `Subscription · ${days} days`
-          : `Langganan · ${days} hari`;
+        kind = en ? `Subscription · ${days} days` : `Langganan · ${days} hari`;
       }
-      if (item.discountPercent) {
+      // Older lines do not know the price it was off, so it is said here.
+      if (item.discountPercent && !item.listPrice) {
         kind += en
           ? ` · ${item.discountPercent}% off`
           : ` · diskon ${item.discountPercent}%`;
@@ -161,6 +191,8 @@ export function itemDetail(
 }
 
 export type InvoiceLabels = {
+  /** Before the number, e.g. "Invoice INV-2026-000042". */
+  document: string;
   issued: (date: string) => string;
   payNow: string;
   scan: string;
@@ -172,7 +204,10 @@ export type InvoiceLabels = {
   quantity: string;
   unitPrice: string;
   amount: string;
+  discount: string;
   total: string;
+  grandTotal: string;
+  saved: (amount: string) => string;
   refunded: string;
   usdQuote: (dollars: string) => string;
   domains: (names: string) => string;
@@ -184,6 +219,7 @@ export type InvoiceLabels = {
 
 export const LABELS: Record<InvoiceLang, InvoiceLabels> = {
   en: {
+    document: "Invoice",
     issued: (date) => `Issued ${date}`,
     payNow: "Pay now",
     scan: "Or scan to pay",
@@ -194,7 +230,10 @@ export const LABELS: Record<InvoiceLang, InvoiceLabels> = {
     quantity: "Qty",
     unitPrice: "Unit price",
     amount: "Amount",
+    discount: "Discount",
     total: "Total",
+    grandTotal: "Grand total",
+    saved: (amount) => `You save ${amount}`,
     refunded: "Refunded",
     usdQuote: (dollars) => `About ${dollars}, charged in rupiah`,
     domains: (names) =>
@@ -205,6 +244,7 @@ export const LABELS: Record<InvoiceLang, InvoiceLabels> = {
     page: (page, pages) => `Page ${page} of ${pages}`,
   },
   id: {
+    document: "Invoice",
     issued: (date) => `Diterbitkan ${date}`,
     payNow: "Bayar sekarang",
     scan: "Atau pindai untuk bayar",
@@ -215,7 +255,10 @@ export const LABELS: Record<InvoiceLang, InvoiceLabels> = {
     quantity: "Jml",
     unitPrice: "Harga satuan",
     amount: "Jumlah",
+    discount: "Diskon",
     total: "Total",
+    grandTotal: "Total akhir",
+    saved: (amount) => `Anda hemat ${amount}`,
     refunded: "Dikembalikan",
     usdQuote: (dollars) => `Sekitar ${dollars}, ditagih dalam rupiah`,
     domains: (names) =>
@@ -294,7 +337,9 @@ export function invoiceSummary(
         ]
           .filter(Boolean)
           .join(" · "),
-        hint: en ? "Thank you for your payment." : "Terima kasih atas pembayaran Anda.",
+        hint: en
+          ? "Thank you for your payment."
+          : "Terima kasih atas pembayaran Anda.",
       };
     case "waived":
       return {
@@ -375,8 +420,7 @@ export function drawable(text: string): string {
       out += char;
       continue;
     }
-    const base =
-      PLAIN[char] ?? char.normalize("NFKD").replace(/\p{M}/gu, "");
+    const base = PLAIN[char] ?? char.normalize("NFKD").replace(/\p{M}/gu, "");
     if (base && [...base].every((c) => DRAWABLE.test(c))) out += base;
     else if (/[\p{L}\p{N}]/u.test(char)) out += "?";
   }

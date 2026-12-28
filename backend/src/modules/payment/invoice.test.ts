@@ -16,7 +16,7 @@ import {
   methodName,
 } from "./invoice.text";
 import { invoicePdfFor } from "./payment.invoice";
-import type { PaymentRecord } from "./payment.service";
+import type { PaymentRecord } from "./payment.types";
 
 const NOW = new Date("2026-12-20T03:00:00Z");
 const LATER = new Date("2026-12-21T03:00:00Z");

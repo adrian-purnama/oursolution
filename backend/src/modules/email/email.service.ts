@@ -36,15 +36,13 @@ import {
   renewalStep,
   type RenewalDays,
 } from "../domain/domain.rules";
-import { exchangeRates } from "../payment/exchangeRate";
+import { exchangeRates, idrToUsdCents } from "../payment/exchangeRate";
+import { notifyInvoiceIssued } from "../payment/payment.invoice";
 import { paymentService } from "../payment/payment.service";
+import { emailLine } from "../payment/sold/email";
 import { isWebsite, productService } from "../product/product.service";
 import { choiceOf, monthsAfter, onEmailPaid } from "./email.orders";
-import {
-  emailPriceService,
-  storageGbOf,
-  storageText,
-} from "./emailPrice.service";
+import { emailPriceService, storageGbOf } from "./emailPrice.service";
 import { FaiveloError, faiveloService } from "./faivelo.service";
 
 const SOURCE = "modules/email/email.service.ts";
@@ -185,7 +183,7 @@ export class EmailService {
       plan,
       storageGb,
       months,
-      price: Math.round((priceIdr / rate) * 100),
+      price: idrToUsdCents(priceIdr, rate),
       currency: "USD",
     }));
   }
@@ -505,17 +503,21 @@ export class EmailService {
     }
     const soonest = new Date(now.getTime() + env.paymentTtlMinutes * 60_000);
     const { paidUntil } = email;
-    const issued = await paymentService.issueEmail(
+    const isRenewal = email.status !== "unpaid";
+    const issued = await paymentService.issueOrder(
       email.userId.toString(),
-      {
+      emailLine({
         id: email.id as string,
         name: email.name,
-        storage: storageText(email.plan),
+        storageGb: storageGbOf(email.plan),
         priceIdr,
         months,
+        renewal: isRenewal,
+      }),
+      {
+        isRenewal,
+        expiresAt: paidUntil && paidUntil > soonest ? paidUntil : soonest,
       },
-      email.status !== "unpaid",
-      paidUntil && paidUntil > soonest ? paidUntil : soonest,
       now,
     );
     // Not over one that was paid at once.
@@ -620,13 +622,11 @@ export class EmailService {
     });
     if (paid || (step.covers.length > 0 && modifiedCount === 0)) return;
     const days = daysUntil(paidUntil, now);
-    await notifyOwner(
-      email.userId,
-      `Email for ${name} ends in ${days} day${days === 1 ? "" : "s"}`,
-      `Email for ${name} is paid until ${dateText(paidUntil)}. Pay before then to keep it for another ${email.months === 1 ? "month" : "year"}. If not, it is paused and you can no longer send or receive email.`,
-      `/billing/${paymentId}`,
-      "Renew now",
-    );
+    await notifyInvoiceIssued(paymentId, {
+      title: `Email for ${name} ends in ${days} day${days === 1 ? "" : "s"}`,
+      body: `Email for ${name} is paid until ${dateText(paidUntil)}. Pay before then to keep it for another ${email.months === 1 ? "month" : "year"}. If not, it is paused and you can no longer send or receive email.`,
+      buttonLabel: "Renew now",
+    });
   }
 
   // ---------------------------------------------------------------- order
@@ -688,8 +688,9 @@ export class EmailService {
 
   /** One paid a moment ago is no order any more, and stays. */
   private async dropOrder(email: EmailDoc): Promise<void> {
-    await paymentService.cancelForEmail(
+    await paymentService.cancelOrder(
       email.userId.toString(),
+      "email",
       email.id as string,
     );
     await EmailDomainModel.deleteOne({

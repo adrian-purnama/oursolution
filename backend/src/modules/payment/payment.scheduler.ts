@@ -7,11 +7,8 @@ import { formatInvoiceNumber } from "./checkout.rules";
 import { notifyPaymentReceived } from "./payment.invoice";
 import { deploymentService } from "../deployment/deployment.service";
 import { autoRenewalService } from "../autoRenewal/autoRenewal.service";
-import {
-  mongoPaymentStore,
-  paymentService,
-  setAfterGrant,
-} from "./payment.service";
+import { paymentService, setAfterGrant } from "./payment.service";
+import { mongoPaymentStore } from "./payment.store";
 
 const logSource = "modules/payment/payment.scheduler.ts";
 const SWEEP_INTERVAL_MS = 60_000;

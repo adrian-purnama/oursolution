@@ -347,6 +347,18 @@ describe("old website drafts", () => {
     assert.equal(await DeploymentModel.countDocuments({ userId }), 1);
   });
 
+  it("keeps an old draft that an open invoice pays for", async () => {
+    const productId = await websiteProduct();
+    const userId = await user();
+    await deploymentService.startWebsite(userId);
+    const invoice = await unpaidInvoice(userId, [{ productId, slot: 0 }]);
+    await ageDraft(userId, WEBSITE_DRAFT_DAYS + 1);
+
+    assert.equal(await deploymentService.deleteOldWebsiteDrafts(), 0);
+    await PaymentModel.updateOne({ _id: invoice }, { status: "expired" });
+    assert.equal(await deploymentService.deleteOldWebsiteDrafts(), 1);
+  });
+
   it("keeps a website that was turned on", async () => {
     await websiteProduct();
     const userId = await user();

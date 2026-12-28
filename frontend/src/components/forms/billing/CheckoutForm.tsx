@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from '#/components/ui/select'
 import { Switch } from '#/components/ui/switch'
+import { TotalsList } from '#/components/forms/billing/PricedTable'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import type { ApiResponse } from '#/lib/api'
@@ -191,7 +192,8 @@ export default function CheckoutForm({
       .then((res) => {
         if (!active || !res.success || !res.data) return
         setOpenCheckout(
-          res.data.items.find((payment) => payment.source !== 'admin') ?? null,
+          res.data.items.find((payment) => payment.source === 'checkout') ??
+            null,
         )
       })
       .catch(() => undefined)
@@ -407,7 +409,6 @@ export default function CheckoutForm({
   const money = (value: number) => formatMoney(value, quote.currency)
   // Dollar prices are an estimate: Midtrans charges their rupiah worth.
   const charge = quote.charge
-  const approx = charge ? '≈ ' : ''
   const payingSaved = savedCard !== null && useSavedCard
   // Saving a card for renewals limits the payment to cards.
   const savesCard =
@@ -486,7 +487,9 @@ export default function CheckoutForm({
                     : ''}
                   {line.quantity > 1 ? ` × ${line.quantity}` : ''}
                 </dt>
-                <dd className="shrink-0 tabular-nums">{money(line.amount)}</dd>
+                <dd className="shrink-0 tabular-nums">
+                  {money(line.listPrice * line.quantity)}
+                </dd>
               </div>
             ))}
             {domain ? (
@@ -509,13 +512,12 @@ export default function CheckoutForm({
               </div>
             ) : null}
           </dl>
-          <div className="mt-4 flex items-baseline justify-between border-t border-[var(--line)] pt-4">
-            <span className="text-sm font-medium">{m.common_total()}</span>
-            <span className="font-display text-2xl tabular-nums">
-              {approx}
-              {money(quote.total)}
-            </span>
-          </div>
+          <TotalsList
+            totals={quote.totals}
+            currency={quote.currency}
+            isEstimate={charge !== null}
+            className="mt-4 border-t border-[var(--line)] pt-4"
+          />
           {charge ? (
             <div className="mt-1.5 flex items-baseline justify-between gap-3 text-sm text-[var(--muted)]">
               <span>{m.checkout_you_pay()}</span>

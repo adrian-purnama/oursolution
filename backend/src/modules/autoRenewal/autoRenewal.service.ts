@@ -30,7 +30,8 @@ import {
   notificationService,
 } from "../notification/notification.service";
 import { discounted, lineAmount } from "../payment/checkout.rules";
-import { paymentService, type RenewalResult } from "../payment/payment.service";
+import { paymentService } from "../payment/payment.service";
+import type { RenewalResult } from "../payment/payment.types";
 import {
   forgetSavedCard,
   mongoSavedCards,

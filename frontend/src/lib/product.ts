@@ -390,3 +390,28 @@ export function sizeText(bytes: number): string {
     ? `${mb.toFixed(1)} MB`
     : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
+
+/** Whether it is a website. Only admins get the setting it is known by. */
+export function isWebsiteProduct(product: Product): boolean {
+  return Boolean(product.deployment?.siteSetup)
+}
+
+/** A product's variants, the base one first, as admins pick them. */
+export function variantOptionsOf(product: Product) {
+  return [
+    {
+      id: BASE_VARIANT_ID,
+      name: product.variantName.trim() || product.name,
+      priceIdr: product.priceIdr,
+      priceUsdCents: product.priceUsdCents,
+      durationDays: product.durationDays,
+    },
+    ...product.variants.map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      priceIdr: variant.priceIdr,
+      priceUsdCents: variant.priceUsdCents,
+      durationDays: variant.durationDays,
+    })),
+  ]
+}
