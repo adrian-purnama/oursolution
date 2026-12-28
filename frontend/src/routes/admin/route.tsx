@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-router'
 import {
   AppWindow,
+  FileText,
   Globe,
   LifeBuoy,
   Mail,
@@ -43,6 +44,7 @@ const NAV_ITEMS = [
   { to: '/admin/app-config' as const, label: 'Config', icon: Settings },
   { to: '/admin/users' as const, label: 'Users', icon: Users },
   { to: '/admin/products' as const, label: 'Products', icon: Package },
+  { to: '/admin/quotations' as const, label: 'Quotations', icon: FileText },
   { to: '/admin/payments' as const, label: 'Payments', icon: ReceiptText },
   { to: '/admin/auto-renewals' as const, label: 'Auto-renew', icon: RefreshCw },
   { to: '/admin/redeem-codes' as const, label: 'Redeem codes', icon: Ticket },
@@ -62,6 +64,14 @@ function breadcrumbFor(pathname: string): string[] {
     return ['Admin', 'Products', 'Edit']
   }
   if (pathname.startsWith('/admin/products')) return ['Admin', 'Products']
+  if (pathname.startsWith('/admin/quotations/')) {
+    return [
+      'Admin',
+      'Quotations',
+      pathname.endsWith('/new') ? 'New' : 'Details',
+    ]
+  }
+  if (pathname.startsWith('/admin/quotations')) return ['Admin', 'Quotations']
   if (pathname.startsWith('/admin/payments')) return ['Admin', 'Payments']
   if (pathname.startsWith('/admin/auto-renewals')) {
     return ['Admin', 'Auto-renew']
@@ -77,7 +87,7 @@ function breadcrumbFor(pathname: string): string[] {
       'Admin',
       'Websites',
       'Templates',
-      pathname.endsWith('/new') ? 'New' : 'Edit',
+      pathname.endsWith('/new') ? 'New' : 'Details',
     ]
   }
   if (pathname.startsWith('/admin/websites')) {

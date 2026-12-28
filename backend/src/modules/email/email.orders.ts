@@ -4,8 +4,8 @@ import { DeploymentModel } from "../../models/deployment/deployment.model";
 import { DomainModel } from "../../models/domain/domain.model";
 import type { EmailMonths } from "../../models/emailDomain/emailDomain.interface";
 import { EmailDomainModel } from "../../models/emailDomain/emailDomain.model";
-import { PaymentModel } from "../../models/payment/payment.model";
 import { slotOf } from "../../utils/slot";
+import { flagForReview } from "../payment/reviewNote";
 import { emailPriceService, storageGbOf } from "./emailPrice.service";
 import { faiveloService } from "./faivelo.service";
 
@@ -167,15 +167,10 @@ export async function cancelWaitingEmail(
     .lean()
     .exec();
   if (!email || email.paidWith.length === 0) return false;
-  await PaymentModel.updateMany(
-    { _id: { $in: email.paidWith } },
-    {
-      $set: {
-        needsReview: true,
-        reviewNote: `${name} could not be bought: refund its email by hand`,
-      },
-    },
-  ).exec();
+  await flagForReview(
+    email.paidWith,
+    `${name} could not be bought: refund its email by hand`,
+  );
   return true;
 }
 

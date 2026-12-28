@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { LoaderCircle, Plus } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { FileText, LoaderCircle, Plus } from 'lucide-react'
 import CreateInvoiceDialog from '#/components/forms/admin/CreateInvoiceDialog'
 import InvoiceDetail from '#/components/forms/billing/InvoiceDetail'
 import { PaymentTable } from '#/components/forms/billing/PaymentParts'
@@ -55,10 +56,18 @@ export default function UserPaymentsForm({ userId }: { userId: string }) {
     <section>
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-base font-medium">Payments</h2>
-        <Button type="button" onClick={() => setCreating(true)}>
-          <Plus className="size-4" aria-hidden />
-          New invoice
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button asChild variant="outline">
+            <Link to="/admin/quotations/new" search={{ userId }}>
+              <FileText className="size-4" aria-hidden />
+              New quotation
+            </Link>
+          </Button>
+          <Button type="button" onClick={() => setCreating(true)}>
+            <Plus className="size-4" aria-hidden />
+            New invoice
+          </Button>
+        </div>
       </div>
 
       {state.status === 'loading' ? (

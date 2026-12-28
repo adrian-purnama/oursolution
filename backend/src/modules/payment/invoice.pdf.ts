@@ -4,6 +4,7 @@ import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import type { ContactDetails } from "../../models/appconfig/appconfig.interface";
 import type {
+  AppliedDiscount,
   PaymentCurrency,
   PaymentItem,
 } from "../../models/payment/payment.interface";
@@ -15,12 +16,15 @@ import {
   formatDate,
   invoiceSummary,
   itemDetail,
+  totalRows,
   LABELS,
+  type InvoiceLabels,
   type InvoiceLang,
   type InvoiceState,
   type InvoiceSummary,
 } from "./invoice.text";
 import { formatMoney } from "./money";
+import { fullAmountOf, fullPriceOf, totalsOf } from "./totals";
 
 export type InvoicePdfInput = {
   lang: InvoiceLang;
@@ -30,8 +34,19 @@ export type InvoicePdfInput = {
   contact: Pick<ContactDetails, "email" | "phone" | "whatsapp" | "address">;
   invoiceNumber: string;
   state: InvoiceState;
+  /** Set for a quotation, which looks the same but asks for a yes. */
+  quotation?: {
+    labels: Partial<InvoiceLabels>;
+    summary: InvoiceSummary;
+    /** Can be accepted now: shows the button and the code to scan. */
+    isOpen: boolean;
+    /** What the admin wrote for the customer, under the total. */
+    note: string | null;
+  };
   customer: {
-    email: string;
+    /** Null only on a quotation for someone who gave none. */
+    email: string | null;
+    company?: string | null;
     name: string | null;
     phone: string | null;
     address: PostalAddress | null;
@@ -49,15 +64,19 @@ export type InvoicePdfInput = {
     | "durationDays"
     | "months"
     | "unitPrice"
+    | "listPrice"
     | "discountPercent"
+    | "discount"
     | "amount"
   >[];
+  /** Off the total of the items; `amount` is after it. */
+  discount?: AppliedDiscount | null;
   amount: number;
   /** What the amounts are in: whole rupiah, or US cents. */
   currency: PaymentCurrency;
   /** The dollar price a customer outside Indonesia was shown, in cents. */
   usdQuoteCents: number | null;
-  /** The invoice's page, where it is paid. Used while it is due. */
+  /** The page where it is paid or accepted. Used while that is possible. */
   payUrl: string;
   /** PNG or JPEG bytes of the logo; the brand name is drawn when absent or unreadable. */
   logo?: Buffer | null;
@@ -125,7 +144,10 @@ type TextStyle = {
 
 /** An A4 invoice: what to know or do first, then every line of the payment. */
 export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
-  const isDue = input.state === "due";
+  const { quotation } = input;
+  const isDue = quotation ? quotation.isOpen : input.state === "due";
+  const label = { ...LABELS[input.lang], ...quotation?.labels };
+  const title = `${label.document} ${input.invoiceNumber}`;
   const qrPng = isDue
     ? await QRCode.toBuffer(input.payUrl, {
         type: "png",
@@ -145,7 +167,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
       lang: input.lang,
       displayTitle: true,
       info: {
-        Title: `Invoice ${input.invoiceNumber}`,
+        Title: title,
         Author: input.brand,
       },
     });
@@ -157,7 +179,6 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
       doc.registerFont(name, file);
     }
 
-    const label = LABELS[input.lang];
     const money = (value: number) => formatMoney(value, input.currency);
     const { customer, contact } = input;
     const siteHost = input.siteUrl.replace(/^https?:\/\//, "");
@@ -230,7 +251,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
         width: 240,
       });
     }
-    write(`Invoice ${input.invoiceNumber}`, 300, 38, {
+    write(title, 300, 38, {
       size: 12,
       weight: "bold",
       color: C.navy,
@@ -242,16 +263,18 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
     });
 
     // The answer: how much, by when, and how to pay
-    const summary = invoiceSummary(
-      {
-        state: input.state,
-        total: money(input.amount),
-        expiresAt: input.expiresAt,
-        paidAt: input.paidAt,
-        paymentType: input.paymentType,
-      },
-      input.lang,
-    );
+    const summary =
+      quotation?.summary ??
+      invoiceSummary(
+        {
+          state: input.state,
+          total: money(input.amount),
+          expiresAt: input.expiresAt,
+          paidAt: input.paidAt,
+          paymentType: input.paymentType,
+        },
+        input.lang,
+      );
     const heroTop = 94;
     const heroX = LEFT + PAD;
     const qrSize = 118;
@@ -302,19 +325,21 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
       });
       doc.link(heroX, buttonY, buttonWidth, 34, input.payUrl);
       // The payment page asks them to sign in: say with which account.
-      const signInX = heroX + buttonWidth + 14;
-      const signInWidth = heroX + heroWidth - signInX;
-      write(label.signIn, signInX, buttonY + 4, {
-        size: 9,
-        color: C.muted,
-        width: signInWidth,
-      });
-      write(customer.email, signInX, buttonY + 17, {
-        size: 9,
-        color: C.muted,
-        width: signInWidth,
-        oneLine: true,
-      });
+      if (!quotation && customer.email) {
+        const signInX = heroX + buttonWidth + 14;
+        const signInWidth = heroX + heroWidth - signInX;
+        write(label.signIn, signInX, buttonY + 4, {
+          size: 9,
+          color: C.muted,
+          width: signInWidth,
+        });
+        write(customer.email, signInX, buttonY + 17, {
+          size: 9,
+          color: C.muted,
+          width: signInWidth,
+          oneLine: true,
+        });
+      }
 
       const qrY = heroTop + PAD;
       box(qrX, qrY, qrTile, qrTile, 10, C.white);
@@ -351,6 +376,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
     const partyTop = heroTop + heroHeight + 28;
     const billedTo = [
       drawableName(customer.name),
+      drawableName(customer.company),
       customer.email,
       customer.phone,
       ...(home
@@ -405,7 +431,7 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
         color: C.navy,
         width: 240,
       });
-      write(`Invoice ${input.invoiceNumber}`, 300, 38, {
+      write(title, 300, 38, {
         color: C.muted,
         align: "right",
       });
@@ -425,7 +451,30 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
       input.usdQuoteCents === null
         ? null
         : label.usdQuote(formatMoney(input.usdQuoteCents, "USD"));
-    const totalHeight = 34 + (refunded ? 20 : 0) + (usdQuote ? 16 : 0);
+    const totals = totalsOf({ ...input, lines: input.items });
+    const rows = totalRows(totals, input.lang, input.currency);
+    const totalX = COLUMNS.quantity.x;
+    const labelWidth = COLUMNS.amount.x - totalX - 8;
+    const smallRows = rows.slice(0, -1).map((row) => ({
+      ...row,
+      height:
+        doc
+          .font("regular")
+          .fontSize(9.5)
+          .heightOfString(drawable(row.label), {
+            width: labelWidth,
+            lineGap: 9.5 * 0.14,
+          }) + 3,
+    }));
+    // With one discount, its own row says it already.
+    const saved =
+      totals.discounts.length > 1 ? totals.total - totals.grandTotal : 0;
+    const totalHeight =
+      34 +
+      smallRows.reduce((sum, row) => sum + row.height, 0) +
+      (saved ? 16 : 0) +
+      (refunded ? 20 : 0) +
+      (usdQuote ? 16 : 0);
 
     // The heading never stands alone at the bottom of a page.
     if (y > BOTTOM - 90) y = nextPage();
@@ -456,14 +505,14 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
         align: "right",
         color: C.muted,
       });
-      write(money(item.unitPrice), unitPrice.x, y + 0.6, {
+      write(money(fullPriceOf(item)), unitPrice.x, y + 0.6, {
         width: unitPrice.width,
         align: "right",
         oneLine: true,
         digits: true,
         color: C.muted,
       });
-      write(money(item.amount), amount.x, y + 0.6, {
+      write(money(fullAmountOf(item)), amount.x, y + 0.6, {
         weight: "semibold",
         width: amount.width,
         align: "right",
@@ -492,12 +541,46 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
     if (y + totalHeight > BOTTOM) y = nextPage();
     rule(y, C.navy);
     y += 13;
-    const totalX = COLUMNS.quantity.x;
+
+    // The note goes beside the total when it fits there, else under it.
+    const noteLines = quotation?.note?.split("\n") ?? [];
+    const noteLineHeight = (line: string, width: number) =>
+      doc
+        .font("regular")
+        .fontSize(9.5)
+        .heightOfString(drawable(line) || " ", { width, lineGap: 9.5 * 0.14 });
+    const besideWidth = totalX - LEFT - PAD;
+    const besideHeight = noteLines.reduce(
+      (sum, line) => sum + noteLineHeight(line, besideWidth),
+      0,
+    );
+    const isBeside = y + besideHeight <= BOTTOM;
+    let noteBottom = y;
+    if (isBeside) {
+      for (const line of noteLines) {
+        if (line.trim()) {
+          write(line, LEFT, noteBottom, { color: C.muted, width: besideWidth });
+        }
+        noteBottom += noteLineHeight(line, besideWidth);
+      }
+    }
+
+    for (const row of smallRows) {
+      write(row.label, totalX, y, { color: C.muted, width: labelWidth });
+      write(row.amount, COLUMNS.amount.x, y, {
+        color: C.muted,
+        align: "right",
+        oneLine: true,
+        digits: true,
+      });
+      y += row.height;
+    }
+    if (smallRows.length) y += 4;
     // Quiet when it is no longer owed.
     const isOver = ["waived", "expired", "cancelled", "failed"].includes(
       input.state,
     );
-    write(label.total, totalX, y + 1.5, {
+    write(rows.at(-1)!.label, totalX, y + 1.5, {
       size: 10.5,
       weight: "semibold",
       color: isOver ? C.muted : C.ink,
@@ -509,6 +592,14 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
         color: isOver ? C.muted : C.navy,
         align: "right",
       }) + 2;
+    if (saved && !isOver) {
+      y =
+        write(label.saved(money(saved)), totalX, y, {
+          size: 9,
+          color: BADGE.good.color,
+          align: "right",
+        }) + 1;
+    }
     if (refunded) {
       write(label.refunded, totalX, y, { color: C.muted });
       y =
@@ -525,8 +616,23 @@ export async function buildInvoicePdf(input: InvoicePdfInput): Promise<Buffer> {
       });
     }
 
+    if (isBeside) {
+      y = Math.max(y, noteBottom);
+    } else {
+      y += 24;
+      if (y + 40 > BOTTOM) y = nextPage();
+      for (const line of noteLines) {
+        const height = noteLineHeight(line, WIDTH);
+        if (y + height > BOTTOM) y = nextPage();
+        if (line.trim()) write(line, LEFT, y, { color: C.muted });
+        y += height;
+      }
+    }
+
     // What happens next
-    if (input.state === "paid" || input.state === "waived") {
+    if (quotation) {
+      // Nothing is bought yet.
+    } else if (input.state === "paid" || input.state === "waived") {
       const domains = input.items
         .filter((item) => item.kind === "domain")
         .map((item) => item.name);

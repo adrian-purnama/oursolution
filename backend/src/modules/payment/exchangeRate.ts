@@ -10,6 +10,15 @@ const TIMEOUT_MS = 5_000;
 
 type FetchLike = typeof fetch;
 
+/** Said when a price abroad cannot be worked out. */
+export const NO_DOLLAR_RATE =
+  "Dollar prices are unavailable right now: try again later";
+
+/** US cents for a price in rupiah: what a buyer abroad is shown. */
+export function idrToUsdCents(priceIdr: number, rate: number): number {
+  return Math.round((priceIdr / rate) * 100);
+}
+
 /**
  * Rupiah for a price in US cents, rounded up to the next Rp 100 so the
  * customer is never charged less than the dollar price. Pure; for tests.

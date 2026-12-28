@@ -42,9 +42,12 @@ export const CHECKOUT_PLACEMENTS = ["after", "now"] as const;
 export type CheckoutPlacement = (typeof CHECKOUT_PLACEMENTS)[number];
 
 /**
- * Who made the invoice: the user at checkout, an admin for them, or an
- * auto-renewal charging the user's saved card (older "renewal" invoices are
- * Paddle's).
+ * Where the invoice came from:
+ * - checkout: the user is buying something;
+ * - admin: an admin made it, or a quotation was accepted;
+ * - renewal: something they have goes on: charged to their saved card, or for
+ *   a domain or email an invoice to pay. (Older ones for a domain or email
+ *   say "admin", and the oldest "renewal" ones are Paddle's.)
  */
 export const PAYMENT_SOURCES = ["checkout", "admin", "renewal"] as const;
 export type PaymentSource = (typeof PAYMENT_SOURCES)[number];
@@ -67,6 +70,24 @@ export interface UsdQuote {
   rate: number;
 }
 
+/**
+ * - percent: `value` is 1 to 100.
+ * - amount: `value` is whole rupiah, or US cents on a dollar quotation.
+ */
+export const DISCOUNT_KINDS = ["percent", "amount"] as const;
+export type DiscountKind = (typeof DISCOUNT_KINDS)[number];
+
+/** Something off a line or a total, as an admin wrote it. */
+export interface Discount {
+  kind: DiscountKind;
+  value: number;
+}
+
+/** A discount, and what it took off in whole rupiah when it was priced. */
+export interface AppliedDiscount extends Discount {
+  amount: number;
+}
+
 /** One line on an invoice, priced as it was when the invoice was made. */
 export interface PaymentItem {
   /** Null for a custom, domain or email line. */
@@ -83,8 +104,15 @@ export interface PaymentItem {
   kind: PaymentItemKind;
   /** What each unit costs, with `discountPercent` already off. */
   unitPrice: number;
+  /** Before `discountPercent`. Missing without one, and on older lines. */
+  listPrice?: number | null;
   /** Subscription only: off for buying several periods; missing is none. */
   discountPercent?: number | null;
+  /**
+   * From a quotation: off the whole line. `unitPrice` is before it, `amount`
+   * after it. Missing is none.
+   */
+  discount?: AppliedDiscount | null;
   /**
    * Always 1 for a one-time product; periods to add for a subscription;
    * years for a domain.
@@ -145,8 +173,15 @@ export interface PaymentInterface {
   /** e.g. "INV-2026-000042". Unique. */
   invoiceNumber: string;
   items: PaymentItem[];
-  /** Total of the items, in `currency` (see PAYMENT_CURRENCIES). */
+  /**
+   * What is paid: the total of the items, less `discount`, in `currency`
+   * (see PAYMENT_CURRENCIES).
+   */
   amount: number;
+  /** From a quotation: off the total of the items. Missing is none. */
+  discount?: AppliedDiscount | null;
+  /** The quotation it was made from, if any (see models/quotation). */
+  quotationId?: Types.ObjectId | null;
   /** Missing on invoices made before other currencies: IDR. */
   currency?: PaymentCurrency;
   /** Checkouts outside Indonesia: the dollar price it was charged for. */
@@ -163,6 +198,11 @@ export interface PaymentInterface {
   redirectUrl: string | null;
   /** Snap token, to show the payment form inside our page. */
   snapToken: string | null;
+  /**
+   * When that page closes, if before the invoice does: a new one is made in
+   * time (see PaymentService.refresh). Missing: open as long as the invoice.
+   */
+  pageExpiresAt?: Date | null;
   /** How the user paid, e.g. "bank_transfer", "qris". */
   paymentType: string | null;
   /** The provider's last raw status, e.g. "settlement". */

@@ -206,7 +206,7 @@ export class EmailAdminService {
   ): Promise<AdminEmailDomainOutDto> {
     const email = await this.load(id);
     if (email.status === "unpaid") {
-      await paymentService.cancelForEmail(email.userId.toString(), id);
+      await paymentService.cancelOrder(email.userId.toString(), "email", id);
     }
     await EmailDomainModel.updateOne(
       { _id: email._id },

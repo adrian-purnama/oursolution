@@ -8,7 +8,10 @@ import type { PaymentCurrency } from "../../models/payment/payment.interface";
 export type ChargeLine = {
   id: string;
   name: string;
-  /** In the request's currency (whole rupiah, or US cents). */
+  /**
+   * In the request's currency (whole rupiah, or US cents). Below zero for a
+   * discount.
+   */
   unitPrice: number;
   quantity: number;
 };
@@ -69,6 +72,11 @@ export type ChargeResult =
       redirectUrl: string | null;
       /** Midtrans Snap's token, to show its payment form inline; null otherwise. */
       snapToken: string | null;
+      /**
+       * When the page to pay on closes, if that is before the invoice does.
+       * Charging the same payment again then gives a new page.
+       */
+      pageExpiresAt?: Date | null;
     }
   | { status: "failed"; reason: string };
 
@@ -128,7 +136,11 @@ export const allowAllProvider: PaymentProvider = {
       reference: `allow-all-${request.paymentId}`,
       // A pretend card, so auto-renewal can be tried in development.
       savedCard: request.saveCard
-        ? { token: "allow-all-card", maskedCard: "411111-1111", expiresAt: null }
+        ? {
+            token: "allow-all-card",
+            maskedCard: "411111-1111",
+            expiresAt: null,
+          }
         : null,
     };
   },

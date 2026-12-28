@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Types } from "mongoose";
-import type { RenewalResult } from "../payment/payment.service";
+import type { RenewalResult } from "../payment/payment.types";
 import { CHARGE_LEAD_DAYS, MAX_ATTEMPTS } from "./autoRenewal.rules";
 import {
   AutoRenewalService,

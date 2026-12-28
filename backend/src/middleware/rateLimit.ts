@@ -39,5 +39,7 @@ export const addressCheckRateLimit = limiter(150);
 export const domainSearchRateLimit = limiter(60);
 /** Changes to email and mailboxes, each of which asks Faivelo. */
 export const emailRateLimit = limiter(60);
+/** Making a quotation's PDF, or answering one, from its public link. */
+export const quotationRateLimit = limiter(60);
 /** Redeeming codes: low, so codes cannot be found by trying many. */
 export const redeemRateLimit = limiter(10);

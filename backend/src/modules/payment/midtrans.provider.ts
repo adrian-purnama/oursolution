@@ -9,6 +9,8 @@ import type {
   SavedCardInfo,
 } from "./payment.provider";
 
+/** Midtrans refuses a payment page that stays open for more than 7 days. */
+const MAX_PAGE_MINUTES = 7 * 24 * 60;
 const logSource = "modules/payment/midtrans.provider.ts";
 const REQUEST_TIMEOUT_MS = 15_000;
 
@@ -182,6 +184,7 @@ export class MidtransProvider implements PaymentProvider {
       5,
       Math.ceil((request.expiresAt.getTime() - Date.now()) / 60_000),
     );
+    const pageMinutes = Math.min(minutes, MAX_PAGE_MINUTES);
     const payload = {
       transaction_details: {
         order_id: request.paymentId,
@@ -195,7 +198,7 @@ export class MidtransProvider implements PaymentProvider {
         name: itemName(line.name),
       })),
       expiry: { unit: "minutes", duration: minutes },
-      page_expiry: { unit: "minutes", duration: minutes },
+      page_expiry: { unit: "minutes", duration: pageMinutes },
       callbacks: { finish: request.finishUrl },
       ...(request.saveCard
         ? {
@@ -206,12 +209,12 @@ export class MidtransProvider implements PaymentProvider {
             user_id: request.saveCard.customerRef,
           }
         : request.methods
-        ? {
-            enabled_payments: request.methods.map((m) => SNAP_METHODS[m]),
-            // 3-D Secure: Google Pay needs it, and foreign cards expect it.
-            credit_card: { secure: true },
-          }
-        : {}),
+          ? {
+              enabled_payments: request.methods.map((m) => SNAP_METHODS[m]),
+              // 3-D Secure: Google Pay needs it, and foreign cards expect it.
+              credit_card: { secure: true },
+            }
+          : {}),
     };
 
     let res: { ok: boolean; status: number; body: unknown };
@@ -258,6 +261,10 @@ export class MidtransProvider implements PaymentProvider {
       reference: null,
       redirectUrl,
       snapToken: str(data.token),
+      pageExpiresAt:
+        pageMinutes < minutes
+          ? new Date(Date.now() + pageMinutes * 60_000)
+          : null,
     };
   }
 

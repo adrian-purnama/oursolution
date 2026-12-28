@@ -34,8 +34,15 @@ import {
   deploymentService,
 } from "../deployment/deployment.service";
 import { websiteNameOf } from "../deployment/websiteName";
-import { exchangeRates } from "../payment/exchangeRate";
+import {
+  exchangeRates,
+  idrToUsdCents,
+  NO_DOLLAR_RATE,
+} from "../payment/exchangeRate";
+import { notifyInvoiceIssued } from "../payment/payment.invoice";
 import { paymentService } from "../payment/payment.service";
+import { flagForReview } from "../payment/reviewNote";
+import { domainLine } from "../payment/sold/domain";
 import { isWebsite, productService } from "../product/product.service";
 import { publicFetch } from "../siteSetup/publicFetch";
 import { notifyOwner, notifyTeam } from "./domain.notices";
@@ -135,10 +142,7 @@ export class DomainService {
     const intl = region === "INTL";
     const rate = intl ? await exchangeRates.usdToIdr() : null;
     if (intl && !rate) {
-      throw new UserError(
-        "Dollar prices are unavailable right now: try again later",
-        503,
-      );
+      throw new UserError(NO_DOLLAR_RATE, 503);
     }
     const names = results.map(({ name }) => name);
     const held = new Set(
@@ -155,8 +159,7 @@ export class DomainService {
         return {
           name,
           available,
-          price:
-            price !== null && rate ? Math.round((price / rate) * 100) : price,
+          price: price !== null && rate ? idrToUsdCents(price, rate) : price,
         };
       }),
       unsupported,
@@ -311,7 +314,7 @@ export class DomainService {
     if (!current) return null;
     if (current.status === "chosen" && current.name === keep) return current;
     if (current.status === "chosen") {
-      await paymentService.cancelForDomainChange(userId, current.id as string);
+      await paymentService.cancelOrder(userId, "domain", current.id as string);
       const { deletedCount } = await DomainModel.deleteOne({
         _id: current._id,
         status: "chosen",
@@ -681,20 +684,16 @@ export class DomainService {
       { _id: domain._id, status: "buy" },
       { $set: { ...flagsOf("cancelled"), problem: "Could not be bought" } },
     ).exec();
-    // First: on one invoice, the note below covers both.
     const withEmail = await cancelWaitingEmail(
       domain.deploymentId,
       domain.name,
     );
-    await PaymentModel.updateOne(
-      { _id: domain.paymentId },
-      {
-        $set: {
-          needsReview: true,
-          reviewNote: `${domain.name} could not be bought: refund it${withEmail ? " and its email" : ""} by hand`,
-        },
-      },
-    ).exec();
+    if (domain.paymentId) {
+      await flagForReview(
+        [domain.paymentId],
+        `${domain.name} could not be bought: refund it by hand`,
+      );
+    }
     await notifyOwner(
       domain.userId,
       `We could not register ${domain.name}`,
@@ -872,10 +871,16 @@ export class DomainService {
       now,
     );
     if (priceIdr === null) throw new Error(`${name} has no renewal price`);
-    const issued = await paymentService.issueDomainRenewal(
+    const issued = await paymentService.issueOrder(
       userId,
-      { id: domain.id as string, name, priceIdr },
-      expiresAt,
+      domainLine({
+        id: domain.id as string,
+        name,
+        priceIdr,
+        years: 1,
+        description: "Renewal",
+      }),
+      { isRenewal: true, expiresAt },
       now,
     );
     // Not over one that was paid at once.
@@ -957,13 +962,11 @@ export class DomainService {
           .exec();
         if (fresh?.renewal?.paidAt) return;
         const days = daysUntil(expiresAt, now);
-        await notifyOwner(
-          domain.userId,
-          `${name} expires in ${days} day${days === 1 ? "" : "s"}`,
-          `Your domain ${name} expires on ${date}. Pay the renewal before then to keep it for another year. If it is not renewed, your website goes back to its free address and someone else can take the name.`,
-          `/billing/${paymentId}`,
-          "Renew now",
-        );
+        await notifyInvoiceIssued(paymentId, {
+          title: `${name} expires in ${days} day${days === 1 ? "" : "s"}`,
+          body: `Your domain ${name} expires on ${date}. Pay the renewal before then to keep it for another year. If it is not renewed, your website goes back to its free address and someone else can take the name.`,
+          buttonLabel: "Renew now",
+        });
         return;
       }
       case "warn":

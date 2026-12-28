@@ -37,6 +37,7 @@ import {
   startPaymentSweep,
 } from "./modules/payment/payment.scheduler";
 import productRoutes from "./modules/product/product.route";
+import quotationRoutes from "./modules/quotation/quotation.route";
 import redeemRoutes from "./modules/redeemCode/redeemCode.route";
 import { productService } from "./modules/product/product.service";
 import { startExpiryReminderSweep } from "./modules/userProduct/expiryReminder.scheduler";
@@ -79,6 +80,7 @@ function createApp(): Express {
   app.use(DEMO_PATH, templateDemoRoutes);
   app.use("/products", productRoutes);
   app.use("/payments", paymentRoutes);
+  app.use("/quotations", quotationRoutes);
   app.use("/me/basket", basketRoutes);
   app.use("/me/deployments", deploymentRoutes);
   app.use("/me/custom-apps", customAppRoutes);

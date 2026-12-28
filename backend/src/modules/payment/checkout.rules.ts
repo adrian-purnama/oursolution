@@ -3,6 +3,10 @@
  * a line costs. No database here, so they are easy to test.
  */
 import type {
+  AppliedDiscount,
+  Discount,
+} from "../../models/payment/payment.interface";
+import type {
   PeriodPlan,
   ProductKind,
 } from "../../models/product/product.interface";
@@ -63,14 +67,42 @@ export function lineAmount(unitPrice: number, quantity: number): number {
   return unitPrice * quantity;
 }
 
-/** Sum of line amounts, in whole rupiah. */
-export function totalAmount(
-  lines: { unitPrice: number; quantity: number }[],
-): number {
-  return lines.reduce(
-    (sum, line) => sum + lineAmount(line.unitPrice, line.quantity),
-    0,
+/**
+ * A discount off an amount, in whole rupiah: never more than there is.
+ * Null when it takes nothing off.
+ */
+export function applyDiscount(
+  amount: number,
+  discount: Discount | null | undefined,
+): AppliedDiscount | null {
+  if (!discount || discount.value <= 0) return null;
+  const off =
+    discount.kind === "percent"
+      ? Math.round((amount * discount.value) / 100)
+      : discount.value;
+  return {
+    kind: discount.kind,
+    value: discount.value,
+    amount: Math.min(amount, off),
+  };
+}
+
+/** What a line comes to with its own discount off. */
+export function netLineAmount(line: {
+  unitPrice: number;
+  quantity: number;
+  discount?: Pick<AppliedDiscount, "amount"> | null;
+}): number {
+  return (
+    lineAmount(line.unitPrice, line.quantity) - (line.discount?.amount ?? 0)
   );
+}
+
+/** Sum of line amounts, their own discounts off, in whole rupiah. */
+export function totalAmount(
+  lines: Parameters<typeof netLineAmount>[0][],
+): number {
+  return lines.reduce((sum, line) => sum + netLineAmount(line), 0);
 }
 
 /** "INV-2026-000042". */
@@ -92,4 +124,28 @@ export function mergeDuplicateItems<
     if (!seen || item.quantity > seen.quantity) byId.set(key, item);
   }
   return [...byId.values()];
+}
+
+/**
+ * Whether a list of lines has one product twice. A website product may be on
+ * it once for each website.
+ */
+export function hasProductTwice(
+  lines: ({ type: string } & {
+    productId?: string;
+    slot?: number | null;
+  })[],
+): boolean {
+  const keys = lines
+    .filter((line) => line.type === "product")
+    .map((line) => `${line.productId}:${line.slot ?? "new"}`);
+  return new Set(keys).size < keys.length;
+}
+
+/** The detail under a line: the website it pays for first, if it is one. */
+export function lineDetail(
+  siteName: string | null | undefined,
+  description: string | null,
+): string | null {
+  return [siteName, description].filter(Boolean).join("\n") || null;
 }

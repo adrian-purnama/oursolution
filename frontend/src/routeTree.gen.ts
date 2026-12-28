@@ -34,6 +34,7 @@ import { Route as AdminPaymentsRouteImport } from './routes/admin/payments'
 import { Route as AdminRedeemCodesRouteImport } from './routes/admin/redeem-codes'
 import { Route as DemoSlugRouteImport } from './routes/demo.$slug'
 import { Route as ProductsProductIdRouteImport } from './routes/products/$productId'
+import { Route as QuotationsTokenRouteImport } from './routes/quotations/$token'
 import { Route as ServicesIndexRouteImport } from './routes/services/index'
 import { Route as ServicesSlugRouteImport } from './routes/services/$slug'
 import { Route as WebsitesNewRouteImport } from './routes/websites/new'
@@ -47,6 +48,9 @@ import { Route as AuthenticatedSupportTicketIdRouteImport } from './routes/_auth
 import { Route as AdminProductsIndexRouteImport } from './routes/admin/products/index'
 import { Route as AdminProductsProductIdRouteImport } from './routes/admin/products/$productId'
 import { Route as AdminProductsNewRouteImport } from './routes/admin/products/new'
+import { Route as AdminQuotationsIndexRouteImport } from './routes/admin/quotations/index'
+import { Route as AdminQuotationsQuotationIdRouteImport } from './routes/admin/quotations/$quotationId'
+import { Route as AdminQuotationsNewRouteImport } from './routes/admin/quotations/new'
 import { Route as AdminTicketsIndexRouteImport } from './routes/admin/tickets/index'
 import { Route as AdminTicketsTicketIdRouteImport } from './routes/admin/tickets/$ticketId'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
@@ -184,6 +188,11 @@ const ProductsProductIdRoute = ProductsProductIdRouteImport.update({
   path: '/products/$productId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const QuotationsTokenRoute = QuotationsTokenRouteImport.update({
+  id: '/quotations/$token',
+  path: '/quotations/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ServicesIndexRoute = ServicesIndexRouteImport.update({
   id: '/services/',
   path: '/services/',
@@ -254,6 +263,22 @@ const AdminProductsProductIdRoute = AdminProductsProductIdRouteImport.update({
 const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
   id: '/products/new',
   path: '/products/new',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminQuotationsIndexRoute = AdminQuotationsIndexRouteImport.update({
+  id: '/quotations/',
+  path: '/quotations/',
+  getParentRoute: () => AdminRouteRoute,
+} as any)
+const AdminQuotationsQuotationIdRoute =
+  AdminQuotationsQuotationIdRouteImport.update({
+    id: '/quotations/$quotationId',
+    path: '/quotations/$quotationId',
+    getParentRoute: () => AdminRouteRoute,
+  } as any)
+const AdminQuotationsNewRoute = AdminQuotationsNewRouteImport.update({
+  id: '/quotations/new',
+  path: '/quotations/new',
   getParentRoute: () => AdminRouteRoute,
 } as any)
 const AdminTicketsIndexRoute = AdminTicketsIndexRouteImport.update({
@@ -352,6 +377,7 @@ export interface FileRoutesByFullPath {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
+  '/quotations/$token': typeof QuotationsTokenRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/websites/new': typeof WebsitesNewRoute
   '/admin/': typeof AdminIndexRoute
@@ -360,6 +386,8 @@ export interface FileRoutesByFullPath {
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/admin/quotations/new': typeof AdminQuotationsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -370,6 +398,7 @@ export interface FileRoutesByFullPath {
   '/profile/': typeof AuthenticatedProfileIndexRoute
   '/support/': typeof AuthenticatedSupportIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/quotations/': typeof AdminQuotationsIndexRoute
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/admin/websites/': typeof AdminWebsitesIndexRoute
@@ -402,6 +431,7 @@ export interface FileRoutesByTo {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
+  '/quotations/$token': typeof QuotationsTokenRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/websites/new': typeof WebsitesNewRoute
   '/admin': typeof AdminIndexRoute
@@ -410,6 +440,8 @@ export interface FileRoutesByTo {
   '/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/admin/quotations/new': typeof AdminQuotationsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -420,6 +452,7 @@ export interface FileRoutesByTo {
   '/profile': typeof AuthenticatedProfileIndexRoute
   '/support': typeof AuthenticatedSupportIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
+  '/admin/quotations': typeof AdminQuotationsIndexRoute
   '/admin/tickets': typeof AdminTicketsIndexRoute
   '/admin/users': typeof AdminUsersIndexRoute
   '/admin/websites': typeof AdminWebsitesIndexRoute
@@ -456,6 +489,7 @@ export interface FileRoutesById {
   '/admin/redeem-codes': typeof AdminRedeemCodesRoute
   '/demo/$slug': typeof DemoSlugRoute
   '/products/$productId': typeof ProductsProductIdRoute
+  '/quotations/$token': typeof QuotationsTokenRoute
   '/services/$slug': typeof ServicesSlugRoute
   '/websites/new': typeof WebsitesNewRoute
   '/admin/': typeof AdminIndexRoute
@@ -464,6 +498,8 @@ export interface FileRoutesById {
   '/_authenticated/support/$ticketId': typeof AuthenticatedSupportTicketIdRoute
   '/admin/products/$productId': typeof AdminProductsProductIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/quotations/$quotationId': typeof AdminQuotationsQuotationIdRoute
+  '/admin/quotations/new': typeof AdminQuotationsNewRoute
   '/admin/tickets/$ticketId': typeof AdminTicketsTicketIdRoute
   '/admin/users/$userId': typeof AdminUsersUserIdRoute
   '/auth/google/callback': typeof AuthGoogleCallbackRoute
@@ -474,6 +510,7 @@ export interface FileRoutesById {
   '/_authenticated/profile/': typeof AuthenticatedProfileIndexRoute
   '/_authenticated/support/': typeof AuthenticatedSupportIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/quotations/': typeof AdminQuotationsIndexRoute
   '/admin/tickets/': typeof AdminTicketsIndexRoute
   '/admin/users/': typeof AdminUsersIndexRoute
   '/admin/websites/': typeof AdminWebsitesIndexRoute
@@ -509,6 +546,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/demo/$slug'
     | '/products/$productId'
+    | '/quotations/$token'
     | '/services/$slug'
     | '/websites/new'
     | '/admin/'
@@ -517,6 +555,8 @@ export interface FileRouteTypes {
     | '/support/$ticketId'
     | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/admin/quotations/$quotationId'
+    | '/admin/quotations/new'
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
@@ -527,6 +567,7 @@ export interface FileRouteTypes {
     | '/profile/'
     | '/support/'
     | '/admin/products/'
+    | '/admin/quotations/'
     | '/admin/tickets/'
     | '/admin/users/'
     | '/admin/websites/'
@@ -559,6 +600,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/demo/$slug'
     | '/products/$productId'
+    | '/quotations/$token'
     | '/services/$slug'
     | '/websites/new'
     | '/admin'
@@ -567,6 +609,8 @@ export interface FileRouteTypes {
     | '/support/$ticketId'
     | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/admin/quotations/$quotationId'
+    | '/admin/quotations/new'
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
@@ -577,6 +621,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/support'
     | '/admin/products'
+    | '/admin/quotations'
     | '/admin/tickets'
     | '/admin/users'
     | '/admin/websites'
@@ -612,6 +657,7 @@ export interface FileRouteTypes {
     | '/admin/redeem-codes'
     | '/demo/$slug'
     | '/products/$productId'
+    | '/quotations/$token'
     | '/services/$slug'
     | '/websites/new'
     | '/admin/'
@@ -620,6 +666,8 @@ export interface FileRouteTypes {
     | '/_authenticated/support/$ticketId'
     | '/admin/products/$productId'
     | '/admin/products/new'
+    | '/admin/quotations/$quotationId'
+    | '/admin/quotations/new'
     | '/admin/tickets/$ticketId'
     | '/admin/users/$userId'
     | '/auth/google/callback'
@@ -630,6 +678,7 @@ export interface FileRouteTypes {
     | '/_authenticated/profile/'
     | '/_authenticated/support/'
     | '/admin/products/'
+    | '/admin/quotations/'
     | '/admin/tickets/'
     | '/admin/users/'
     | '/admin/websites/'
@@ -655,6 +704,7 @@ export interface RootRouteChildren {
   TermsRoute: typeof TermsRoute
   DemoSlugRoute: typeof DemoSlugRoute
   ProductsProductIdRoute: typeof ProductsProductIdRoute
+  QuotationsTokenRoute: typeof QuotationsTokenRoute
   ServicesSlugRoute: typeof ServicesSlugRoute
   WebsitesNewRoute: typeof WebsitesNewRoute
   ServicesIndexRoute: typeof ServicesIndexRoute
@@ -839,6 +889,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProductsProductIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/quotations/$token': {
+      id: '/quotations/$token'
+      path: '/quotations/$token'
+      fullPath: '/quotations/$token'
+      preLoaderRoute: typeof QuotationsTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/services/': {
       id: '/services/'
       path: '/services'
@@ -928,6 +985,27 @@ declare module '@tanstack/react-router' {
       path: '/products/new'
       fullPath: '/admin/products/new'
       preLoaderRoute: typeof AdminProductsNewRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/quotations/': {
+      id: '/admin/quotations/'
+      path: '/quotations'
+      fullPath: '/admin/quotations/'
+      preLoaderRoute: typeof AdminQuotationsIndexRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/quotations/$quotationId': {
+      id: '/admin/quotations/$quotationId'
+      path: '/quotations/$quotationId'
+      fullPath: '/admin/quotations/$quotationId'
+      preLoaderRoute: typeof AdminQuotationsQuotationIdRouteImport
+      parentRoute: typeof AdminRouteRoute
+    }
+    '/admin/quotations/new': {
+      id: '/admin/quotations/new'
+      path: '/quotations/new'
+      fullPath: '/admin/quotations/new'
+      preLoaderRoute: typeof AdminQuotationsNewRouteImport
       parentRoute: typeof AdminRouteRoute
     }
     '/admin/tickets/': {
@@ -1088,9 +1166,12 @@ interface AdminRouteRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminProductsProductIdRoute: typeof AdminProductsProductIdRoute
   AdminProductsNewRoute: typeof AdminProductsNewRoute
+  AdminQuotationsQuotationIdRoute: typeof AdminQuotationsQuotationIdRoute
+  AdminQuotationsNewRoute: typeof AdminQuotationsNewRoute
   AdminTicketsTicketIdRoute: typeof AdminTicketsTicketIdRoute
   AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
+  AdminQuotationsIndexRoute: typeof AdminQuotationsIndexRoute
   AdminTicketsIndexRoute: typeof AdminTicketsIndexRoute
   AdminUsersIndexRoute: typeof AdminUsersIndexRoute
   AdminWebsitesIndexRoute: typeof AdminWebsitesIndexRoute
@@ -1109,9 +1190,12 @@ const AdminRouteRouteChildren: AdminRouteRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminProductsProductIdRoute: AdminProductsProductIdRoute,
   AdminProductsNewRoute: AdminProductsNewRoute,
+  AdminQuotationsQuotationIdRoute: AdminQuotationsQuotationIdRoute,
+  AdminQuotationsNewRoute: AdminQuotationsNewRoute,
   AdminTicketsTicketIdRoute: AdminTicketsTicketIdRoute,
   AdminUsersUserIdRoute: AdminUsersUserIdRoute,
   AdminProductsIndexRoute: AdminProductsIndexRoute,
+  AdminQuotationsIndexRoute: AdminQuotationsIndexRoute,
   AdminTicketsIndexRoute: AdminTicketsIndexRoute,
   AdminUsersIndexRoute: AdminUsersIndexRoute,
   AdminWebsitesIndexRoute: AdminWebsitesIndexRoute,
@@ -1137,6 +1221,7 @@ const rootRouteChildren: RootRouteChildren = {
   TermsRoute: TermsRoute,
   DemoSlugRoute: DemoSlugRoute,
   ProductsProductIdRoute: ProductsProductIdRoute,
+  QuotationsTokenRoute: QuotationsTokenRoute,
   ServicesSlugRoute: ServicesSlugRoute,
   WebsitesNewRoute: WebsitesNewRoute,
   ServicesIndexRoute: ServicesIndexRoute,

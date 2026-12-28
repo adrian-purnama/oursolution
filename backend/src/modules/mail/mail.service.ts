@@ -57,13 +57,18 @@ function brand(): string {
   return escapeHtml(appConfigService.appName);
 }
 
-function layout(title: string, heading: string, innerHtml: string): string {
+function layout(
+  title: string,
+  heading: string,
+  innerHtml: string,
+  lang: "en" | "id" = "en",
+): string {
   const mark = logo
     ? `<img src="cid:${LOGO_CID}" width="160" height="32" alt="${brand()}" style="display:block;width:160px;height:32px;border:0;outline:none;text-decoration:none;" />`
     : `<p style="margin:0;font-family:${sans};font-size:18px;font-weight:700;color:${color.navy};">${brand()}</p>`;
   return `
 <!DOCTYPE html>
-<html lang="en">
+<html lang="${lang}">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -99,7 +104,11 @@ function layout(title: string, heading: string, innerHtml: string): string {
         <tr>
           <td style="padding:24px 4px 0;text-align:center;">
             <p style="margin:0 0 4px;font-family:${sans};font-size:12px;line-height:1.5;color:${color.muted};">
-              Sent by ${brand()}. Please don’t reply to this email.
+              ${
+                lang === "id"
+                  ? `Dikirim oleh ${brand()}. Mohon tidak membalas email ini.`
+                  : `Sent by ${brand()}. Please don’t reply to this email.`
+              }
             </p>
             <p style="margin:0;font-family:${sans};font-size:12px;line-height:1.5;color:${color.faint};">
               © ${new Date().getFullYear()} ${brand()}
@@ -113,6 +122,46 @@ function layout(title: string, heading: string, innerHtml: string): string {
 </body>
 </html>
 `;
+}
+
+/** What was bought or offered, and what it comes to; the last total is bold. */
+export type MailTable = {
+  items: { name: string; quantity: number; amount: string }[];
+  totals: { label: string; amount: string }[];
+};
+
+function tableOf({ items, totals }: MailTable): string {
+  const row = (label: string, amount: string, style: string, end = style) => `
+      <tr>
+        <td style="font-family:${sans};font-size:14px;${style}">${label}</td>
+        <td style="font-family:${sans};font-size:14px;text-align:right;white-space:nowrap;${end}">${escapeHtml(amount)}</td>
+      </tr>`;
+  const item = `padding:8px 0;color:${color.ink};border-bottom:1px solid ${color.line};`;
+  const small = `padding:6px 0 0;color:${color.body};`;
+  const last = "padding:10px 0;font-weight:700;";
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 8px;">
+    ${items
+      .map(({ name, quantity, amount }) =>
+        row(
+          `${escapeHtml(name)}${quantity > 1 ? ` &times; ${quantity}` : ""}`,
+          amount,
+          item,
+        ),
+      )
+      .join("")}
+    ${totals
+      .map(({ label, amount }, index) =>
+        index < totals.length - 1
+          ? row(escapeHtml(label), amount, small)
+          : row(
+              escapeHtml(label),
+              amount,
+              `${last}color:${color.ink};`,
+              `${last}color:${color.navy};`,
+            ),
+      )
+      .join("")}
+  </table>`;
 }
 
 class MailService {
@@ -410,50 +459,97 @@ class MailService {
     }
   }
 
+  /** A price offer, with its PDF attached. The texts come ready to show. */
+  async sendQuotation(
+    to: string,
+    quotation: {
+      lang: "en" | "id";
+      number: string;
+      subject: string;
+      heading: string;
+      intro: string;
+      table: MailTable;
+      button: string;
+      url: string;
+      pdf: { buffer: Buffer; filename: string };
+    },
+  ): Promise<boolean> {
+    try {
+      await this.sendMail({
+        subject: quotation.subject,
+        to,
+        html: layout(
+          escapeHtml(quotation.subject),
+          escapeHtml(quotation.heading),
+          `
+            <p style="margin:0 0 20px;font-family:${sans};font-size:15px;line-height:1.6;color:${color.body};">
+              ${escapeHtml(quotation.intro)}
+            </p>
+            ${tableOf(quotation.table)}
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;">
+              <tr>
+                <td align="center">
+                  <a href="${escapeHtml(quotation.url)}" style="display:inline-block;background-color:${color.navy};color:#ffffff;font-family:${sans};font-size:15px;font-weight:600;text-decoration:none;padding:14px 28px;border-radius:8px;">
+                    ${escapeHtml(quotation.button)}
+                  </a>
+                </td>
+              </tr>
+            </table>
+          `,
+          quotation.lang,
+        ),
+        attachments: [
+          {
+            filename: quotation.pdf.filename,
+            content: quotation.pdf.buffer,
+            contentType: "application/pdf",
+          },
+        ],
+      });
+      return true;
+    } catch (error) {
+      logger.error(
+        `Failed to send quotation ${quotation.number}: ${error instanceof Error ? error.message : String(error)}`,
+        this.source,
+        "sendQuotation",
+      );
+      return false;
+    }
+  }
+
   /** An invoice is waiting to be paid, with the invoice PDF attached. */
   async sendInvoiceIssued(
     to: string,
     invoice: {
+      subject: string;
+      title: string;
+      /** Why there is one; may be more than one sentence. */
+      body: string;
+      buttonLabel: string;
       invoiceNumber: string;
-      items: { name: string; quantity: number; amount: string }[];
-      total: string;
+      table: MailTable;
       dueAt: string;
       invoiceUrl: string;
       pdf: Buffer;
     },
   ): Promise<boolean> {
-    const rows = invoice.items
-      .map(
-        (item) => `
-      <tr>
-        <td style="padding:8px 0;font-family:${sans};font-size:14px;color:${color.ink};border-bottom:1px solid ${color.line};">${escapeHtml(item.name)}${item.quantity > 1 ? ` &times; ${item.quantity}` : ""}</td>
-        <td style="padding:8px 0;font-family:${sans};font-size:14px;color:${color.ink};text-align:right;white-space:nowrap;border-bottom:1px solid ${color.line};">${escapeHtml(item.amount)}</td>
-      </tr>`,
-      )
-      .join("");
     try {
       await this.sendMail({
-        subject: `Invoice ${invoice.invoiceNumber}: ${invoice.total}`,
+        subject: invoice.subject,
         to,
         html: layout(
           "New invoice",
-          "You have a new invoice",
+          escapeHtml(invoice.title),
           `
             <p style="margin:0 0 20px;font-family:${sans};font-size:15px;line-height:1.6;color:${color.body};">
-              Invoice <strong>${escapeHtml(invoice.invoiceNumber)}</strong> is ready. Please pay it by <strong>${escapeHtml(invoice.dueAt)}</strong>. The invoice is attached.
+              ${escapeHtml(invoice.body)} Please pay it by <strong>${escapeHtml(invoice.dueAt)}</strong>. The invoice is attached.
             </p>
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 8px;">
-              ${rows}
-              <tr>
-                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.ink};">Total due</td>
-                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.navy};text-align:right;white-space:nowrap;">${escapeHtml(invoice.total)}</td>
-              </tr>
-            </table>
+            ${tableOf(invoice.table)}
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;">
               <tr>
                 <td align="center">
                   <a href="${escapeHtml(invoice.invoiceUrl)}" style="display:inline-block;background-color:${color.navy};color:#ffffff;font-family:${sans};font-size:15px;font-weight:600;text-decoration:none;padding:14px 28px;border-radius:8px;">
-                    View and pay
+                    ${escapeHtml(invoice.buttonLabel)}
                   </a>
                 </td>
               </tr>
@@ -486,22 +582,14 @@ class MailService {
       invoiceNumber: string;
       /** An admin gave it for free: nothing was paid. */
       waived: boolean;
-      items: { name: string; quantity: number; amount: string }[];
-      total: string;
+      /** What happens now with what was bought; may be empty. */
+      next: string;
+      table: MailTable;
       invoiceUrl: string;
       pdf: Buffer;
     },
   ): Promise<boolean> {
     const { waived } = invoice;
-    const rows = invoice.items
-      .map(
-        (item) => `
-      <tr>
-        <td style="padding:8px 0;font-family:${sans};font-size:14px;color:${color.ink};border-bottom:1px solid ${color.line};">${escapeHtml(item.name)}${item.quantity > 1 ? ` &times; ${item.quantity}` : ""}</td>
-        <td style="padding:8px 0;font-family:${sans};font-size:14px;color:${color.ink};text-align:right;white-space:nowrap;border-bottom:1px solid ${color.line};">${escapeHtml(item.amount)}</td>
-      </tr>`,
-      )
-      .join("");
     try {
       await this.sendMail({
         subject: `${waived ? "Nothing to pay" : "Payment received"}: ${invoice.invoiceNumber}`,
@@ -511,15 +599,9 @@ class MailService {
           waived ? "This one is on us" : "Thank you for your payment",
           `
             <p style="margin:0 0 20px;font-family:${sans};font-size:15px;line-height:1.6;color:${color.body};">
-              ${waived ? "You do not need to pay" : "We received your payment for"} invoice <strong>${escapeHtml(invoice.invoiceNumber)}</strong>. Anything you bought from the store is now active on your account. The invoice is attached.
+              ${waived ? "You do not need to pay" : "We received your payment for"} invoice <strong>${escapeHtml(invoice.invoiceNumber)}</strong>. ${escapeHtml(invoice.next)} The invoice is attached.
             </p>
-            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 8px;">
-              ${rows}
-              <tr>
-                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.ink};">${waived ? "Total waived" : "Total paid"}</td>
-                <td style="padding:10px 0;font-family:${sans};font-size:14px;font-weight:700;color:${color.navy};text-align:right;white-space:nowrap;">${escapeHtml(invoice.total)}</td>
-              </tr>
-            </table>
+            ${tableOf(invoice.table)}
             <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:20px;">
               <tr>
                 <td align="center">

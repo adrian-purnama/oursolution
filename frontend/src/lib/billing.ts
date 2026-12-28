@@ -107,6 +107,7 @@ export type CheckoutQuote = {
   } | null
   /** In `currency`, like every amount of the quote. */
   total: number
+  totals: Totals
   canCheckout: boolean
   currency: Currency
   /**
@@ -127,6 +128,7 @@ export function emptyQuote(from: CheckoutQuote): CheckoutQuote {
     domain: null,
     email: null,
     total: 0,
+    totals: { total: 0, discounts: [], grandTotal: 0 },
     canCheckout: false,
     charge: from.charge ? { ...from.charge, total: 0 } : null,
   }
@@ -175,6 +177,40 @@ export type CheckoutResult = {
  * A store product, a website's domain name or email by the year, or
  * "custom": billed work an admin wrote.
  */
+/** `amount`: what it took off, in whole rupiah. */
+export type AppliedDiscount = {
+  kind: 'percent' | 'amount'
+  value: number
+  amount: number
+}
+
+/** What it comes to, worked out by the API (payment/totals). */
+export type Totals = {
+  /** Of the full prices. */
+  total: number
+  discounts: {
+    /** The line it is for; null when it is off the total. */
+    itemName: string | null
+    /** Null for a fixed amount. */
+    percent: number | null
+    amount: number
+  }[]
+  /** What is left to pay. */
+  grandTotal: number
+}
+
+/** "Discount 10% · Website"; no name when it is off the total. */
+export function discountLabel({
+  percent,
+  itemName,
+}: Totals['discounts'][number]): string {
+  const label =
+    percent === null
+      ? m.invoice_discount()
+      : m.invoice_discount_percent({ percent })
+  return itemName ? `${label} · ${itemName}` : label
+}
+
 export type PaymentItemKind = ProductKind | 'domain' | 'email' | 'custom'
 
 export type PaymentItem = {
@@ -184,8 +220,12 @@ export type PaymentItem = {
   description: string | null
   kind: PaymentItemKind
   unitPrice: number
+  /** For one, before anything is taken off. */
+  listPrice: number
   /** Percent already off `unitPrice`. */
   discountPercent: number
+  /** From a quotation, off the whole line: `amount` is after it. */
+  discount: AppliedDiscount | null
   quantity: number
   durationDays: number | null
   /** Email lines: months it pays for. */
@@ -210,6 +250,9 @@ export type Payment = {
   /** Checkouts outside Indonesia: the dollar price it was charged for. */
   usdQuote: { amountCents: number; rate: number } | null
   amount: number
+  /** From a quotation, off the total of the items: `amount` is after it. */
+  discount: AppliedDiscount | null
+  totals: Totals
   items: PaymentItem[]
   provider: string
   paymentType: string | null

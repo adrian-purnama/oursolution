@@ -31,9 +31,6 @@ export function storageGbOf(plan: EmailPlan): number {
 }
 
 /** "10 GB", "1 TB": on invoices. */
-export function storageText(plan: EmailPlan): string {
-  return storageLabel(storageGbOf(plan));
-}
 
 export function storageLabel(gb: number): string {
   return gb < 1024 ? `${gb} GB` : `${gb / 1024} TB`;

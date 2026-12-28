@@ -2,14 +2,25 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { findPublicFile, openPublicDownload } from "../../buckets/publicBucket";
 import { env } from "../../environment/env";
+import { logger } from "../../logger/logger";
 import { UserModel } from "../../models/user/user.model";
 import { appConfigService } from "../appConfig/appConfig.service";
-import { mailer } from "../mail/mail.service";
+import type {
+  AppliedDiscount,
+  PaymentCurrency,
+} from "../../models/payment/payment.interface";
+import type { QuotationLine } from "../../models/quotation/quotation.interface";
+import { mailer, type MailTable } from "../mail/mail.service";
 import { notificationService } from "../notification/notification.service";
 import { buildInvoicePdf } from "./invoice.pdf";
-import { invoiceStateOf, type InvoiceLang } from "./invoice.text";
+import { invoiceStateOf, totalRows, type InvoiceLang } from "./invoice.text";
 import { formatMoney } from "./money";
-import { mongoPaymentStore, type PaymentRecord } from "./payment.service";
+import { fullAmountOf, totalsOf } from "./totals";
+import { mongoPaymentStore } from "./payment.store";
+import type { PaymentRecord } from "./payment.types";
+import { afterPaidText } from "./sold";
+
+const SOURCE = "modules/payment/payment.invoice.ts";
 
 function siteUrl(): string {
   return env.frontendUrl.replace(/\/+$/, "");
@@ -23,7 +34,7 @@ export function invoicePageUrl(paymentId: string): string {
 const FALLBACK_LOGO = path.join(__dirname, "../../../assets/invoice-logo.png");
 
 /** The logo the admin uploaded (PNG/JPEG only), else the bundled one. */
-async function loadLogo(): Promise<Buffer | null> {
+export async function loadLogo(): Promise<Buffer | null> {
   const id = appConfigService.appLogo;
   if (id) {
     try {
@@ -81,6 +92,7 @@ export async function invoicePdfFor(
     paidAt: payment.paidAt,
     paymentType: payment.paymentType,
     items: payment.items,
+    discount: payment.discount ?? null,
     amount: payment.amount,
     currency: payment.currency ?? "IDR",
     usdQuoteCents: payment.usdQuote?.amountCents ?? null,
@@ -89,49 +101,78 @@ export async function invoicePdfFor(
   return { buffer, filename: `${payment.invoiceNumber}.pdf` };
 }
 
-function emailItems(payment: PaymentRecord) {
-  return payment.items.map((item) => ({
-    name: item.name,
-    quantity: item.quantity,
-    amount: formatMoney(item.amount, payment.currency ?? "IDR"),
-  }));
+/** The items and totals of an email, worked out as on the PDF. */
+export function emailTable(
+  priced: {
+    items: PaymentRecord["items"] | QuotationLine[];
+    discount?: AppliedDiscount | null;
+    amount: number;
+    currency?: PaymentCurrency;
+  },
+  lang: InvoiceLang,
+): MailTable {
+  const { items, currency = "IDR" } = priced;
+  return {
+    items: items.map((item) => ({
+      name: item.name,
+      quantity: item.quantity,
+      amount: formatMoney(fullAmountOf(item), currency),
+    })),
+    totals: totalRows(totalsOf({ ...priced, lines: items }), lang, currency),
+  };
 }
 
 /**
- * An admin made an invoice: tell the user it is waiting, in the app and by
- * email with the PDF.
+ * Tells the user an invoice is waiting, in the app and by email with the PDF.
+ * `about` says why, e.g. what ends when it is not paid; without it the
+ * invoice speaks for itself. Never throws: the invoice is there either way.
  */
-export async function notifyInvoiceIssued(paymentId: string): Promise<void> {
-  const payment = await mongoPaymentStore.get(paymentId);
-  if (!payment || payment.status !== "pending") return;
-  const total = formatMoney(payment.amount, payment.currency ?? "IDR");
-  const dueAt = payment.expiresAt.toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  await notificationService.send(
-    {
-      userId: payment.userId.toString(),
-      title: `Invoice ${payment.invoiceNumber} is ready`,
-      body: `${total} is due by ${dueAt}.`,
-      link: `/billing/${payment.id}`,
-      channels: "both",
-    },
-    {
-      customEmail: async (to) => {
-        const { buffer } = await invoicePdfFor(payment);
-        return mailer.sendInvoiceIssued(to, {
-          invoiceNumber: payment.invoiceNumber,
-          items: emailItems(payment),
-          total,
-          dueAt,
-          invoiceUrl: invoicePageUrl(payment.id),
-          pdf: buffer,
-        });
+export async function notifyInvoiceIssued(
+  paymentId: string,
+  about?: { title: string; body: string; buttonLabel: string },
+): Promise<void> {
+  try {
+    const payment = await mongoPaymentStore.get(paymentId);
+    if (!payment || payment.status !== "pending") return;
+    const { invoiceNumber } = payment;
+    const total = formatMoney(payment.amount, payment.currency ?? "IDR");
+    const dueAt = payment.expiresAt.toLocaleDateString("id-ID", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+    await notificationService.send(
+      {
+        userId: payment.userId.toString(),
+        title: about?.title ?? `Invoice ${invoiceNumber} is ready`,
+        body: about?.body ?? `${total} is due by ${dueAt}.`,
+        link: `/billing/${payment.id}`,
+        channels: "both",
       },
-    },
-  );
+      {
+        customEmail: async (to) => {
+          const { buffer } = await invoicePdfFor(payment);
+          return mailer.sendInvoiceIssued(to, {
+            subject: about?.title ?? `Invoice ${invoiceNumber}: ${total}`,
+            title: about?.title ?? "You have a new invoice",
+            body: about?.body ?? `Invoice ${invoiceNumber} is ready.`,
+            buttonLabel: about?.buttonLabel ?? "View and pay",
+            invoiceNumber,
+            table: emailTable(payment, "en"),
+            dueAt,
+            invoiceUrl: invoicePageUrl(payment.id),
+            pdf: buffer,
+          });
+        },
+      },
+    );
+  } catch (error) {
+    logger.error(
+      `Could not tell about invoice ${paymentId}: ${error instanceof Error ? error.message : String(error)}`,
+      SOURCE,
+      "notifyInvoiceIssued",
+    );
+  }
 }
 
 /**
@@ -142,19 +183,15 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
   const payment = await mongoPaymentStore.get(paymentId);
   if (!payment) return;
   const total = formatMoney(payment.amount, payment.currency ?? "IDR");
-  const domain = payment.items.find((item) => item.kind === "domain");
   const waived = payment.settlement?.kind === "waived";
-  // A domain is registered by hand; anything else works at once.
-  const next = domain
-    ? `We are now taking care of ${domain.name} and will tell you when it is done.`
-    : "Anything you bought is now active.";
+  const next = afterPaidText(payment.items);
   await notificationService.send(
     {
       userId: payment.userId.toString(),
       title: waived ? "Invoice waived" : "Payment received",
       body: waived
-        ? `You do not need to pay invoice ${payment.invoiceNumber} (${total}). ${next}`
-        : `Invoice ${payment.invoiceNumber} (${total}) is paid. ${next}`,
+        ? `You do not need to pay invoice ${payment.invoiceNumber} (${total}). ${next}`.trim()
+        : `Invoice ${payment.invoiceNumber} (${total}) is paid. ${next}`.trim(),
       link: `/billing/${payment.id}`,
       channels: "both",
     },
@@ -163,9 +200,9 @@ export async function notifyPaymentReceived(paymentId: string): Promise<void> {
         const { buffer } = await invoicePdfFor(payment);
         return mailer.sendInvoicePaid(to, {
           waived,
+          next,
           invoiceNumber: payment.invoiceNumber,
-          items: emailItems(payment),
-          total,
+          table: emailTable(payment, "en"),
           invoiceUrl: invoicePageUrl(payment.id),
           pdf: buffer,
         });

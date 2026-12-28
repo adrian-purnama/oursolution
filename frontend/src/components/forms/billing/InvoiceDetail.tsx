@@ -14,6 +14,7 @@ import {
   SettlementNote,
 } from '#/components/forms/admin/SettlePayment'
 import { PaymentStatusBadge } from '#/components/forms/billing/PaymentParts'
+import PricedTable from '#/components/forms/billing/PricedTable'
 import SnapEmbed from '#/components/forms/billing/SnapEmbed'
 import { Button } from '#/components/ui/button'
 import {
@@ -24,25 +25,18 @@ import {
   DialogHeader,
   DialogTitle,
 } from '#/components/ui/dialog'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#/components/ui/table'
 import { useAuth } from '#/context/authContext'
 import { apiFetch } from '#/lib/api'
 import {
   downloadInvoice,
   domainLineLabel,
+  emailLineLabel,
   formatDateTime,
   formatMoney,
   periodItemLabel,
+  periodLabel,
 } from '#/lib/billing'
-import type { Payment } from '#/lib/billing'
+import type { Payment, PaymentItem } from '#/lib/billing'
 import { cn } from '#/lib/utils'
 import { m } from '#/paraglide/messages'
 
@@ -340,7 +334,18 @@ export default function InvoiceDetail({
         )}
       >
         <div className="space-y-4 sm:space-y-5">
-          <ItemsTable payment={payment} />
+          <PricedTable
+            lines={payment.items.map((item, index) => ({
+              key: `${item.productId ?? 'line'}-${index}`,
+              name: item.name,
+              kind: lineKind(item),
+              description: item.description,
+              price: item.listPrice,
+              quantity: item.quantity,
+            }))}
+            totals={payment.totals}
+            currency={payment.currency}
+          />
 
           {admin && payment.settlement ? (
             <SettlementNote settlement={payment.settlement} />
@@ -488,78 +493,21 @@ export default function InvoiceDetail({
   )
 }
 
-function ItemsTable({ payment }: { payment: Payment }) {
-  const money = (value: number) => formatMoney(value, payment.currency)
-  return (
-    <div className="overflow-x-auto rounded-xl border border-[var(--line)] bg-white">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{m.invoice_col_item()}</TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
-              {m.invoice_col_qty()}
-            </TableHead>
-            <TableHead className="hidden text-right sm:table-cell">
-              {m.invoice_col_unit()}
-            </TableHead>
-            <TableHead className="text-right">
-              {m.invoice_col_amount()}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {payment.items.map((item, index) => (
-            <TableRow key={item.productId ?? `custom-${index}`}>
-              <TableCell className="whitespace-normal">
-                <p className="font-medium">{item.name}</p>
-                {item.kind === 'custom' ? null : (
-                  <p className="text-xs text-[var(--muted)]">
-                    {item.kind === 'domain'
-                      ? domainLineLabel(item.quantity)
-                      : item.kind === 'email'
-                        ? item.months === 1
-                          ? m.email_line_kind_month()
-                          : m.email_line_kind()
-                        : item.kind === 'oneTime'
-                          ? m.product_kind_onetime()
-                          : periodItemLabel(item)}
-                  </p>
-                )}
-                {item.quantity > 1 ? (
-                  <p className="text-xs text-[var(--muted)] tabular-nums sm:hidden">
-                    {item.quantity} × {money(item.unitPrice)}
-                  </p>
-                ) : null}
-                {item.description ? (
-                  <p className="mt-0.5 max-w-md text-xs whitespace-pre-line text-[var(--muted)]">
-                    {item.description}
-                  </p>
-                ) : null}
-              </TableCell>
-              <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                {item.quantity}
-              </TableCell>
-              <TableCell className="hidden text-right tabular-nums sm:table-cell">
-                {money(item.unitPrice)}
-              </TableCell>
-              <TableCell className="text-right align-top tabular-nums">
-                {money(item.amount)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-        <TableFooter>
-          <TableRow>
-            <TableCell colSpan={2} className="hidden sm:table-cell" />
-            <TableCell className="text-right font-medium">
-              {m.common_total()}
-            </TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">
-              {money(payment.amount)}
-            </TableCell>
-          </TableRow>
-        </TableFooter>
-      </Table>
-    </div>
-  )
+/** What an invoice line is, under its name. */
+function lineKind(item: PaymentItem): string | null {
+  switch (item.kind) {
+    case 'custom':
+      return null
+    case 'domain':
+      return domainLineLabel(item.quantity)
+    case 'email':
+      return emailLineLabel(item.months === 1 ? 1 : 12)
+    case 'oneTime':
+      return m.product_kind_onetime()
+    default:
+      // Older lines do not know the price it was off, so it is said here.
+      return item.listPrice > item.unitPrice
+        ? periodLabel(item.quantity, item.durationDays)
+        : periodItemLabel(item)
+  }
 }

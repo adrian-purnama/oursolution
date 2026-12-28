@@ -2,15 +2,26 @@ import { VARIANT_APPLY_MODES } from "../userProductPeriod/userProductPeriod.inte
 import { model, Schema } from "mongoose";
 import {
   CHECKOUT_PLACEMENTS,
+  DISCOUNT_KINDS,
   PAYMENT_CURRENCIES,
   PAYMENT_ITEM_KINDS,
   PAYMENT_SOURCES,
   PAYMENT_STATUSES,
   SETTLEMENT_KINDS,
+  type AppliedDiscount,
   type PaymentInterface,
   type PaymentItem,
   type PaymentSettlement,
 } from "./payment.interface";
+
+export const discountSchema = new Schema<AppliedDiscount>(
+  {
+    kind: { type: String, required: true, enum: DISCOUNT_KINDS },
+    value: { type: Number, required: true, min: 1 },
+    amount: { type: Number, required: true, min: 0 },
+  },
+  { _id: false },
+);
 
 const paymentItemSchema = new Schema<PaymentItem>(
   {
@@ -26,7 +37,9 @@ const paymentItemSchema = new Schema<PaymentItem>(
     description: { type: String, default: null },
     kind: { type: String, required: true, enum: PAYMENT_ITEM_KINDS },
     unitPrice: { type: Number, required: true, min: 0 },
+    listPrice: { type: Number, default: null, min: 0 },
     discountPercent: { type: Number, default: null, min: 0 },
+    discount: { type: discountSchema, default: null },
     quantity: { type: Number, required: true, min: 1 },
     durationDays: { type: Number, default: null, min: 1 },
     variantId: { type: String, default: null },
@@ -64,6 +77,12 @@ const paymentSchema = new Schema<PaymentInterface>(
     invoiceNumber: { type: String, required: true },
     items: { type: [paymentItemSchema], required: true },
     amount: { type: Number, required: true, min: 0 },
+    discount: { type: discountSchema, default: null },
+    quotationId: {
+      type: Schema.Types.ObjectId,
+      ref: "Quotation",
+      default: null,
+    },
     currency: { type: String, enum: PAYMENT_CURRENCIES, default: "IDR" },
     usdQuote: {
       type: new Schema(
@@ -93,6 +112,7 @@ const paymentSchema = new Schema<PaymentInterface>(
     subscriptionRef: { type: String, default: null },
     redirectUrl: { type: String, default: null },
     snapToken: { type: String, default: null },
+    pageExpiresAt: { type: Date, default: null },
     paymentType: { type: String, default: null },
     providerStatus: { type: String, default: null },
     failureReason: { type: String, default: null },
@@ -114,5 +134,10 @@ paymentSchema.index({ "items.productId": 1 });
 paymentSchema.index({ status: 1, checkedAt: 1 });
 // Webhooks find a payment by the provider's transaction id.
 paymentSchema.index({ provider: 1, reference: 1 });
+
+paymentSchema.index(
+  { quotationId: 1 },
+  { partialFilterExpression: { quotationId: { $type: "objectId" } } },
+);
 
 export const PaymentModel = model<PaymentInterface>("Payment", paymentSchema);

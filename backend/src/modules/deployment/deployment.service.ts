@@ -95,7 +95,6 @@ import {
 import {
   defaultAddressOf,
   FIRST_SLOT,
-  firstFreeSlot,
   siteNameOf,
   slotFilter,
   slotOf,
@@ -105,15 +104,14 @@ import {
   hasChosenAddress,
   websiteSetupProblem,
 } from "../../validation/product";
+import { isDuplicateKeyError } from "../../utils/duplicateKey";
 import {
   nextAddressChange,
   normalizeAddress,
 } from "../../utils/websiteAddress";
 import { purchaseService } from "../purchase/purchase.service";
-import {
-  paidInvoicesForWebsite,
-  paymentService,
-} from "../payment/payment.service";
+import { paidInvoicesForWebsite } from "../payment/payment.lists";
+import { paymentService } from "../payment/payment.service";
 import {
   ADDRESS_PROBLEM_MESSAGES,
   addressBlocker,
@@ -121,6 +119,7 @@ import {
   freeAddressesOf,
   releaseAddress,
 } from "./websiteAddress";
+import { ensureUsername, reserveWebsite } from "./websiteDraft";
 import { neverTurnedOn } from "./websiteName";
 import {
   deploymentFor,
@@ -232,7 +231,6 @@ const SOURCE = "modules/deployment/deployment.service.ts";
 const RUNS_SHOWN = 5;
 /** How many override changes the admin view lists, newest first. */
 const CHANGES_SHOWN = 50;
-const MAX_SUFFIX = 9999;
 /** A website draft nobody paid for or turned on is deleted after this. */
 export const WEBSITE_DRAFT_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -258,14 +256,6 @@ export class DeploymentLimitError extends UserError {
   constructor(message: string) {
     super(message, 429);
   }
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    (error as { code?: unknown }).code === 11000
-  );
 }
 
 function messageOf(error: unknown): string {
@@ -1149,14 +1139,8 @@ export class DeploymentService {
 
   // --------------------------------------------------------------- websites
 
-  /**
-   * The website the wizard sets up: the user's unfinished one (never
-   * turned on, paid or not) when they have one, else a new draft in their
-   * lowest free slot. The draft fixes the user's USERNAME now, so its
-   * name and address never change once shown.
-   */
+  /** The website the wizard sets up (see `reserveWebsite`). */
   async startWebsite(userId: string): Promise<DeploymentOutDto> {
-    const user = await this.loadUser(userId);
     const product = await ProductModel.findOne({
       kind: "subscription",
       "deployment.siteSetup": { $ne: null },
@@ -1166,71 +1150,8 @@ export class DeploymentService {
       throw new UserError("Websites are not sold right now", 404);
     }
     const productId = product.id as string;
-    await this.ensureUsername(user);
-
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const [records, timedSlots] = await Promise.all([
-        DeploymentModel.find({ userId, productId }).exec(),
-        userProductService.slotsWithPeriods(userId, productId),
-      ]);
-      const unfinished = (
-        await Promise.all(
-          records.map(async (record) =>
-            (await neverTurnedOn(record)) ? record : null,
-          ),
-        )
-      )
-        .filter((record): record is DeploymentDoc => record !== null)
-        .sort((a, b) => slotOf(a.slot) - slotOf(b.slot))[0];
-      if (unfinished) {
-        return this.get(userId, productId, "customer", slotOf(unfinished.slot));
-      }
-      const used = [
-        ...records.map((record) => slotOf(record.slot)),
-        ...timedSlots,
-      ];
-      // Paid time with no website to it: bought before websites had
-      // numbers, or an invoice paid late after its draft was cancelled.
-      const orphan = timedSlots
-        .filter(
-          (slot) => !records.some((record) => slotOf(record.slot) === slot),
-        )
-        .sort((a, b) => a - b)[0];
-      if (orphan !== undefined) {
-        if (orphan === FIRST_SLOT) {
-          await this.findOrCreate(userId, productId, FIRST_SLOT);
-        } else {
-          try {
-            await DeploymentModel.create({ userId, productId, slot: orphan });
-          } catch (error) {
-            // Two tabs at once: the other one made it. Look again.
-            if (!isDuplicateKeyError(error)) throw error;
-            continue;
-          }
-        }
-        return this.get(userId, productId, "customer", orphan);
-      }
-      const slot = firstFreeSlot(used);
-      if (slot === null) {
-        throw new UserError(
-          "You have as many websites as one account can",
-          409,
-        );
-      }
-      try {
-        await DeploymentModel.create({ userId, productId, slot });
-        logger.info(
-          `Website draft ${slot} made for user ${userId}`,
-          SOURCE,
-          "startWebsite",
-        );
-        return this.get(userId, productId, "customer", slot);
-      } catch (error) {
-        // Two tabs at once: the other one took that slot. Look again.
-        if (!isDuplicateKeyError(error)) throw error;
-      }
-    }
-    throw new UserError("Try again in a moment", 409);
+    const slot = await reserveWebsite(userId, productId);
+    return this.get(userId, productId, "customer", slot);
   }
 
   /**
@@ -1261,6 +1182,10 @@ export class DeploymentService {
         DeploymentRunModel.exists({ deploymentId: record._id }),
       ]);
       if (timed.includes(slot) || turnedOn) continue;
+      // Someone may still pay for it, e.g. an invoice we sent them.
+      if (await paymentService.hasOpenInvoice(userId, productId, slot)) {
+        continue;
+      }
       if (!(await this.dropEmailOrder(record._id))) continue;
       const { deletedCount } = await DeploymentModel.deleteOne({
         _id: record._id,
@@ -1344,7 +1269,7 @@ export class DeploymentService {
 
   private dropEmailOrder(deploymentId: Types.ObjectId): Promise<boolean> {
     return dropEmailOrder(deploymentId, (userId, emailId) =>
-      paymentService.cancelForEmail(userId, emailId),
+      paymentService.cancelOrder(userId, "email", emailId),
     );
   }
 
@@ -1377,7 +1302,7 @@ export class DeploymentService {
     if (!hasChosenAddress(settings)) {
       throw new UserError("Website addresses can't be changed right now", 409);
     }
-    const username = await this.ensureUsername(user);
+    const username = await ensureUsername(user);
     return {
       product,
       record,
@@ -2913,7 +2838,7 @@ export class DeploymentService {
       if (problem) throw new Error(problem);
     }
 
-    const username = await this.ensureUsername(user);
+    const username = await ensureUsername(user);
     const resolved = effectiveOf(
       settings,
       builtInsFor(user, username, product, slot, deployment),
@@ -3708,36 +3633,6 @@ export class DeploymentService {
       if (!isDuplicateKeyError(error)) throw error;
       return DeploymentModel.findOne(filter).orFail().exec();
     }
-  }
-
-  /**
-   * The user's USERNAME, fixed at first use. When another user already has
-   * the one from their email, a number is added: jo, jo2, jo3…
-   */
-  private async ensureUsername(user: UserDoc): Promise<string> {
-    if (user.deployUsername) return user.deployUsername;
-    const base = usernameFromEmail(user.email);
-    for (let suffix = 1; suffix <= MAX_SUFFIX; suffix++) {
-      const candidate = suffix === 1 ? base : `${base}${suffix}`;
-      try {
-        const updated = await UserModel.findOneAndUpdate(
-          { _id: user._id, deployUsername: { $exists: false } },
-          { $set: { deployUsername: candidate } },
-          { new: true },
-        ).exec();
-        const username = updated?.deployUsername;
-        if (username) {
-          user.deployUsername = username;
-          return username;
-        }
-        // Set meanwhile by another request.
-        const fresh = await UserModel.findById(user._id).exec();
-        if (fresh?.deployUsername) return fresh.deployUsername;
-      } catch (error) {
-        if (!isDuplicateKeyError(error)) throw error;
-      }
-    }
-    throw new Error(`No free username left for ${user.email}`);
   }
 
   /** The template chosen for a website, by name and where it stands. */
