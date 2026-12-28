@@ -55,8 +55,8 @@
     "semantic_hash": ""
   },
   "backend/src/index.ts": {
-    "mtime": 1798248860.5350864,
-    "ast_hash": "c7ba6d9eaa72ffa2d5d9d2196ed14b6f",
+    "mtime": 1798477495.1032922,
+    "ast_hash": "e117fe51a0a67fd5f7f53bc7a2c6bdad",
     "semantic_hash": ""
   },
   "backend/src/logger/logger.ts": {
@@ -110,8 +110,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.route.ts": {
-    "mtime": 1798350440.4951966,
-    "ast_hash": "2ec346e0d7dd767f5ecca383081c47dc",
+    "mtime": 1798477495.1042972,
+    "ast_hash": "017e19e304075848fa5d7185b0869443",
     "semantic_hash": ""
   },
   "backend/src/modules/admin/admin.service.ts": {
@@ -150,8 +150,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/mail/mail.service.ts": {
-    "mtime": 1798350440.4971802,
-    "ast_hash": "c9b1326144bb8e15469cd0885ee7e877",
+    "mtime": 1798481641.599928,
+    "ast_hash": "78e3afa11590661e98a0ab33ef190ac2",
     "semantic_hash": ""
   },
   "backend/src/modules/media/media.route.ts": {
@@ -290,8 +290,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routeTree.gen.ts": {
-    "mtime": 1798346589.0176044,
-    "ast_hash": "68016c8f2cdea98be7e24e162761ceca",
+    "mtime": 1798477924.5990794,
+    "ast_hash": "da09bb411d10634d104d4c44924ac369",
     "semantic_hash": ""
   },
   "frontend/src/router.tsx": {
@@ -340,8 +340,8 @@
     "semantic_hash": ""
   },
   "frontend/src/routes/admin/route.tsx": {
-    "mtime": 1798250438.6451952,
-    "ast_hash": "4b6790f99cba7e7febf790c8deee36e8",
+    "mtime": 1798478258.848973,
+    "ast_hash": "3f4be59f70339ebcf1ebb9f8c94f5d7f",
     "semantic_hash": ""
   },
   "frontend/src/routes/index.tsx": {
@@ -455,8 +455,8 @@
     "semantic_hash": ""
   },
   "backend/src/middleware/rateLimit.ts": {
-    "mtime": 1798248860.5350864,
-    "ast_hash": "f722259e72575ac559804768d7ea545a",
+    "mtime": 1798477495.1002865,
+    "ast_hash": "81fc0099b77a3dc098cf21f7d0b6b1ae",
     "semantic_hash": ""
   },
   "backend/src/middleware/uploadImage.ts": {
@@ -665,8 +665,8 @@
     "semantic_hash": ""
   },
   "backend/src/dto/payment.dto.ts": {
-    "mtime": 1798357012.1267872,
-    "ast_hash": "a77a8fb14136b4ab2ee86a656d828a98",
+    "mtime": 1798481203.7532167,
+    "ast_hash": "01da09c93de1e338d144d0a74bac855a",
     "semantic_hash": ""
   },
   "backend/src/dto/product.dto.ts": {
@@ -680,13 +680,13 @@
     "semantic_hash": ""
   },
   "backend/src/models/payment/payment.interface.ts": {
-    "mtime": 1798350440.4911892,
-    "ast_hash": "1b75f51b68d14a89607707adbc9f71ed",
+    "mtime": 1798482377.8641064,
+    "ast_hash": "6fee6dabe0223193b6b0eb965463dbe9",
     "semantic_hash": ""
   },
   "backend/src/models/payment/payment.model.ts": {
-    "mtime": 1798350440.4921806,
-    "ast_hash": "949204ae484f6582e4f4f099b8e76949",
+    "mtime": 1798482377.8651066,
+    "ast_hash": "cc0fe56bdbf939bad04133792330b4f6",
     "semantic_hash": ""
   },
   "backend/src/models/product/product.interface.ts": {
@@ -710,23 +710,23 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.controller.ts": {
-    "mtime": 1798350440.4931815,
-    "ast_hash": "b4bec160459c9b2ac345c6511cc825e5",
+    "mtime": 1798481606.3493419,
+    "ast_hash": "ab5f8891a4c9083999eaaae7cc368fff",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.provider.ts": {
-    "mtime": 1798178751.0666037,
-    "ast_hash": "17a90f5c74a7239ecebf63602df34580",
+    "mtime": 1798482377.8651066,
+    "ast_hash": "16a3932486a849c19856171f76642de0",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.service.test.ts": {
-    "mtime": 1798357012.1288452,
-    "ast_hash": "12dc69671f78ef8170ee3798b366f26e",
+    "mtime": 1798482377.8771505,
+    "ast_hash": "f694878772e01cc0493b3cb295131108",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.service.ts": {
-    "mtime": 1798350485.2044005,
-    "ast_hash": "2bb2907391e77a60f0d65ec5d87d3f6a",
+    "mtime": 1798482377.8771505,
+    "ast_hash": "60fbf0c34c21c636e6fe0c4d3b9c9650",
     "semantic_hash": ""
   },
   "backend/src/modules/product/product.controller.ts": {
@@ -790,13 +790,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/UserProductsForm.tsx": {
-    "mtime": 1798170615.838168,
+    "mtime": 1798482548.2982397,
     "ast_hash": "a2cd3fc18aafdcd2e170c002f12765ff",
     "semantic_hash": ""
   },
   "frontend/src/lib/product.ts": {
-    "mtime": 1798350642.8390749,
-    "ast_hash": "69917032ed479fd5f1951bdb6a0e0164",
+    "mtime": 1798482540.908749,
+    "ast_hash": "ef3da429a0a5a97cfd13a166b5d0d8f7",
     "semantic_hash": ""
   },
   "backend/src/dto/purchase.dto.ts": {
@@ -945,8 +945,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.service.ts": {
-    "mtime": 1798251762.88075,
-    "ast_hash": "91e2afce34f96c3bd4cb2b2112cc23ac",
+    "mtime": 1798481606.3450713,
+    "ast_hash": "b171a94304dea84aa0f8d3cd05d8ec6e",
     "semantic_hash": ""
   },
   "backend/src/modules/dokploy/dokploy.controller.ts": {
@@ -1120,23 +1120,23 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/checkout.rules.ts": {
-    "mtime": 1798357012.1257865,
-    "ast_hash": "80a2ea1c55475309027c50c18b552090",
+    "mtime": 1798481279.4720273,
+    "ast_hash": "3238cb31f4d9dabe8a99acfc3e245ba4",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/invoice.pdf.ts": {
-    "mtime": 1798350485.0219922,
-    "ast_hash": "90179da823ef82d295e403a27dea8bd8",
+    "mtime": 1798479047.1979277,
+    "ast_hash": "145f95cfdc104e3059f316a54b42ee34",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/midtrans.provider.ts": {
-    "mtime": 1798178751.0666037,
-    "ast_hash": "d8b45c43d9f2a09614f8698d7338bb5e",
+    "mtime": 1798482377.8656108,
+    "ast_hash": "8654a8e6477bdbe112567933b9974963",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.invoice.ts": {
-    "mtime": 1798350440.4971802,
-    "ast_hash": "3cbfb6f42669d6ccc8ddcb767efcd196",
+    "mtime": 1798481606.3714025,
+    "ast_hash": "47653a56cc825963f4d27cb55f08058b",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.route.ts": {
@@ -1145,18 +1145,18 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/payment.scheduler.ts": {
-    "mtime": 1797934365.7495527,
-    "ast_hash": "db3416ef2601aa244984e8f51c9edc9e",
+    "mtime": 1798481606.3493419,
+    "ast_hash": "a34f0c4667793cd28142bb28d239f57a",
     "semantic_hash": ""
   },
   "backend/src/validation/payment.ts": {
-    "mtime": 1798350485.2942138,
-    "ast_hash": "1b74d3854f357e50c57f9df233bbe9b0",
+    "mtime": 1798481782.5821893,
+    "ast_hash": "9d5bc99aa0a46e9a1956287c955c44e3",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/UserPaymentsForm.tsx": {
-    "mtime": 1798170667.2088048,
-    "ast_hash": "ec59eeffeafa60a9ab8af30c208ac4e4",
+    "mtime": 1798477727.3243911,
+    "ast_hash": "0dc567f7a109c69adebe7acf6a58511c",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/BillingHistory.tsx": {
@@ -1165,13 +1165,13 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/CheckoutForm.tsx": {
-    "mtime": 1798357378.3532915,
-    "ast_hash": "99ae861c9ccf066e60ab130d18e2297e",
+    "mtime": 1798481870.72162,
+    "ast_hash": "8b6abe50e2259865b72cc4e70f982b34",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/InvoiceDetail.tsx": {
-    "mtime": 1798350642.8420951,
-    "ast_hash": "3f9a23dcc05c43dcf7c05b795b65dd61",
+    "mtime": 1798479119.2477121,
+    "ast_hash": "0e6f8197830bf3e1fcd97cfcd89db797",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/billing/PaymentParts.tsx": {
@@ -1185,8 +1185,8 @@
     "semantic_hash": ""
   },
   "frontend/src/lib/billing.ts": {
-    "mtime": 1798357012.127787,
-    "ast_hash": "fc8d2c582cce9c8eaf416392537cd2ae",
+    "mtime": 1798479119.2467122,
+    "ast_hash": "6a067be54ceb09d0fafc9f71c534562e",
     "semantic_hash": ""
   },
   "frontend/src/routes/_authenticated/billing/$paymentId.tsx": {
@@ -1380,8 +1380,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/CreateInvoiceDialog.tsx": {
-    "mtime": 1794821764.1001613,
-    "ast_hash": "98297b5486b1720d40076c236aa1b1db",
+    "mtime": 1798482540.9107509,
+    "ast_hash": "2ebcb8a40d745bea7a59c65610f4f009",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/CreateUserDialog.tsx": {
@@ -1575,8 +1575,8 @@
     "semantic_hash": ""
   },
   "docker-compose.yml": {
-    "mtime": 1798099727.3594913,
-    "ast_hash": "3ed6200c66573cc0b1d277850640ec1a",
+    "mtime": 1798425281.437427,
+    "ast_hash": "2f41150fc33c643fbe92fc1423adbb00",
     "semantic_hash": ""
   },
   "backend/assets/email-logo.png": {
@@ -2120,8 +2120,8 @@
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/VariantSelect.tsx": {
-    "mtime": 1798170667.4604857,
-    "ast_hash": "a131859dbdf012e24dc5f0419f407308",
+    "mtime": 1798481869.1634898,
+    "ast_hash": "affa4b4b296db88424f756b795a7bd5b",
     "semantic_hash": ""
   },
   "frontend/src/lib/broadcast.ts": {
@@ -2145,7 +2145,7 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/billingRegion.test.ts": {
-    "mtime": 1798178751.0646043,
+    "mtime": 1798479079.7673776,
     "ast_hash": "b54909341b8bf06df33c2d4216117029",
     "semantic_hash": ""
   },
@@ -2160,8 +2160,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/exchangeRate.ts": {
-    "mtime": 1798178751.065604,
-    "ast_hash": "17200c68c12aaf179a28c7d32a3de519",
+    "mtime": 1798481477.8193555,
+    "ast_hash": "7fe2277133911c80ff263650ca9ef0cc",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/money.ts": {
@@ -2195,13 +2195,13 @@
     "semantic_hash": ""
   },
   "frontend/messages/en.json": {
-    "mtime": 1798357298.2481132,
-    "ast_hash": "cfb4e6836693a8f4c65cb536afe54df6",
+    "mtime": 1798481869.1690094,
+    "ast_hash": "209003acfc8ad478a8dafa0f9160aad3",
     "semantic_hash": ""
   },
   "frontend/messages/id.json": {
-    "mtime": 1798357298.2496316,
-    "ast_hash": "1f5117028027ad60a4e406af76d776f7",
+    "mtime": 1798481869.1700077,
+    "ast_hash": "c3b687ffdd5f072678dc10943c0e6fc2",
     "semantic_hash": ""
   },
   "frontend/project.inlang/settings.json": {
@@ -2310,18 +2310,18 @@
     "semantic_hash": ""
   },
   "backend/src/modules/autoRenewal/autoRenewal.service.test.ts": {
-    "mtime": 1798350484.873221,
-    "ast_hash": "4600fa29fa992897a765c1c9b47bbade",
+    "mtime": 1798481606.343078,
+    "ast_hash": "3cee2cd7ea57772b1b938ee62b0a510d",
     "semantic_hash": ""
   },
   "backend/src/modules/autoRenewal/autoRenewal.service.ts": {
-    "mtime": 1798350356.6773262,
-    "ast_hash": "dac0f6c50f71961e45446976fa75d135",
+    "mtime": 1798481606.3440733,
+    "ast_hash": "b68c0ed3617bdf2be403062695e00e8c",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/savedCard.ts": {
-    "mtime": 1797840992.3004694,
-    "ast_hash": "2973d17af91eea13efc89145941709fc",
+    "mtime": 1798481606.3483424,
+    "ast_hash": "13fd98c9e590eaa50f3b599c522b69f6",
     "semantic_hash": ""
   },
   "backend/src/validation/autoRenewal.test.ts": {
@@ -2360,7 +2360,7 @@
     "semantic_hash": ""
   },
   "backend/src/dto/customApp.dto.ts": {
-    "mtime": 1798178751.0636,
+    "mtime": 1798479079.7673776,
     "ast_hash": "a60b897f15558b4d11325e0143711d8d",
     "semantic_hash": ""
   },
@@ -2575,8 +2575,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/deployment.websites.test.ts": {
-    "mtime": 1798175608.038248,
-    "ast_hash": "03ab9c32e16e082f7e31f582806557b9",
+    "mtime": 1798481297.7078955,
+    "ast_hash": "a408675587ae6e52400d30b9ce507c5a",
     "semantic_hash": ""
   },
   "backend/src/modules/deployment/websiteName.ts": {
@@ -2610,8 +2610,8 @@
     "semantic_hash": ""
   },
   "backend/src/validation/payment.test.ts": {
-    "mtime": 1797912176.5629804,
-    "ast_hash": "bd930a44544ef831417084464367db08",
+    "mtime": 1798481915.327678,
+    "ast_hash": "d44edfd46f1f39592190eda6cf416394",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/app.js": {
@@ -2890,8 +2890,8 @@
     "semantic_hash": ""
   },
   "deploy/template-renderer/docker-compose.yml": {
-    "mtime": 1798099727.3474634,
-    "ast_hash": "70645e03e1962de6c79831f6baa2f7c6",
+    "mtime": 1798425273.489106,
+    "ast_hash": "cf6c4d7234e1eacb4590e8d0cb3f0712",
     "semantic_hash": ""
   },
   "backend/src/dto/template.dto.ts": {
@@ -3070,8 +3070,8 @@
     "semantic_hash": ""
   },
   "deploy/instatic/PLUGINS.md": {
-    "mtime": 1798167805.5837626,
-    "ast_hash": "2e8c8ba7392256998730ec27bccba28f",
+    "mtime": 1798435976.1307235,
+    "ast_hash": "ae66dea8d734584b1e0165613b51af89",
     "semantic_hash": ""
   },
   ".claude/skills/create-template/examples/kedai-blirik/media/menu-bubur-ayam.webp": {
@@ -7755,8 +7755,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/domain/domain.service.ts": {
-    "mtime": 1798346589.0107212,
-    "ast_hash": "b959b52958b11a72d07f79439c6a6997",
+    "mtime": 1798481618.106845,
+    "ast_hash": "a892d627fd26bae975d0c5d865fc2937",
     "semantic_hash": ""
   },
   "backend/src/modules/domain/domainPrice.service.ts": {
@@ -7865,13 +7865,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/email/email.service.test.ts": {
-    "mtime": 1798256267.2297542,
-    "ast_hash": "7684b6b2c614ec947d48394017142ee8",
+    "mtime": 1798481618.2114775,
+    "ast_hash": "26119c201e61e80701a4dccf536e6d1c",
     "semantic_hash": ""
   },
   "backend/src/modules/email/email.service.ts": {
-    "mtime": 1798256267.2287583,
-    "ast_hash": "00701395b00ba4dfc4c21c8cb74a9438",
+    "mtime": 1798481606.346342,
+    "ast_hash": "bf2f42d4cae06a8d5959f3e335afe53b",
     "semantic_hash": ""
   },
   "backend/src/modules/email/faivelo.service.ts": {
@@ -7910,8 +7910,8 @@
     "semantic_hash": ""
   },
   "backend/src/modules/email/email.orders.ts": {
-    "mtime": 1798253144.8459558,
-    "ast_hash": "ee5c981ac25aa7a5a2a22d251eb6d157",
+    "mtime": 1798481203.7532167,
+    "ast_hash": "6396f7415e6ac3a0ca7e33afbebdeca1",
     "semantic_hash": ""
   },
   "backend/src/modules/email/emailAdmin.controller.ts": {
@@ -7920,13 +7920,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/email/emailAdmin.service.ts": {
-    "mtime": 1798256267.2297542,
-    "ast_hash": "5e509df88147e15fcf6608d749372646",
+    "mtime": 1798481606.3473434,
+    "ast_hash": "a79fc9dd702ad1cf8acafb166babbd27",
     "semantic_hash": ""
   },
   "backend/src/modules/email/emailPrice.service.ts": {
-    "mtime": 1798253127.944108,
-    "ast_hash": "4d383a7c26e50f11a19f9f5ffc6c76cb",
+    "mtime": 1798481606.346342,
+    "ast_hash": "3d5f9ce9f35d4eaed7f805ae4a7fc995",
     "semantic_hash": ""
   },
   "frontend/src/components/forms/admin/MailDomainDetail.tsx": {
@@ -8060,13 +8060,13 @@
     "semantic_hash": ""
   },
   "backend/src/modules/payment/invoice.test.ts": {
-    "mtime": 1798350483.708736,
-    "ast_hash": "85241b974ead69709d42b23e38be027f",
+    "mtime": 1798481606.3483424,
+    "ast_hash": "5b5274f3c30619bea26c219e984d5121",
     "semantic_hash": ""
   },
   "backend/src/modules/payment/invoice.text.ts": {
-    "mtime": 1798350440.4961803,
-    "ast_hash": "8885ecfcb1e1870f03b4ad84f280ee9c",
+    "mtime": 1798479047.1969342,
+    "ast_hash": "4b561fe00b3168ce9e582ec7d1bc77ea",
     "semantic_hash": ""
   },
   "backend/assets/fonts/OFL.txt": {
@@ -8087,6 +8087,551 @@
   "frontend/src/components/forms/admin/SettlePayment.tsx": {
     "mtime": 1798350642.7290893,
     "ast_hash": "f06d216e04536b0adcbcb43ce160d980",
+    "semantic_hash": ""
+  },
+  "backend/src/dto/quotation.dto.ts": {
+    "mtime": 1798481242.1057155,
+    "ast_hash": "270f5cf82f69676f8beaa90c1828ec01",
+    "semantic_hash": ""
+  },
+  "backend/src/models/quotation/quotation.interface.ts": {
+    "mtime": 1798481242.1057155,
+    "ast_hash": "98f721c0488ca2f54239418bb4be91eb",
+    "semantic_hash": ""
+  },
+  "backend/src/models/quotation/quotation.model.ts": {
+    "mtime": 1798481242.1057155,
+    "ast_hash": "d8e3ceabc27c86b47aa31ac2c6021205",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.controller.ts": {
+    "mtime": 1798481606.3714025,
+    "ast_hash": "6fe27cf6069cf12cded2a27a39e26181",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.document.ts": {
+    "mtime": 1798481279.47302,
+    "ast_hash": "c99d87d6624483e33116d613d48e0edf",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.route.ts": {
+    "mtime": 1798477599.2985055,
+    "ast_hash": "4556a903cec77f22aa2f4c8d3fd8b83f",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.rules.ts": {
+    "mtime": 1798479054.29232,
+    "ast_hash": "8ca496aeb7820c43deb692a72c8d8317",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.service.ts": {
+    "mtime": 1798481243.092646,
+    "ast_hash": "9046a95c0291df6b543df3bc4748c70f",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.test.ts": {
+    "mtime": 1798481297.705891,
+    "ast_hash": "27766a937d844df53c469166a70fa930",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/quotation/quotation.text.ts": {
+    "mtime": 1798479054.29232,
+    "ast_hash": "1d270b6ba4779af33f39f16a00a61099",
+    "semantic_hash": ""
+  },
+  "backend/src/validation/quotation.ts": {
+    "mtime": 1798481782.5821893,
+    "ast_hash": "7ed64d4fe82cb8512aaa8f0f7c3c9942",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/QuotationDialogs.tsx": {
+    "mtime": 1798478478.31536,
+    "ast_hash": "911306347a7f2c64a3bfa87469ab18a6",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/QuotationEditorForm.tsx": {
+    "mtime": 1798481869.1670072,
+    "ast_hash": "237d9fe1c8c777842a4750e83ac903a4",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/QuotationsAdminForm.tsx": {
+    "mtime": 1798478454.640787,
+    "ast_hash": "2b3b8738f6af16146e022ffd6351cfbf",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/quotation/QuotationParts.tsx": {
+    "mtime": 1798481869.1670072,
+    "ast_hash": "784e5730e230666147706a6c3da61cce",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/quotation/QuotationPublic.tsx": {
+    "mtime": 1798481869.1690094,
+    "ast_hash": "76d7964cdbb5542474a2d71deddb526c",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/quotation.ts": {
+    "mtime": 1798481869.164997,
+    "ast_hash": "0e8790f93ae794edf1f48163f4e9b47a",
+    "semantic_hash": ""
+  },
+  "frontend/src/routes/admin/quotations/$quotationId.tsx": {
+    "mtime": 1798477805.1763418,
+    "ast_hash": "8b4f219f600e9e37febce9f977c7171c",
+    "semantic_hash": ""
+  },
+  "frontend/src/routes/admin/quotations/index.tsx": {
+    "mtime": 1798477805.135208,
+    "ast_hash": "ffeeab98cd30115a8c601ad8915bac8e",
+    "semantic_hash": ""
+  },
+  "frontend/src/routes/admin/quotations/new.tsx": {
+    "mtime": 1798477805.1552322,
+    "ast_hash": "9daee820f1c69ce0dbf381bfc4edb945",
+    "semantic_hash": ""
+  },
+  "frontend/src/routes/quotations/$token.tsx": {
+    "mtime": 1798477805.115188,
+    "ast_hash": "585bf9a3a228e3c341f8e5b2dce6b016",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/app.js": {
+    "mtime": 1798435897.4417036,
+    "ast_hash": "eb4aa7ac0b013d12b869e1a989a538d6",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/data/katalog-mebel.json": {
+    "mtime": 1798429276.5641496,
+    "ast_hash": "8e114b8149a5b4eff6f4b3ce901e1c99",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/data/pesan-masuk.json": {
+    "mtime": 1798429276.5641496,
+    "ast_hash": "1c1da8ee543c726479b9154163fd590e",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/packages.json": {
+    "mtime": 1798429276.6888783,
+    "ast_hash": "555cef3b1317d2a3ce923bde17740707",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/all.py": {
+    "mtime": 1798430217.43294,
+    "ast_hash": "0428b4f9d5ffa78b51d2742e03104ce0",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/app.src.js": {
+    "mtime": 1798435897.329789,
+    "ast_hash": "9b476f5b67e809c27ed37a443e70dded",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/build.mjs": {
+    "mtime": 1798428727.7912567,
+    "ast_hash": "124ec1bca08d94d2a0e4d640e49f562a",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/chair.js": {
+    "mtime": 1798428982.3487241,
+    "ast_hash": "b653bbc2a421b8a20f3e05e4450080c0",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/convert.py": {
+    "mtime": 1798429386.385757,
+    "ast_hash": "4cd3be7c2d3f7250c85a7793d699a914",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/engine.js": {
+    "mtime": 1798428568.7421253,
+    "ast_hash": "0a52015defd7448964debfb678401ac9",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/frames.json": {
+    "mtime": 1798429877.8390472,
+    "ast_hash": "96f92269b52f63a8ffebba1390d27014",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/goods.js": {
+    "mtime": 1798428625.1774251,
+    "ast_hash": "6307360e8024e3b3f2eb6ec0494f4c6b",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/joints.js": {
+    "mtime": 1798429181.8900697,
+    "ast_hash": "aa536f792003eb82e156102d15f7c6a7",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/lines.mjs": {
+    "mtime": 1798428568.687446,
+    "ast_hash": "f76be6f126bb5a2e80233f4910d9dc68",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/make.mjs": {
+    "mtime": 1798429181.986267,
+    "ast_hash": "9a573167af1abe86d9a7927e5d932600",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/plan.js": {
+    "mtime": 1798429181.9229488,
+    "ast_hash": "b7e5e617c5b16aaaf90b16a1c8ef813d",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/run.mjs": {
+    "mtime": 1798430112.545908,
+    "ast_hash": "c6a135f4a86d0c9e5a1a64edb0e58b8d",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/share.py": {
+    "mtime": 1798429996.2809503,
+    "ast_hash": "e9a4dc9af2e384e32eeb586b4bda0843",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/studio.js": {
+    "mtime": 1798430217.43294,
+    "ast_hash": "5e405c42fb948d650a479d01a1a8dfe6",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/test.mjs": {
+    "mtime": 1798428486.50682,
+    "ast_hash": "f6f0f6200d5a88f0ed8e82c897c65dd8",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/render/textures.py": {
+    "mtime": 1798428727.7434032,
+    "ast_hash": "3d84c733158ae1a2192addcd81870bc5",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/seo.json": {
+    "mtime": 1798429276.6898782,
+    "ast_hash": "f70e02899a76dc7167bb38eecf2aafa8",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/template.json": {
+    "mtime": 1798429735.5471437,
+    "ast_hash": "a3d85c94c5481ef0894bf988552cd329",
+    "semantic_hash": ""
+  },
+  "deploy/instatic/SEO-PLUGIN.md": {
+    "mtime": 1798435975.861192,
+    "ast_hash": "93d1e44cc83d96ac89b12dd4163ec5a5",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/CREDITS.md": {
+    "mtime": 1798429735.5706654,
+    "ast_hash": "6645544cc677c7d17f93e435aeaff9a2",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/DIRECTION.md": {
+    "mtime": 1798428486.4479241,
+    "ast_hash": "6c11cb218d1b46a39acf4e03adc9ce24",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/fonts/OFL.txt": {
+    "mtime": 1798429035.6207318,
+    "ast_hash": "0a266343f523cc82c3e02763709eb121",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/head.html": {
+    "mtime": 1798429276.6888783,
+    "ast_hash": "3641f4442e0fec86b045ecba33c81045",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/layout.html": {
+    "mtime": 1798429276.6878774,
+    "ast_hash": "c374f0ca1d6a284f00706fd8af7c8f43",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/pages/404.html": {
+    "mtime": 1798429735.4573076,
+    "ast_hash": "a859bc7ee7f99e110e9fa89726389efe",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/pages/bengkel.html": {
+    "mtime": 1798429735.5031831,
+    "ast_hash": "07bd8068fccd1390a7bda9ab9107449a",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/pages/index.html": {
+    "mtime": 1798429276.7988508,
+    "ast_hash": "e3dfdc60cf4fda107c1030c27b90338b",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/pages/katalog.html": {
+    "mtime": 1798429276.6868773,
+    "ast_hash": "73f66b3321daa13fa22ca92aa84eda06",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/pages/kontak.html": {
+    "mtime": 1798429276.6878774,
+    "ast_hash": "e1efb485042bdf680c8f6d0ac30194a2",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/cover.png": {
+    "mtime": 1798430548.2626457,
+    "ast_hash": "1c754d4a65e17dd7c40a682530eec572",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-bagikan.jpg": {
+    "mtime": 1798430076.4418652,
+    "ast_hash": "7718f7cd57f431a0bc43903691828ab1",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-bangku-gambar.svg": {
+    "mtime": 1798429877.8071074,
+    "ast_hash": "5883187b1f35a921e27a776d18fff299",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-bangku.webp": {
+    "mtime": 1798430455.5981512,
+    "ast_hash": "8ab8de6ccfa50be7b2e4c4e2e8903d98",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-bufet-gambar.svg": {
+    "mtime": 1798429877.825786,
+    "ast_hash": "c62c18cce043c58a5180ab94e140123e",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-bufet.webp": {
+    "mtime": 1798430455.9488506,
+    "ast_hash": "0aef655941391df983e8933c04c71221",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-dingklik-gambar.svg": {
+    "mtime": 1798429877.811623,
+    "ast_hash": "e832511a3bb84175a29869f4f101e152",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-dingklik.webp": {
+    "mtime": 1798430456.24298,
+    "ast_hash": "7eb8c987b4402622fd3458ca72c43c43",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-dipan-gambar.svg": {
+    "mtime": 1798429877.8390472,
+    "ast_hash": "3844de0a0cb2fb9d20bfc550ddee9e5b",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-dipan.webp": {
+    "mtime": 1798430456.5398304,
+    "ast_hash": "fd2312afe8c6eed258d3a7f98ab1f0e7",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-favicon.svg": {
+    "mtime": 1798429276.719591,
+    "ast_hash": "459be673269abbe798573fee805b4a26",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-ikon-180.png": {
+    "mtime": 1798429770.667566,
+    "ast_hash": "54a334c54d5571aa469a07d30e276ba4",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-jati.webp": {
+    "mtime": 1798430459.563925,
+    "ast_hash": "8d7f2da154f92a19f16c076e247f08b4",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-kursi-lengan-gambar.svg": {
+    "mtime": 1798429877.8018184,
+    "ast_hash": "fb5ddf46523e6af31e76f8067c3affe6",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-kursi-lengan.webp": {
+    "mtime": 1798430456.8610356,
+    "ast_hash": "219091dbdb7b83ff3529d7f194475b09",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-kursi-makan-gambar.svg": {
+    "mtime": 1798429877.7922983,
+    "ast_hash": "4756844c7f9702ac9371061c9d78560d",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-kursi-makan.webp": {
+    "mtime": 1798430457.1306343,
+    "ast_hash": "9f70aec3e2b387fa1a95f1a04ea88821",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-lemari-gambar.svg": {
+    "mtime": 1798429877.8340573,
+    "ast_hash": "09c4e2f004d24c11af95e7b3f5f4710c",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-lemari.webp": {
+    "mtime": 1798430457.4596074,
+    "ast_hash": "17dc3ee92f8c7177b23fd82e0e5ed37c",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-mahoni.webp": {
+    "mtime": 1798430459.7905753,
+    "ast_hash": "bfdaef79544c0a19755a18ee44d5af95",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-kerja-gambar.svg": {
+    "mtime": 1798429877.820624,
+    "ast_hash": "38e7d99c08cebe1c85bce519b1710c26",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-kerja.webp": {
+    "mtime": 1798430457.7332726,
+    "ast_hash": "c4784d1c0c3d081950c6d419281c4a30",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-makan-gambar.svg": {
+    "mtime": 1798429877.813616,
+    "ast_hash": "cd8c2b41b977ea77356142cbf1be411b",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-makan.webp": {
+    "mtime": 1798430458.0005412,
+    "ast_hash": "873040542dbe66aa6d7951750000ef4d",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-tamu-gambar.svg": {
+    "mtime": 1798429877.8176165,
+    "ast_hash": "fb938ac40bc6288ecbbba881618aba7e",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-meja-tamu.webp": {
+    "mtime": 1798430458.3514433,
+    "ast_hash": "f81a0c7eb7703822c25459906bf19ece",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-nakas-gambar.svg": {
+    "mtime": 1798429877.8360484,
+    "ast_hash": "94bc152cd22400d174ba60944e64d6eb",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-nakas.webp": {
+    "mtime": 1798430458.6709073,
+    "ast_hash": "23b1b61b2745e7eba2b182bf8555fb51",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-rak-buku-gambar.svg": {
+    "mtime": 1798429877.8297844,
+    "ast_hash": "d64606bb10636edb831509d301660372",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-rak-buku.webp": {
+    "mtime": 1798430458.929014,
+    "ast_hash": "2bfb83a193ffb8138a24e72b1b0321b8",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-rotan.webp": {
+    "mtime": 1798430460.075846,
+    "ast_hash": "1bc4d62345f1f60f7453c5f20602ff01",
+    "semantic_hash": ""
+  },
+  "templates/line-art-furniture/media/garis-ruang-makan.webp": {
+    "mtime": 1798430459.3274157,
+    "ast_hash": "fb9a47f6e9be83a9d8d32a828db2aa52",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/totals.test.ts": {
+    "mtime": 1798479149.2931888,
+    "ast_hash": "d1f26a687e77e53753c54e98bfc24cf1",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/totals.ts": {
+    "mtime": 1798479040.2676,
+    "ast_hash": "7d5399df62c54e864eac19148f8f7062",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/billing/PricedTable.tsx": {
+    "mtime": 1798479119.103293,
+    "ast_hash": "9fac987fe8d498fe75c82ad98e7ad27d",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/deployment/websiteDraft.ts": {
+    "mtime": 1798481170.1013522,
+    "ast_hash": "b9072dd74b411139e4209e82224107e8",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/midtrans.provider.test.ts": {
+    "mtime": 1798482415.3425436,
+    "ast_hash": "c88fb85816c163fc6e145ba9f8883f9b",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/payment.errors.ts": {
+    "mtime": 1798481446.3760068,
+    "ast_hash": "9079210cc7464169f3ae2204fc59a52f",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/payment.lists.ts": {
+    "mtime": 1798481477.8233974,
+    "ast_hash": "613a286adda7b547c1ccac66b4fcded6",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/payment.store.ts": {
+    "mtime": 1798482377.8656108,
+    "ast_hash": "5a83224b8781d41d90558b05e3c50c39",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/payment.types.ts": {
+    "mtime": 1798482377.8656108,
+    "ast_hash": "0a51b896c3f3ff8f4e9c110d0f9820a8",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/reviewNote.ts": {
+    "mtime": 1798481170.120886,
+    "ast_hash": "10dd45d4d1295eadd92219da565dc74b",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/custom.ts": {
+    "mtime": 1798481446.4286065,
+    "ast_hash": "322ec27271567469e19422175b51a22e",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/domain.ts": {
+    "mtime": 1798481446.4503558,
+    "ast_hash": "b9268cc87ce687843e2b347c72170651",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/email.ts": {
+    "mtime": 1798481446.4705973,
+    "ast_hash": "8b3df06b68489f2d4e78ed2421623ba9",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/index.ts": {
+    "mtime": 1798481553.6392028,
+    "ast_hash": "80ca0ab963aceda7edaa0c238fa43990",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/product.ts": {
+    "mtime": 1798481553.6613414,
+    "ast_hash": "331ca2f836170a8dcae3e43026815a3f",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/sold.test.ts": {
+    "mtime": 1798481641.7973528,
+    "ast_hash": "81d653390fd80ead52b88309a20d4b03",
+    "semantic_hash": ""
+  },
+  "backend/src/modules/payment/sold/sold.types.ts": {
+    "mtime": 1798481446.3960302,
+    "ast_hash": "220458f84c00111a007bc80712f6324b",
+    "semantic_hash": ""
+  },
+  "backend/src/utils/duplicateKey.ts": {
+    "mtime": 1798481170.0592532,
+    "ast_hash": "50833eed12cd5b2246812e5fcd579127",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/BillLines.tsx": {
+    "mtime": 1798482549.4603353,
+    "ast_hash": "be71c46fec8fdb9dc94e5a7426cb0f39",
+    "semantic_hash": ""
+  },
+  "frontend/src/components/forms/admin/Chips.tsx": {
+    "mtime": 1798481869.164997,
+    "ast_hash": "8bd27034450bcf12409af57beb984827",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/billDraft.ts": {
+    "mtime": 1798482540.908749,
+    "ast_hash": "c60210fcda5f46717b993bdfcea5ca04",
+    "semantic_hash": ""
+  },
+  "frontend/src/lib/useWebsitesOf.ts": {
+    "mtime": 1798481869.166003,
+    "ast_hash": "3a7116bc1c3f678fde1d14f70fcd6a59",
     "semantic_hash": ""
   }
 }
