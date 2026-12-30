@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, Monitor, Smartphone } from 'lucide-react'
 import { DialogTitle } from '#/components/ui/dialog'
@@ -15,10 +16,13 @@ import { m } from '#/paraglide/messages'
 export default function TemplateDemo({
   slug,
   name,
+  action,
   onBack,
 }: {
   slug: string
   name: string
+  /** At the end of the bar, e.g. a button to use the template. */
+  action?: ReactNode
   /** Shown in a dialog over a page: goes back to it. */
   onBack?: () => void
 }) {
@@ -62,7 +66,11 @@ export default function TemplateDemo({
         <div
           role="group"
           aria-label={m.demo_size()}
-          className="flex gap-1 max-sm:invisible"
+          className={cn(
+            'flex gap-1',
+            // Unseen, it keeps the title in the middle.
+            action ? 'max-sm:hidden' : 'max-sm:invisible',
+          )}
         >
           {[
             { value: false, label: m.demo_desktop(), Icon: Monitor },
@@ -83,6 +91,7 @@ export default function TemplateDemo({
             </button>
           ))}
         </div>
+        {action}
       </div>
       <iframe
         src={`${API_BASE_URL}/demo/${encodeURIComponent(slug)}/`}

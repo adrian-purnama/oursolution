@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import type { HistoryState } from '@tanstack/react-router'
 import { Eye } from 'lucide-react'
@@ -21,9 +21,12 @@ function openDemoOf(state: unknown): string | null {
 export default function TemplateDemoLink({
   slug,
   name,
+  action,
 }: {
   slug: string
   name: string
+  /** Shown in the demo's bar. */
+  action?: ReactNode
 }) {
   const navigate = useNavigate()
   const open = useRouterState({
@@ -71,7 +74,12 @@ export default function TemplateDemoLink({
           aria-describedby={undefined}
           className="inset-0 block max-w-none translate-x-0 translate-y-0 rounded-none border-0 p-0 sm:max-w-none"
         >
-          <TemplateDemo slug={slug} name={name} onBack={() => show(null)} />
+          <TemplateDemo
+            slug={slug}
+            name={name}
+            action={action}
+            onBack={() => show(null)}
+          />
         </DialogContent>
       </Dialog>
     </>
