@@ -44,7 +44,7 @@ export default function ProductGallery({
         product={product}
         eager
         className={cn(
-          'aspect-[16/10] w-full rounded-xl border border-[var(--line)]',
+          'aspect-[16/10] w-full rounded-xl border border-[var(--line)] [&>img]:object-contain',
           className,
         )}
         iconClassName="size-16"
@@ -92,7 +92,7 @@ export default function ProductGallery({
               })}
               loading={index === 0 ? 'eager' : 'lazy'}
               draggable={false}
-              className="size-full shrink-0 snap-center object-cover"
+              className="size-full shrink-0 snap-center object-contain"
             />
           ))}
         </div>

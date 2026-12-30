@@ -86,6 +86,7 @@ export default function TemplateGallery({
   ownedFirst = false,
   onlyId,
   action,
+  demoAction,
 }: {
   /**
    * What can be done with a blank site. Its card comes before the templates,
@@ -99,6 +100,8 @@ export default function TemplateGallery({
   /** Shows just this template, with nothing to search or filter. */
   onlyId?: string
   action: (template: GalleryTemplate) => ReactNode
+  /** What can be done with one while looking at its demo. */
+  demoAction?: (template: GalleryTemplate) => ReactNode
 }) {
   const { isAuthenticated } = useAuth()
   const [state, setState] = useState<State>({ status: 'loading' })
@@ -297,6 +300,7 @@ export default function TemplateGallery({
                 )}
                 selected={selectedId === template.id}
                 action={action(template)}
+                demoAction={demoAction?.(template)}
               />
             ) : (
               <BlankCard
@@ -392,11 +396,13 @@ function TemplateCard({
   categories,
   selected,
   action,
+  demoAction,
 }: {
   template: GalleryTemplate
   categories: string[]
   selected: boolean
   action: ReactNode
+  demoAction?: ReactNode
 }) {
   const cover = toAbsoluteMediaUrl(template.images[0]?.url ?? null)
   const text = plainText(template.description)
@@ -432,7 +438,11 @@ function TemplateCard({
       <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
         {action}
         {template.demoSlug ? (
-          <TemplateDemoLink slug={template.demoSlug} name={template.name} />
+          <TemplateDemoLink
+            slug={template.demoSlug}
+            name={template.name}
+            action={demoAction}
+          />
         ) : null}
       </div>
     </GalleryCard>
