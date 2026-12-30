@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
   ArrowRight,
   ChevronDown,
+  ChevronRight,
   FileText,
   House,
   LayoutDashboard,
@@ -153,6 +154,19 @@ export default function Header() {
     'block px-6 py-3 text-base font-medium text-[var(--ink)] no-underline transition hover:bg-[var(--surface)]'
   const drawerSubLinkClass =
     'flex items-center gap-3 py-2.5 pr-6 pl-10 text-sm font-medium text-[var(--muted)] no-underline transition hover:bg-[var(--surface)] hover:text-[var(--ink)]'
+  const drawerMoreLinkClass =
+    'flex items-center gap-3 px-6 py-2.5 text-sm font-medium text-[var(--muted)] no-underline transition hover:bg-[var(--surface)] hover:text-[var(--ink)]'
+  const drawerMoreLinks = [
+    {
+      to: '/' as const,
+      label: isAuthenticated ? m.nav_home_page() : m.nav_home(),
+      icon: House,
+    },
+    { to: '/contact' as const, label: m.nav_contact(), icon: Mail },
+    { to: '/privacy' as const, label: m.nav_privacy(), icon: ShieldCheck },
+    { to: '/terms' as const, label: m.nav_terms(), icon: FileText },
+    { to: '/sending-rules' as const, label: m.nav_sending(), icon: Mail },
+  ]
   const drawerActiveClass = cn(
     drawerLinkClass,
     'bg-[var(--surface)] font-semibold',
@@ -321,106 +335,108 @@ export default function Header() {
               {/* Everything under the title scrolls together, so a short
                   screen can still reach the account and log out. */}
               <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+                {/* The account comes first: log in or sign up, or the profile. */}
+                {isLoading ? null : isAuthenticated ? (
+                  user ? (
+                    <Link
+                      to="/profile"
+                      onClick={closeMenu}
+                      data-tour="profile-drawer"
+                      className="flex shrink-0 items-center gap-3 border-b border-[var(--line)] px-6 py-4 no-underline transition hover:bg-[var(--surface)]"
+                    >
+                      <UserAvatar email={user.email} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[var(--ink)]">
+                          {m.nav_profile()}
+                        </span>
+                        <span className="block truncate text-xs text-[var(--muted)]">
+                          {user.email}
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="size-4 shrink-0 text-[var(--muted)]"
+                        aria-hidden
+                      />
+                    </Link>
+                  ) : null
+                ) : (
+                  <div className="grid shrink-0 grid-cols-2 gap-3 border-b border-[var(--line)] p-4">
+                    <Link
+                      to="/login"
+                      className="block rounded-[var(--radius-sm)] border border-[var(--line)] bg-white px-3 py-3 text-center text-sm font-semibold text-[var(--ink)] no-underline transition hover:border-[var(--ink)]"
+                      onClick={closeMenu}
+                    >
+                      {m.nav_log_in()}
+                    </Link>
+                    <Link
+                      to="/register"
+                      className="block rounded-[var(--radius-sm)] border border-[var(--navy)] bg-[var(--navy)] px-3 py-3 text-center text-sm font-semibold text-white no-underline transition hover:opacity-90"
+                      onClick={closeMenu}
+                    >
+                      {m.nav_sign_up()}
+                    </Link>
+                  </div>
+                )}
+
                 <div className="flex flex-col bg-white py-2">
+                  {isAuthenticated ? (
+                    <Link
+                      to="/dashboard"
+                      className={drawerLinkClass}
+                      activeOptions={{ exact: true }}
+                      activeProps={{ className: drawerActiveClass }}
+                      onClick={closeMenu}
+                    >
+                      {m.nav_dashboard()}
+                    </Link>
+                  ) : null}
+                  {isAuthenticated ? (
+                    <Link
+                      to="/support"
+                      className={drawerSubLinkClass}
+                      activeProps={{
+                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
+                      }}
+                      onClick={closeMenu}
+                    >
+                      <span className="relative">
+                        <LifeBuoy className="size-5" aria-hidden />
+                        {unreadTickets > 0 ? (
+                          <UnreadDot className="-top-0.5 -right-0.5" />
+                        ) : null}
+                      </span>
+                      {m.nav_tickets()}
+                      {unreadTickets > 0 ? (
+                        <span className="text-xs font-medium text-red-600">
+                          {m.nav_tickets_new_reply()}
+                        </span>
+                      ) : null}
+                    </Link>
+                  ) : null}
+                  {isAdmin ? (
+                    <Link
+                      to="/admin"
+                      className={drawerLinkClass}
+                      activeProps={{ className: drawerActiveClass }}
+                      onClick={closeMenu}
+                    >
+                      {m.nav_admin()}
+                    </Link>
+                  ) : null}
                   <Link
-                    to={isAuthenticated ? '/dashboard' : '/'}
-                    className={drawerLinkClass}
-                    activeOptions={{ exact: true }}
-                    activeProps={{ className: drawerActiveClass }}
+                    to="/pricing"
+                    className={cn(drawerLinkClass, 'flex items-center gap-2.5')}
+                    activeProps={{
+                      className: cn(
+                        drawerActiveClass,
+                        'flex items-center gap-2.5',
+                      ),
+                    }}
                     onClick={closeMenu}
                   >
-                    {isAuthenticated ? m.nav_dashboard() : m.nav_home()}
+                    <ShoppingBag className="size-5" aria-hidden />
+                    {m.nav_shop()}
                   </Link>
-                  <>
-                    {isAuthenticated ? (
-                      <Link
-                        to="/"
-                        state={SHOW_HOME_STATE}
-                        className={drawerSubLinkClass}
-                        activeOptions={{ exact: true }}
-                        activeProps={{
-                          className: cn(
-                            drawerSubLinkClass,
-                            'text-[var(--ink)]',
-                          ),
-                        }}
-                        onClick={closeMenu}
-                      >
-                        <House className="size-5" aria-hidden />
-                        {m.nav_home_page()}
-                      </Link>
-                    ) : null}
-                    <Link
-                      to="/contact"
-                      className={drawerSubLinkClass}
-                      activeProps={{
-                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
-                      }}
-                      onClick={closeMenu}
-                    >
-                      <Mail className="size-5" aria-hidden />
-                      {m.nav_contact()}
-                    </Link>
-                    {isAuthenticated ? (
-                      <Link
-                        to="/support"
-                        className={drawerSubLinkClass}
-                        activeProps={{
-                          className: cn(
-                            drawerSubLinkClass,
-                            'text-[var(--ink)]',
-                          ),
-                        }}
-                        onClick={closeMenu}
-                      >
-                        <span className="relative">
-                          <LifeBuoy className="size-5" aria-hidden />
-                          {unreadTickets > 0 ? (
-                            <UnreadDot className="-top-0.5 -right-0.5" />
-                          ) : null}
-                        </span>
-                        {m.nav_tickets()}
-                        {unreadTickets > 0 ? (
-                          <span className="text-xs font-medium text-red-600">
-                            {m.nav_tickets_new_reply()}
-                          </span>
-                        ) : null}
-                      </Link>
-                    ) : null}
-                    <Link
-                      to="/privacy"
-                      className={drawerSubLinkClass}
-                      activeProps={{
-                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
-                      }}
-                      onClick={closeMenu}
-                    >
-                      <ShieldCheck className="size-5" aria-hidden />
-                      {m.nav_privacy()}
-                    </Link>
-                    <Link
-                      to="/terms"
-                      className={drawerSubLinkClass}
-                      activeProps={{
-                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
-                      }}
-                      onClick={closeMenu}
-                    >
-                      <FileText className="size-5" aria-hidden />
-                      {m.nav_terms()}
-                    </Link>
-                    <Link
-                      to="/sending-rules"
-                      className={drawerSubLinkClass}
-                      activeProps={{
-                        className: cn(drawerSubLinkClass, 'text-[var(--ink)]'),
-                      }}
-                      onClick={closeMenu}
-                    >
-                      <Mail className="size-5" aria-hidden />
-                      {m.nav_sending()}
-                    </Link>
-                  </>
                   <Link
                     to="/services"
                     className={drawerLinkClass}
@@ -472,78 +488,38 @@ export default function Header() {
                       </div>
                     ) : null,
                   ])}
-                  <Link
-                    to="/pricing"
-                    className={cn(drawerLinkClass, 'flex items-center gap-2.5')}
-                    activeProps={{
-                      className: cn(
-                        drawerActiveClass,
-                        'flex items-center gap-2.5',
-                      ),
-                    }}
-                    onClick={closeMenu}
-                  >
-                    <ShoppingBag className="size-5" aria-hidden />
-                    {m.nav_shop()}
-                  </Link>
-                  {isAdmin ? (
-                    <Link
-                      to="/admin"
-                      className={drawerLinkClass}
-                      activeProps={{ className: drawerActiveClass }}
-                      onClick={closeMenu}
-                    >
-                      {m.nav_admin()}
-                    </Link>
-                  ) : null}
                 </div>
 
-                <div className="mt-auto border-t border-[var(--line)] bg-white p-4">
-                  {/* Signed in, the language sits with the account below. */}
-                  {isAuthenticated ? null : (
-                    <LanguageButtons className="mb-4 flex-wrap" />
-                  )}
-                  {isLoading ? null : isAuthenticated ? (
-                    <>
-                      {user ? (
-                        <Link
-                          to="/profile"
-                          onClick={closeMenu}
-                          data-tour="profile-drawer"
-                          className="mb-3 flex items-center gap-3 rounded-[var(--radius-sm)] px-1 py-1 text-sm text-[var(--muted)] no-underline transition hover:bg-[var(--surface)]"
-                        >
-                          <UserAvatar email={user.email} />
-                          <span className="min-w-0 truncate">{user.email}</span>
-                        </Link>
-                      ) : null}
-                      <LanguageButtons className="mb-3 flex-wrap px-1" />
-                      <button
-                        type="button"
-                        onClick={handleLogout}
-                        className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-sm)] px-4 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
-                      >
-                        <LogOut className="size-4" aria-hidden />
-                        {m.nav_log_out()}
-                      </button>
-                    </>
-                  ) : (
-                    <div className="flex flex-col gap-3">
-                      <Link
-                        to="/login"
-                        className="block rounded-[var(--radius-sm)] border border-[var(--line)] bg-white px-4 py-3 text-center text-sm font-semibold text-[var(--ink)] no-underline transition hover:border-[var(--ink)]"
-                        onClick={closeMenu}
-                      >
-                        {m.nav_log_in()}
-                      </Link>
-                      <Link
-                        to="/register"
-                        className="block rounded-[var(--radius-sm)] bg-[var(--navy)] px-4 py-3 text-center text-sm font-semibold text-white no-underline transition hover:opacity-90"
-                        onClick={closeMenu}
-                      >
-                        {m.nav_sign_up()}
-                      </Link>
-                    </div>
-                  )}
+                {/* Pages people need less often, then language and log out. */}
+                <div className="mt-auto border-t border-[var(--line)] bg-white pt-2 pb-4">
+                  {drawerMoreLinks.map(({ to, label, icon: Icon }) => (
+                    <Link
+                      key={to}
+                      to={to}
+                      // A signed-in user asked for the home page on purpose.
+                      state={to === '/' ? SHOW_HOME_STATE : undefined}
+                      className={drawerMoreLinkClass}
+                      activeOptions={{ exact: true }}
+                      activeProps={{
+                        className: cn(drawerMoreLinkClass, 'text-[var(--ink)]'),
+                      }}
+                      onClick={closeMenu}
+                    >
+                      <Icon className="size-5" aria-hidden />
+                      {label}
+                    </Link>
+                  ))}
+                  <LanguageButtons className="mt-3 flex-wrap px-6" />
+                  {isAuthenticated ? (
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      className="mt-3 flex w-full cursor-pointer items-center gap-3 px-6 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                      <LogOut className="size-5" aria-hidden />
+                      {m.nav_log_out()}
+                    </button>
+                  ) : null}
                 </div>
               </div>
             </aside>
